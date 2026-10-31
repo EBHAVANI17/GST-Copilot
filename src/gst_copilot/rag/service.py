@@ -15,11 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.config import get_settings
 from gst_copilot.embeddings import Embedder
+from gst_copilot.rag.citations import audit_citations
 from gst_copilot.rag.expand import expand
 from gst_copilot.rag.glossary import expand_query
 from gst_copilot.rag.llm import Completion, LLMClient, LLMError, StreamingLLMClient
 from gst_copilot.rag.multihop import decompose_query, fuse_multihop_candidates
-from gst_copilot.rag.prompt import build_messages, cited_refs, is_partial, is_refusal
+from gst_copilot.rag.prompt import build_messages, is_partial, is_refusal
 from gst_copilot.rag.rerank import Reranker, rerank
 from gst_copilot.rag.retriever import RetrievedChunk, candidate_pool, search
 
@@ -46,6 +47,8 @@ class AskResult:
     streamed: bool = False  # answered through POST /ask/stream
     as_of: date | None = None
     sub_queries: list[str] = field(default_factory=list)
+    citation_completeness: float = 1.0
+    uncited_claims: list[str] = field(default_factory=list)
 
 
 async def _retrieve(
@@ -163,17 +166,18 @@ def _answered(
     as_of: date | None = None,
     sub_queries: list[str] | None = None,
 ) -> AskResult:
-    allowed = {c.ref for c in context}
-    refs = cited_refs(completion.text)
+    audit = audit_citations(completion.text, context)
     result = AskResult(
         mode="generated",
         answer=completion.text,
         retrieved=chunks,
         search_query=query,
         context=context,
-        cited=[r for r in refs if r in allowed],
+        cited=audit.valid_citations,
         # A tag the model invented is a red flag: it is citing something it wasn't shown.
-        invalid_citations=[r for r in refs if r not in allowed],
+        invalid_citations=audit.invalid_citations,
+        uncited_claims=audit.uncited_claims,
+        citation_completeness=audit.completeness_score,
         refused=is_refusal(completion.text),
         partial=is_partial(completion.text),
         truncated=completion.truncated,

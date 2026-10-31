@@ -35,24 +35,47 @@ Milestone summaries: [M3](docs/milestones/m3.md), [M4](docs/milestones/m4.md), [
 | Full answer, Q&A (p95) | ≤ 5 s | 7.6 s |
 | New notification indexed | within 24 h | – (M5) |
 
-## Architecture
+## Architecture: The Dual-Engine Pattern
 
 ```
 corpus/manifest.csv ─→ ingest: extract → repair → section chunks → embed ─→ Postgres + pgvector
-client ─→ FastAPI /ask, /ask/stream:
-          glossary expansion → vector search → cross-encoder rerank → whole sections
-          → grounded prompt → LLM (any OpenAI-compatible API) → citation + refusal checks
-          → ask_logs (answers, timings, tokens) ← /feedback
-          /health, /ready (waits for model warm-up)
+client ─→ FastAPI (/ui, /ask, /ask/stream, /reconcile, /check-invoice):
+          ├── ENGINE 1 (Statutory RAG):
+          │   Multi-hop planner → PostgreSQL FTS (ts_rank_cd) + BGE embeddings
+          │   → Reciprocal Rank Fusion (RRF) → Cross-encoder rerank → Section expansion
+          │   → Grounded prompt → LLM streaming → 3-Layer citation verification
+          └── ENGINE 2 (Deterministic Core):
+              In-memory CSV/PDF parse → Mod-36 GSTIN checksum → Place of supply checks
+              → Rule-based 10-category reconciliation → Circular 170 GSTR-3B Table 4 draft
 ```
 
 Design decisions are recorded in [docs/adr](docs/adr). Key architectural choices include:
 
 - **Storage & Infrastructure:** [ADR 0002](docs/adr/0002-postgres-pgvector-as-single-store.md) (Postgres + pgvector as unified operational and vector store), [ADR 0029](docs/adr/0029-m6-hardening-and-launch.md) (QueuePool tuning, security headers, CORS, graceful shutdown).
 - **Ingestion & Text Processing:** [ADR 0004](docs/adr/0004-structure-aware-chunking.md) (Statutory section-boundary chunking), [ADR 0010](docs/adr/0010-pdf-text-repair.md) (Official PDF repair and OCR artifact cleanup).
-- **Retrieval Precision:** [ADR 0005](docs/adr/0005-hybrid-retrieval.md) (Hybrid dense/sparse search), [ADR 0006](docs/adr/0006-cross-encoder-reranker.md) (Cross-encoder reranking), [ADR 0008](docs/adr/0008-section-expansion.md) (Full section context expansion), [ADR 0028](docs/adr/0028-date-aware-retrieval.md) (Date-aware temporal SQL filtering).
-- **Deterministic Core vs Model Role:** [ADR 0019](docs/adr/0019-itc-reconciliation-data.md) (*"Deterministic rules decide; a model only explains"*), [ADR 0020](docs/adr/0020-reconciliation-matcher.md) / [ADR 0022](docs/adr/0022-hard-reconciliation-data.md) (Deterministic 10-category reconciliation engine), [ADR 0023](docs/adr/0023-invoice-checker.md) (Format, Mod-36 GSTIN checksum, and arithmetic checks), [ADR 0026](docs/adr/0026-reconciliation-explanations.md) (Statutory citations and action guidance), [ADR 0027](docs/adr/0027-draft-gstr3b-table4.md) (Auditable Form GSTR-3B Table 4 return compilation).
+- **Retrieval Precision:** [ADR 0005](docs/adr/0005-hybrid-retrieval.md) (Hybrid dense/sparse search combining PostgreSQL full-text search with cover density ranking `ts_rank_cd` and BGE vector search via Reciprocal Rank Fusion), [ADR 0006](docs/adr/0006-cross-encoder-reranker.md) (Cross-encoder reranking), [ADR 0008](docs/adr/0008-section-expansion.md) (Full section context expansion), [ADR 0028](docs/adr/0028-date-aware-retrieval.md) (Date-aware temporal SQL filtering).
+- **Deterministic Core vs Model Role:** [ADR 0019](docs/adr/0019-itc-reconciliation-data.md) (*"Deterministic rules decide; a model only explains"*), [ADR 0020](docs/adr/0020-reconciliation-matcher.md) / [ADR 0022](docs/adr/0022-hard-reconciliation-data.md) (Deterministic 10-category reconciliation engine), [ADR 0023](docs/adr/0023-invoice-checker.md) (Format, official GSTN Mod-36 checksum, and arithmetic checks), [ADR 0026](docs/adr/0026-reconciliation-explanations.md) (Statutory citations and action guidance), [ADR 0027](docs/adr/0027-draft-gstr3b-table4.md) (Auditable Form GSTR-3B Table 4 return compilation).
 - **Safety, Freshness & Observability:** [ADR 0012](docs/adr/0012-ask-logs-and-feedback.md) (AskLog and feedback tracing), [ADR 0024](docs/adr/0024-notification-watcher.md) (24-hour gazette SLA and `/ready` freshness checks), [ADR 0025](docs/adr/0025-ask-safety.md) (Input boundaries and prompt injection defense).
+
+### Statutory GSTR-3B Table 4 Reporting (CBIC Circular No. 170/02/2022-GST)
+
+The deterministic reconciliation engine classifies every input transaction into Form GSTR-3B Table 4 categories following CBIC Circular 170/02/2022-GST and GSTN Notification No. 14/2022-CT:
+
+| GSTR-3B Table 4 Row | Statutory Classification | Underlying Law & Rules | Handling in GST Copilot |
+|---|---|---|---|
+| **Table 4(A)(5)** | All other ITC (Eligible Inward Supplies) | CGST Act s.16(2), s.16(2)(aa) | All eligible invoices matched from GSTR-2B enter gross credit. |
+| **Table 4(B)(1)** | Permanent Reversals (Ineligible ITC) | CGST Rules r.38, r.42, r.43; CGST Act s.17(5) | Blocked credits (motor vehicles, food/catering, personal consumption). |
+| **Table 4(B)(2)** | Temporary Reversals (Reversible Others) | CGST Act s.16(2)(b); CGST Rules r.37 | Invoices in GSTR-2B missing from books (goods in transit) or subject to Rule 37 180-day proportionate reversal with Section 50 interest. |
+| **Table 4(C)** | Net ITC Available | 4(A) minus 4(B) | Net statutory credit available for tax payment ledger credit. |
+| **Table 4(D)(1)** | Other Details: Reclaimed ITC | Circular 170 Para 4.3(E) | Re-availment of temporary credit previously reversed under 4(B)(2) upon subsequent payment. |
+| **Table 4(D)(2)** | Other Details: Ineligible ITC | CGST Act s.16(4); Place of Supply rules | Ineligible credit due to annual return cut-offs or PoS state restrictions. |
+
+### Data Privacy & In-Memory Processing Guarantee
+
+GST Copilot strictly safeguards financial records:
+- **Zero Disk Persistence:** Purchase register CSVs, GSTR-2B CSVs, and vendor PDF bills are processed entirely within volatile RAM streams (`io.StringIO` / `io.BytesIO`) bounded by strict byte limits (5 MB).
+- **No Third-Party Transmission of Financials:** Raw invoices are never forwarded to external LLMs, hosted embeddings, or remote telemetry APIs.
+- **Traceable Audit Logs:** The application logs operational execution metadata (row counts, checksum rule failures, latency) without storing party names, line item amounts, or invoice descriptions.
 
 ### Statutory Corpus Coverage
 

@@ -80,6 +80,8 @@ class AskResponse(BaseModel):
     disclaimer: str = "Information, not tax advice."
     as_of: date | None = None
     sub_queries: list[str] = Field(default_factory=list)
+    citation_completeness: float = 1.0
+    uncited_claims: list[str] = Field(default_factory=list)
 
 
 @router.post("/ask", response_model=AskResponse)
@@ -117,6 +119,8 @@ async def ask_endpoint(
         disclaimer=_build_disclaimer(result),
         as_of=result.as_of,
         sub_queries=result.sub_queries,
+        citation_completeness=result.citation_completeness,
+        uncited_claims=result.uncited_claims,
     )
 
 
@@ -173,6 +177,8 @@ class StreamDone(BaseModel):
     disclaimer: str = "Information, not tax advice."
     as_of: date | None = None
     sub_queries: list[str] = Field(default_factory=list)
+    citation_completeness: float = 1.0
+    uncited_claims: list[str] = Field(default_factory=list)
 
 
 def sse(event: str, data: BaseModel | dict[str, Any]) -> str:
@@ -256,6 +262,8 @@ async def ask_stream_endpoint(
                             disclaimer=_build_disclaimer(r),
                             as_of=r.as_of,
                             sub_queries=r.sub_queries,
+                            citation_completeness=r.citation_completeness,
+                            uncited_claims=r.uncited_claims,
                         ),
                     )
         except LLMError as exc:
