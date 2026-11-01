@@ -59,6 +59,39 @@
         </svg>
         <span id="corpus-metadata">Corpus: Central Goods &amp; Services Tax Act (as of 30-09-2020) &bull; CGST Rules (as of 24-09-2021) &bull; Circular 170/02/2022-GST</span>
       </div>
+
+      <!-- Interactive Dual-Engine Architecture Banner -->
+      <div class="pipeline-banner" aria-label="System Architecture Pipeline">
+        <div class="pipeline-step">
+          <span class="pipeline-dot"></span>
+          <span class="pipeline-name">Statutory RAG</span>
+          <span class="pipeline-tag">Hybrid FTS + BGE</span>
+        </div>
+        <div class="pipeline-connector" aria-hidden="true">
+          <svg viewBox="0 0 24 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M0 6h18M13 1l5 5-5 5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="pipeline-step">
+          <span class="pipeline-dot"></span>
+          <span class="pipeline-name">Reranking &amp; Multi-Hop</span>
+          <span class="pipeline-tag">Cross-Encoder + RRF</span>
+        </div>
+        <div class="pipeline-connector" aria-hidden="true">
+          <svg viewBox="0 0 24 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M0 6h18M13 1l5 5-5 5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="pipeline-step">
+          <span class="pipeline-dot"></span>
+          <span class="pipeline-name">Deterministic Engine</span>
+          <span class="pipeline-tag">Circular 170 / Table 4</span>
+        </div>
+        <div class="pipeline-connector" aria-hidden="true">
+          <svg viewBox="0 0 24 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M0 6h18M13 1l5 5-5 5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="pipeline-step">
+          <span class="pipeline-dot"></span>
+          <span class="pipeline-name">Privacy Guard</span>
+          <span class="pipeline-tag">100% In-Memory RAM</span>
+        </div>
+      </div>
     </header>
 
     <!-- Navigation Tabs -->
@@ -160,7 +193,16 @@
                 </button>
                 <span id="feedback-status" class="feedback-status"></span>
               </div>
-              <button type="button" id="toggle-timings-btn" class="text-link">Show Timings &amp; Latency</button>
+              <div class="action-buttons-group">
+                <button type="button" id="btn-copy-answer" class="btn btn-outline btn-sm" title="Copy answer text and citations">
+                  <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75">
+                    <path d="M5 3h6a2 2 0 012 2v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"/>
+                    <path d="M11 3V2a1 1 0 00-1-1H3a1 1 0 00-1 1v7a1 1 0 001 1h1"/>
+                  </svg>
+                  <span>Copy Answer</span>
+                </button>
+                <button type="button" id="toggle-timings-btn" class="text-link">Show Timings &amp; Latency</button>
+              </div>
             </div>
 
             <div id="ask-timings" class="timings-panel hidden"></div>
@@ -239,6 +281,19 @@
 
           <!-- Reconcile Results Section -->
           <div id="recon-results-container" class="recon-results-container hidden">
+            <!-- Visual Portfolio Distribution Bar -->
+            <div class="recon-ratio-card">
+              <div class="ratio-header">
+                <div>
+                  <span class="ratio-title">Reconciliation Portfolio Distribution</span>
+                  <p class="ratio-desc">Visual breakdown of eligible credit, variance, and supplier non-compliance</p>
+                </div>
+                <div class="ratio-badge" id="recon-match-percentage">0% Match Rate</div>
+              </div>
+              <div class="ratio-bar-container" id="recon-ratio-bar"></div>
+              <div class="ratio-legend" id="recon-ratio-legend"></div>
+            </div>
+
             <h3 class="panel-subtitle">Classification Summary</h3>
             <div id="summary-cards" class="summary-cards-grid"></div>
 
@@ -388,6 +443,9 @@
       </section>
 
     </main>
+
+    <!-- Global Floating Toast Notification -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
     <!-- Side Slide-over Drawer (Passage / Explanation Inspection) -->
     <aside id="detail-drawer" class="detail-drawer" aria-hidden="true">

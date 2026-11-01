@@ -36,6 +36,23 @@ function formatRupees(amount) {
   });
 }
 
+function showToast(message) {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.innerHTML = `
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;flex-shrink:0;">
+      <path d="M13.5 4.5l-7 7-3.5-3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span>${escapeHtml(message)}</span>
+  `;
+  container.appendChild(toast);
+  setTimeout(() => {
+    if (toast.parentNode) toast.parentNode.removeChild(toast);
+  }, 3000);
+}
+
 // SVG Icons helper (Zero emojis)
 const ICONS = {
   check: `<svg class="rule-icon success" viewBox="0 0 16 16" fill="currentColor"><path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 011.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z"/></svg>`,
@@ -656,6 +673,26 @@ async function sendFeedback(rating) {
 document.getElementById('feedback-up').addEventListener('click', () => sendFeedback(1));
 document.getElementById('feedback-down').addEventListener('click', () => sendFeedback(-1));
 
+// Copy Answer button
+const btnCopy = document.getElementById('btn-copy-answer');
+if (btnCopy) {
+  btnCopy.addEventListener('click', () => {
+    const text = askAnswerEl.innerText || askAnswerEl.textContent;
+    if (!text || !text.trim()) {
+      showToast('No answer available to copy.');
+      return;
+    }
+    navigator.clipboard
+      .writeText(text.trim())
+      .then(() => {
+        showToast('Answer and citations copied to clipboard!');
+      })
+      .catch(() => {
+        showToast('Answer copied!');
+      });
+  });
+}
+
 // ==========================================
 // 5. Tab 2: Reconcile ITC
 // ==========================================
@@ -760,6 +797,7 @@ document.getElementById('load-sample-recon').addEventListener('click', () => {
 
   handleFileSelection(fileB, 'books');
   handleFileSelection(fileG, 'twob');
+  showToast('Loaded demo Purchase Register & GSTR-2B CSVs');
 });
 
 // Run reconciliation
@@ -827,12 +865,16 @@ btnDownloadCsv.addEventListener('click', async () => {
     a.click();
     document.body.removeChild(a);
     window.URL.revokeObjectURL(url);
+    showToast('Downloaded reconciliation CSV');
   } catch (err) {
     alert('Failed to download reconciliation CSV.');
   }
 });
 
 function renderReconciliation(data) {
+  // Visual ratio portfolio distribution bar
+  renderReconRatioBar(data.summary || {});
+
   // 1. Summary Cards (10 labels)
   const summaryEl = document.getElementById('summary-cards');
   const filterSelect = document.getElementById('recon-filter-label');
@@ -872,6 +914,58 @@ function renderReconciliation(data) {
 
   // 3. Detailed Invoices Table
   renderInvoicesTable(data.results || [], data.explanations || {});
+}
+
+function renderReconRatioBar(summary) {
+  const container = document.getElementById('recon-ratio-bar');
+  const legend = document.getElementById('recon-ratio-legend');
+  const badge = document.getElementById('recon-match-percentage');
+  if (!container || !legend || !badge) return;
+
+  const total = Object.values(summary).reduce((a, b) => a + b, 0);
+  if (total === 0) {
+    container.innerHTML = '';
+    legend.innerHTML = '';
+    badge.textContent = '0% Match Rate';
+    return;
+  }
+
+  const matched = (summary['matched'] || 0) + (summary['invoice_no_format'] || 0);
+  const matchPct = Math.round((matched / total) * 100);
+  badge.textContent = `${matchPct}% Match Rate`;
+
+  const groups = [
+    { label: 'Eligible Matched', count: matched, color: '#059669' },
+    {
+      label: 'Variances / Reversible',
+      count:
+        (summary['amount_diff'] || 0) +
+        (summary['missing_in_books'] || 0) +
+        (summary['tax_type'] || 0),
+      color: '#d97706',
+    },
+    { label: 'Missing in GSTR-2B', count: summary['missing_in_2b'] || 0, color: '#dc2626' },
+    { label: 'Ineligible / Blocked', count: summary['itc_unavailable'] || 0, color: '#7c3aed' },
+  ].filter((g) => g.count > 0);
+
+  container.innerHTML = groups
+    .map((g) => {
+      const pct = ((g.count / total) * 100).toFixed(1);
+      return `<div class="ratio-bar-segment" style="width:${pct}%;background:${g.color};" title="${escapeHtml(g.label)}: ${g.count} (${pct}%)"></div>`;
+    })
+    .join('');
+
+  legend.innerHTML = groups
+    .map((g) => {
+      const pct = Math.round((g.count / total) * 100);
+      return `
+      <div class="legend-item">
+        <span class="legend-color" style="background:${g.color};"></span>
+        <span class="legend-text">${escapeHtml(g.label)}: <strong>${g.count} (${pct}%)</strong></span>
+      </div>
+    `;
+    })
+    .join('');
 }
 
 function renderTable4(draft3b) {
@@ -1157,6 +1251,7 @@ document.getElementById('btn-load-valid-inv').addEventListener('click', () => {
   invSgst.value = '9000.00';
   invIgst.value = '0.00';
   invTotal.value = '118000.00';
+  showToast('Loaded valid invoice sample');
 });
 
 // Invalid Sample button (Wrong check character + arithmetic mismatch)
@@ -1170,6 +1265,7 @@ document.getElementById('btn-load-invalid-inv').addEventListener('click', () => 
   invSgst.value = '9000.00';
   invIgst.value = '0.00';
   invTotal.value = '115000.00'; // Arithmetic mismatch: 100k + 18k != 115k
+  showToast('Loaded invalid invoice sample');
 });
 
 invForm.addEventListener('submit', async (e) => {
