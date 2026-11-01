@@ -116,6 +116,15 @@
         </svg>
         <span>Check Invoice</span>
       </button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-architecture">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <rect x="3" y="3" width="5" height="5" rx="1"/>
+          <rect x="12" y="3" width="5" height="5" rx="1"/>
+          <rect x="7.5" y="12" width="5" height="5" rx="1"/>
+          <path d="M5.5 8v2a1 1 0 001 1h7a1 1 0 001-1V8M10 11v1" stroke-linecap="round"/>
+        </svg>
+        <span>Architecture & Audit</span>
+      </button>
     </nav>
 
     <!-- Main Content Area -->
@@ -439,6 +448,228 @@
             <div class="rules-list" id="check-rules-list"></div>
             <div class="disclaimer-footer" id="check-disclaimer"></div>
           </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: ARCHITECTURE & AUDIT ==================== -->
+      <section id="tab-architecture" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="arch-header">
+            <div>
+              <span class="badge badge-indigo">ENTERPRISE ARCHITECTURE 2.0</span>
+              <h2 class="arch-title">Auditable Dual-Engine Blueprint</h2>
+              <p class="arch-desc">
+                Separating non-authoritative statutory AI synthesis from deterministic financial arithmetic, verified against CBIC Circular 170/02/2022-GST.
+              </p>
+            </div>
+            <div class="arch-view-selector" role="tablist">
+              <button type="button" class="arch-pill-btn active" data-arch-view="view-orchestrator">1. Dual Orchestrator</button>
+              <button type="button" class="arch-pill-btn" data-arch-view="view-rag">2. Statutory RAG</button>
+              <button type="button" class="arch-pill-btn" data-arch-view="view-reconcile">3. Reconciliation Core</button>
+              <button type="button" class="arch-pill-btn" data-arch-view="view-confidence">4. Confidence Routing</button>
+            </div>
+          </div>
+
+          <!-- View 1: Dual Engine Orchestrator -->
+          <div id="view-orchestrator" class="arch-view-pane active">
+            <div class="arch-flow-diagram">
+              <div class="flow-stage-card" data-drawer-title="API Gateway & Multi-Tenant Ingress" data-drawer-content="HTTP request ingress with strict tenant isolation, rate limiting, and standard security headers (nosniff, DENY, strict-origin). Injects x-request-id for end-to-end distributed tracing.">
+                <span class="flow-step-num">STAGE 01</span>
+                <h4>API Gateway & Ingress</h4>
+                <p>Auth, Tenant Isolation, Request ID Tracing</p>
+                <div class="flow-badges"><span class="badge badge-gray">FastAPI</span><span class="badge badge-gray">UUID Trace</span></div>
+              </div>
+              <div class="flow-arrow-down">&#8595;</div>
+              <div class="flow-stage-card" data-drawer-title="Query Classification & Request Router" data-drawer-content="Routes incoming payloads based on intent: Statutory legal queries route to Engine 1, invoice/tax files route to Engine 2, multi-intent prompts trigger dual orchestration. Unsupported traps trigger graceful abstention.">
+                <span class="flow-step-num">STAGE 02</span>
+                <h4>Query Intent Classifier</h4>
+                <p>Routes to Engine 1 (Legal), Engine 2 (Finance), or Dual</p>
+                <div class="flow-badges"><span class="badge badge-indigo">Intent Router</span></div>
+              </div>
+              <div class="flow-branch-row">
+                <div class="flow-stage-card branch-card" data-drawer-title="Engine 1: Statutory Legal RAG" data-drawer-content="Probabilistic statutory retrieval over official CGST Acts, Rules, and CBIC Circulars. Uses BGE embeddings, PostgreSQL full-text search (ts_rank_cd), Reciprocal Rank Fusion, cross-encoder reranking, and 3-layer citation verification.">
+                  <span class="flow-step-num">ENGINE 01</span>
+                  <h4>Statutory Legal RAG</h4>
+                  <p>Probabilistic statutory reasoning & citations</p>
+                  <div class="flow-badges"><span class="badge badge-indigo">pgvector</span><span class="badge badge-indigo">Cross-Encoder</span></div>
+                </div>
+                <div class="flow-stage-card branch-card" data-drawer-title="Engine 2: Deterministic Reconciliation" data-drawer-content="100% deterministic calculation core. Strict ISO/IEC 7064 Luhn-mod-36 GSTIN verification, multi-tier invoice matching, Decimal(2) tax math, and Circular 170 Table 4 classification. Zero in-database persistence of raw invoices.">
+                  <span class="flow-step-num">ENGINE 02</span>
+                  <h4>Reconciliation Core</h4>
+                  <p>Exact math, Luhn-mod-36, Circular 170 rules</p>
+                  <div class="flow-badges"><span class="badge badge-emerald">Decimal(2)</span><span class="badge badge-emerald">In-Memory RAM</span></div>
+                </div>
+              </div>
+              <div class="flow-arrow-down">&#8595;</div>
+              <div class="flow-stage-card" data-drawer-title="Verification & Guardrails Layer" data-drawer-content="Synthesized outputs undergo strict post-execution verification: citation completeness check, multi-hop statutory coverage check, and financial reconciliation balance validation.">
+                <span class="flow-step-num">STAGE 03</span>
+                <h4>Verification & Guardrails Layer</h4>
+                <p>3-Layer Citation Verification & Math Integrity</p>
+                <div class="flow-badges"><span class="badge badge-amber">Guardrails Gate</span></div>
+              </div>
+              <div class="flow-arrow-down">&#8595;</div>
+              <div class="flow-stage-card" data-drawer-title="Delivery & Audit Trail" data-drawer-content="Delivers grounded statutory answers or structured GSTR-3B draft reports. Records structured audit logs and metrics without exposing private invoice data.">
+                <span class="flow-step-num">STAGE 04</span>
+                <h4>Audit Trail & Client Output</h4>
+                <p>Grounded Statutory Answer / GSTR-3B Draft</p>
+                <div class="flow-badges"><span class="badge badge-indigo">Audit Trail</span><span class="badge badge-indigo">Zero-PII Logs</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- View 2: Statutory RAG Pipeline -->
+          <div id="view-rag" class="arch-view-pane hidden">
+            <div class="arch-grid-stages">
+              <div class="stage-box" data-drawer-title="Document Ingestion & Legal Parsing" data-drawer-content="Parses official CBIC Acts, CGST Rules, and statutory Circulars. Strips noise while preserving hierarchical legal structure: Sections, Sub-sections, Clauses, and Provisos.">
+                <span class="stage-tag">INGESTION</span>
+                <h4>1. Legal Structure Detection</h4>
+                <p>Normalizes statutory documents into hierarchical legal trees with Section and Subsection anchors.</p>
+              </div>
+              <div class="stage-box" data-drawer-title="Parent-Child Chunking" data-drawer-content="Parent chunks preserve complete statutory sections (e.g. Full Section 16 with all 4 provisos). Child chunks provide fine-grained 250-token windows for high-recall dense embedding.">
+                <span class="stage-tag">INDEXING</span>
+                <h4>2. Parent-Child Chunking</h4>
+                <p>Child chunks for granular similarity matching; Parent sections for complete legal context to LLM.</p>
+              </div>
+              <div class="stage-box" data-drawer-title="Parallel Hybrid Retrieval" data-drawer-content="Dense semantic search with BGE-large-en (1024-dim) on pgvector alongside sparse keyword search with PostgreSQL ts_rank_cd cover density ranking.">
+                <span class="stage-tag">RETRIEVAL</span>
+                <h4>3. Parallel Hybrid Retrieval</h4>
+                <p>pgvector Dense Embeddings + PostgreSQL FTS (ts_rank_cd). Combines semantic intent with exact section numbers.</p>
+              </div>
+              <div class="stage-box" data-drawer-title="Reciprocal Rank Fusion & Cross-Encoder" data-drawer-content="RRF (k=60) merges sparse and dense rankings. Top-20 candidates are reranked by BGE-Reranker-Base cross-encoder to compute query-document relevance scores.">
+                <span class="stage-tag">RERANKING</span>
+                <h4>4. RRF & Cross-Encoder</h4>
+                <p>Reciprocal Rank Fusion merges rankings; Cross-Encoder extracts top relevant statutory provisions.</p>
+              </div>
+              <div class="stage-box" data-drawer-title="Multi-Hop & Evidence Coverage Check" data-drawer-content="Decomposes composite legal queries (e.g. Section 16(2) possession + Rule 36(4) invoice reflection) and verifies that every statutory sub-claim has retrieved evidence.">
+                <span class="stage-tag">EVALUATION</span>
+                <h4>5. Evidence Coverage Check</h4>
+                <p>Ensures composite statutory questions have retrieved evidence for all legal branches before calling LLM.</p>
+              </div>
+              <div class="stage-box" data-drawer-title="LLM Synthesis & 3-Layer Citation Verification" data-drawer-content="Synthesizes grounded legal answer with strict source constraints. Post-generation layer validates: 1) Citation presence, 2) Passage existence, 3) Semantic entailment.">
+                <span class="stage-tag">VERIFICATION</span>
+                <h4>6. 3-Layer Citation Gate</h4>
+                <p>Validates statutory citations against retrieved chunks. Traps and out-of-scope queries trigger explicit abstention.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- View 3: Deterministic Reconciliation Pipeline -->
+          <div id="view-reconcile" class="arch-view-pane hidden">
+            <div class="arch-grid-stages">
+              <div class="stage-box" data-drawer-title="Ephemeral In-Memory Ingestion" data-drawer-content="Company purchase registers and GSTR-2B datasets are ingested strictly in-memory (RAM). Zero disk persistence, zero database storage, complying with enterprise confidentiality.">
+                <span class="stage-tag">SECURITY</span>
+                <h4>1. In-Memory Upload</h4>
+                <p>Zero disk persistence. Invoices parsed and processed entirely within ephemeral application memory.</p>
+              </div>
+              <div class="stage-box" data-drawer-title="GSTIN Validation & Normalization" data-drawer-content="Validates 15-character GSTINs using the official ISO/IEC 7064 Mod 37,36 (Luhn-mod-36) checksum algorithm. Normalizes dates, invoice numbers, and invoice values.">
+                <span class="stage-tag">VALIDATION</span>
+                <h4>2. Luhn-mod-36 GSTIN Check</h4>
+                <p>Verifies state code (01-37), PAN structure, entity number, and alphanumeric checksum character.</p>
+              </div>
+              <div class="stage-box" data-drawer-title="Multi-Tier Matching Engine" data-drawer-content="Compares purchase registers against GSTR-2B: Exact matches (0.01 tolerance), Partial matches (1.00 rounding tolerance or date drift), Mismatches, and Missing in 2B records.">
+                <span class="stage-tag">MATCHING</span>
+                <h4>3. Multi-Tier Matching Core</h4>
+                <p>Exact match, partial match, tax variance, and missing in 2B detection with explainable variance reasons.</p>
+              </div>
+              <div class="stage-box" data-drawer-title="Circular 170 / Table 4 Tax Rules" data-drawer-content="Applies statutory ITC rules: Table 4(A)(5) for eligible credit, Table 4(B)(1) for permanent reversals (Rule 38/42/43 & Section 17(5)), and Table 4(B)(2) for temporary reversals (Rule 37 180-day rule).">
+                <span class="stage-tag">STATUTORY RULES</span>
+                <h4>4. Circular 170 Classification</h4>
+                <p>Maps every line item deterministically to GSTR-3B Table 4(A)(5), Table 4(B)(1), Table 4(B)(2), and Table 4(D).</p>
+              </div>
+              <div class="stage-box" data-drawer-title="Decimal Financial Arithmetic" data-drawer-content="All financial values use Python Decimal with 2 decimal places (ROUND_HALF_UP). Floats are strictly prohibited to prevent IEEE-754 precision drift.">
+                <span class="stage-tag">ACCURACY</span>
+                <h4>5. Decimal Arithmetic Core</h4>
+                <p>Exact fixed-point decimal arithmetic for CGST, SGST, IGST, and cess. Eliminates penny round-off errors.</p>
+              </div>
+              <div class="stage-box" data-drawer-title="Human-in-the-Loop Review Queue" data-drawer-content="Flagged variances, missing GSTR-2B invoices, and Section 17(5) blocked credits are queued for human tax accountant approval before final filing.">
+                <span class="stage-tag">HUMAN REVIEW</span>
+                <h4>6. Explainable Review Queue</h4>
+                <p>Presents human tax reviewer with exact cause of mismatch and statutory citation for immediate action.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- View 4: Confidence Score Routing & Production Checklist -->
+          <div id="view-confidence" class="arch-view-pane hidden">
+            <!-- 3-Tier Confidence Routing Table -->
+            <div class="confidence-routing-card">
+              <h3 class="card-subtitle">Confidence Score Routing Rules (Document AI & Statutory Synthesis)</h3>
+              <div class="confidence-bars-grid">
+                <div class="confidence-tier-box tier-high">
+                  <div class="tier-badge-row">
+                    <span class="badge badge-emerald">0.80 - 1.00</span>
+                    <span class="tier-action-name">Auto-Process</span>
+                  </div>
+                  <h4>High Confidence</h4>
+                  <ul>
+                    <li>100% Citation Verifiability score</li>
+                    <li>Exact GSTIN Luhn-mod-36 checksum match</li>
+                    <li>Invoice fully reflected in GSTR-2B</li>
+                    <li>Immediate routing to GSTR-3B Table 4(A)(5)</li>
+                  </ul>
+                </div>
+                <div class="confidence-tier-box tier-marginal">
+                  <div class="tier-badge-row">
+                    <span class="badge badge-amber">0.50 - 0.79</span>
+                    <span class="tier-action-name">Route to Review</span>
+                  </div>
+                  <h4>Marginal Confidence</h4>
+                  <ul>
+                    <li>Minor rounding discrepancy (&plusmn;&#8377;1.00)</li>
+                    <li>Invoice date drift within tolerance window</li>
+                    <li>Partial statutory coverage across multi-hop subclaims</li>
+                    <li>Queued for human tax accountant sign-off</li>
+                  </ul>
+                </div>
+                <div class="confidence-tier-box tier-low">
+                  <div class="tier-badge-row">
+                    <span class="badge badge-rose">Below 0.50</span>
+                    <span class="tier-action-name">Reject / Abstain</span>
+                  </div>
+                  <h4>Low Confidence</h4>
+                  <ul>
+                    <li>Unverified statutory claim / Hallucination trap</li>
+                    <li>Invalid GSTIN checksum or state code mismatch</li>
+                    <li>Missing in GSTR-2B (blocked under Sec 16(2)(aa))</li>
+                    <li>Section 17(5) blocked credit (Motor vehicle, Food)</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <!-- Enterprise Production Checklist -->
+            <div class="checklist-grid">
+              <div class="check-item-card">
+                <svg class="check-card-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                <div>
+                  <strong>Zero Raw Field Logging</strong>
+                  <p>Invoices, vendor tax identifiers, and financial values are never written to disk or logged in plain text.</p>
+                </div>
+              </div>
+              <div class="check-item-card">
+                <svg class="check-card-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                <div>
+                  <strong>Luhn-mod-36 Verification</strong>
+                  <p>All GSTINs undergo ISO/IEC 7064 Mod 37,36 validation to detect supplier transcription errors at ingress.</p>
+                </div>
+              </div>
+              <div class="check-item-card">
+                <svg class="check-card-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                <div>
+                  <strong>OpenTelemetry Distributed Tracing</strong>
+                  <p>Every inbound request receives a distinct x-request-id propagated across database, reranker, and LLM logs.</p>
+                </div>
+              </div>
+              <div class="check-item-card">
+                <svg class="check-card-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                <div>
+                  <strong>PostgreSQL Cover Density Ranking</strong>
+                  <p>Sparse retrieval utilizes PostgreSQL ts_rank_cd cover density ranking, avoiding uncalibrated BM25 conflation.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
         </div>
       </section>
 

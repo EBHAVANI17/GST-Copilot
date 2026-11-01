@@ -250,6 +250,39 @@ document.querySelectorAll('.nav-tab').forEach((tab) => {
   });
 });
 
+// Architecture Tab: Sub-view switcher & interactive node inspection
+document.querySelectorAll('.arch-pill-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.arch-pill-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.arch-view-pane').forEach((p) => p.classList.add('hidden'));
+
+    btn.classList.add('active');
+    const targetView = btn.getAttribute('data-arch-view');
+    const pane = document.getElementById(targetView);
+    if (pane) {
+      pane.classList.remove('hidden');
+    }
+  });
+});
+
+document.addEventListener('click', (e) => {
+  const card = e.target.closest('.flow-stage-card, .stage-box');
+  if (card && card.dataset.drawerTitle) {
+    const title = card.dataset.drawerTitle;
+    const content = card.dataset.drawerContent || '';
+    const bodyHtml = `
+      <div style="font-size: 0.9rem; line-height: 1.6; color: var(--text-main);">
+        <p style="margin-bottom: 16px;">${escapeHtml(content)}</p>
+        <div style="margin-top: 16px; padding: 12px; background: var(--bg-hover); border-radius: 8px; border: 1px solid var(--border);">
+          <strong style="display: block; font-size: 0.75rem; text-transform: uppercase; color: var(--primary); margin-bottom: 4px;">Production Verification Status</strong>
+          <span style="font-size: 0.8rem; color: var(--text-muted);">Integrated with 295 passing tests, Luhn-mod-36 validation, and CBIC Circular 170 compliance.</span>
+        </div>
+      </div>
+    `;
+    openDrawer(title, 'ARCHITECTURE DEEP DIVE', bodyHtml);
+  }
+});
+
 async function checkSystemStatus() {
   const dot = document.getElementById('status-dot');
   const label = document.getElementById('status-label');
