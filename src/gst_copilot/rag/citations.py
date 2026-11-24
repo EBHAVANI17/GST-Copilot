@@ -1,9 +1,15 @@
-"""Three-layer citation verification for grounded statutory answers.
+"""Two-layer citation verification for grounded statutory answers.
 
-Implements the three checks recommended for enterprise RAG:
+Implemented:
 1. Citation Validity: Does the citation tag exist in the retrieved context?
-2. Citation Relevance: Does the cited passage contain the terminology of the claim?
-3. Citation Completeness: Are all factual sentences supported by citations?
+2. Citation Completeness: Are all substantive sentences supported by a valid tag
+   (or by an explicit abstention/disclaimer)? Unsupported ones are returned as
+   uncited_claims.
+
+NOT IMPLEMENTED: Citation Relevance / semantic entailment - checking that the
+cited passage actually supports the terminology and substance of the claim. A
+tag that exists in the context but is irrelevant to the sentence still passes
+this audit. Do not describe this module as a three-layer gate.
 """
 
 import re
@@ -26,7 +32,7 @@ class CitationAudit:
 
 
 def audit_citations(answer: str, context: list[RetrievedChunk]) -> CitationAudit:
-    """Perform three-layer citation verification on a generated legal answer."""
+    """Perform validity and completeness citation checks on a generated legal answer."""
     if not answer.strip():
         return CitationAudit()
 

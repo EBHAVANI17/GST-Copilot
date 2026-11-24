@@ -10,7 +10,8 @@
  * Strict requirements:
  * - No emojis: crisp SVGs only
  * - Strict HTML escaping for untrusted data
- * - Privacy: Invoices processed in-memory
+ * - Privacy: no invoice rows are stored or logged. Uploads <=1 MB stay in RAM;
+ *   larger ones spool to the OS temp directory unless it is mounted as tmpfs.
  */
 
 // ==========================================
@@ -234,21 +235,112 @@ document.addEventListener('keydown', (e) => {
 // 3. Navigation & Header Status
 // ==========================================
 
+const moduleHistory = [];
+let currentModule = 'tab-ask';
+
+function activateModule(target) {
+  document.querySelectorAll('.nav-tab').forEach((tab) => {
+    const isActive = tab.getAttribute('data-tab') === target;
+    tab.classList.toggle('active', isActive);
+    tab.setAttribute('aria-selected', String(isActive));
+  });
+  document.querySelectorAll('.tab-pane').forEach((pane) => {
+    pane.classList.toggle('active', pane.id === target);
+  });
+}
+
 document.querySelectorAll('.nav-tab').forEach((tab) => {
   tab.addEventListener('click', () => {
-    document.querySelectorAll('.nav-tab').forEach((t) => {
-      t.classList.remove('active');
-      t.setAttribute('aria-selected', 'false');
-    });
-    document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
-
-    tab.classList.add('active');
-    tab.setAttribute('aria-selected', 'true');
     const target = tab.getAttribute('data-tab');
-    const pane = document.getElementById(target);
-    if (pane) pane.classList.add('active');
+    if (!target || target === currentModule) return;
+    moduleHistory.push(currentModule);
+    currentModule = target;
+    activateModule(target);
   });
 });
+
+const sidebarBack = document.getElementById('sidebar-back');
+if (sidebarBack) {
+  sidebarBack.addEventListener('click', () => {
+    if (moduleHistory.length > 0) {
+      currentModule = moduleHistory.pop();
+      activateModule(currentModule);
+      return;
+    }
+    if (currentModule !== 'tab-ask') {
+      currentModule = 'tab-ask';
+      activateModule('tab-ask');
+      return;
+    }
+    window.location.href = '/';
+  });
+}
+
+// Getting-started guide: module jump links, dismissal, and sidebar restore
+const onboardingCard = document.getElementById('onboarding-card');
+const onboardingHide = document.getElementById('onboarding-hide');
+const onboardingKey = 'gstcopilot.onboarding.dismissed';
+
+document.querySelectorAll('[data-goto-module]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const target = btn.getAttribute('data-goto-module');
+    if (!target || target === currentModule) return;
+    moduleHistory.push(currentModule);
+    currentModule = target;
+    activateModule(target);
+  });
+});
+
+let onboardingDismissed = false;
+try {
+  onboardingDismissed = localStorage.getItem(onboardingKey) === '1';
+} catch (error) {
+  onboardingDismissed = false;
+}
+if (onboardingCard && !onboardingDismissed) {
+  onboardingCard.hidden = false;
+}
+if (onboardingHide && onboardingCard) {
+  onboardingHide.addEventListener('click', () => {
+    onboardingCard.hidden = true;
+    try {
+      localStorage.setItem(onboardingKey, '1');
+    } catch (error) {
+      // Storage blocked: the guide simply reappears on the next load.
+    }
+  });
+}
+
+const sidebarGuide = document.getElementById('sidebar-guide');
+if (sidebarGuide && onboardingCard) {
+  sidebarGuide.addEventListener('click', (event) => {
+    event.preventDefault();
+    try {
+      localStorage.removeItem(onboardingKey);
+    } catch (error) {
+      // Nothing to clear if storage is blocked.
+    }
+    if (currentModule !== 'tab-ask') {
+      moduleHistory.push(currentModule);
+      currentModule = 'tab-ask';
+      activateModule('tab-ask');
+    }
+    onboardingCard.hidden = false;
+    onboardingCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+
+const onboardingAskTry = document.getElementById('onboarding-ask-try');
+if (onboardingAskTry) {
+  onboardingAskTry.addEventListener('click', () => {
+    const input = document.getElementById('ask-input');
+    const chip = document.querySelector('.chip-btn');
+    if (input) {
+      input.value = chip ? chip.getAttribute('data-query') : '';
+      input.focus();
+    }
+  });
+}
 
 // Architecture Tab: Sub-view switcher & interactive node inspection
 document.querySelectorAll('.arch-pill-btn').forEach((btn) => {
@@ -274,8 +366,8 @@ document.addEventListener('click', (e) => {
       <div style="font-size: 0.9rem; line-height: 1.6; color: var(--text-main);">
         <p style="margin-bottom: 16px;">${escapeHtml(content)}</p>
         <div style="margin-top: 16px; padding: 12px; background: var(--bg-hover); border-radius: 8px; border: 1px solid var(--border);">
-          <strong style="display: block; font-size: 0.75rem; text-transform: uppercase; color: var(--primary); margin-bottom: 4px;">Production Verification Status</strong>
-          <span style="font-size: 0.8rem; color: var(--text-muted);">Integrated with 295 passing tests, Luhn-mod-36 validation, and CBIC Circular 170 compliance.</span>
+          <strong style="display: block; font-size: 0.75rem; text-transform: uppercase; color: var(--primary); margin-bottom: 4px;">Verification Status &mdash; Not Production Certified</strong>
+          <span style="font-size: 0.8rem; color: var(--text-muted);">Unit and API tests pass and the Table 4 row mapping follows CBIC Circular 170/02/2022-GST. This blueprint also shows capabilities that are not implemented. GSTIN validation checks shape, check character and the official state/UT code list, but the check-character algorithm provenance is unconfirmed and there is no portal registration check. Citation semantic relevance is not implemented, and the citation validity/completeness audit is reported rather than enforced as a blocking gate. Confidence-score routing, human approval/sign-off, OpenTelemetry tracing and any server-side intent classifier or dual-engine orchestration are not implemented: each module calls its own endpoint. Retrieval defaults to vector-only with bge-small-en-v1.5 (384-dim) and the ms-marco-MiniLM-L-6-v2 reranker; ts_rank_cd and RRF run only in opt-in hybrid mode. Statutory annotations now reach the engine through validated optional CSV columns; section 16(4) is left not evaluated when the claim date or annual-return position is missing. Reconciliation stores no invoice rows, but Ask Law persists every question and answer to ask_logs by default (ASK_LOG_ENABLED=true). A passing validation is not statutory correctness, and nothing here files a return.</span>
         </div>
       </div>
     `;
@@ -740,6 +832,9 @@ const reconForm = document.getElementById('reconcile-form');
 const reconErrorEl = document.getElementById('recon-error');
 const reconResultsContainer = document.getElementById('recon-results-container');
 const btnDownloadCsv = document.getElementById('download-recon-csv');
+const btnDownloadExcel = document.getElementById('download-recon-excel');
+const btnVendorNotices = document.getElementById('btn-vendor-notices');
+const btnCheckTds = document.getElementById('btn-check-tds-194q');
 
 // Wire dropzone click
 dzBooks.addEventListener('click', () => inputBooks.click());
@@ -866,6 +961,9 @@ reconForm.addEventListener('submit', async (e) => {
     state.reconcileData = data;
     renderReconciliation(data);
     btnDownloadCsv.classList.remove('hidden');
+    if (btnDownloadExcel) btnDownloadExcel.classList.remove('hidden');
+    if (btnVendorNotices) btnVendorNotices.classList.remove('hidden');
+    if (btnCheckTds) btnCheckTds.classList.remove('hidden');
     reconResultsContainer.classList.remove('hidden');
   } catch (err) {
     reconErrorEl.textContent = `Reconciliation error: ${err.message}`;
@@ -903,6 +1001,184 @@ btnDownloadCsv.addEventListener('click', async () => {
     alert('Failed to download reconciliation CSV.');
   }
 });
+
+// Download Excel Reconciliation Pack (.xlsx)
+if (btnDownloadExcel) {
+  btnDownloadExcel.addEventListener('click', async () => {
+    if (!state.booksFile || !state.twobFile) return;
+    const tolerance = document.getElementById('recon-tolerance').value || '1.00';
+    const formData = new FormData();
+    formData.append('purchase_register', state.booksFile);
+    formData.append('gstr2b', state.twobFile);
+
+    try {
+      showToast('Generating 4-Tab Excel Reconciliation Pack...');
+      const res = await fetch(`/reconcile/export-excel?tolerance=${encodeURIComponent(tolerance)}`, {
+        method: 'POST',
+        body: formData,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'gst_reconciliation_pack.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      showToast('Downloaded 4-Tab Reconciliation Excel Pack (.xlsx)');
+    } catch (err) {
+      alert('Failed to download reconciliation Excel pack.');
+    }
+  });
+}
+
+// Vendor Notices Generator
+if (btnVendorNotices) {
+  btnVendorNotices.addEventListener('click', async () => {
+    if (!state.booksFile || !state.twobFile) return;
+    const tolerance = document.getElementById('recon-tolerance').value || '1.00';
+    const formData = new FormData();
+    formData.append('purchase_register', state.booksFile);
+    formData.append('gstr2b', state.twobFile);
+
+    try {
+      showToast('Generating statutory vendor demand notices...');
+      const res = await fetch(`/api/v1/compliance/vendor-notices?tolerance=${encodeURIComponent(tolerance)}`, {
+        method: 'POST',
+        body: formData,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+
+      if (!data.notices || data.notices.length === 0) {
+        showToast('All invoices matched! Zero vendor notices required.');
+        return;
+      }
+
+      const noticesHtml = `
+        <div class="vendor-notices-container" style="display: flex; flex-direction: column; gap: 16px;">
+          <div style="background: var(--bg-hover); padding: 12px; border-radius: 6px; border: 1px solid var(--border);">
+            <strong>Statutory Summary:</strong> Generated <strong>${data.total_notices_generated}</strong> notices
+            covering <strong>${data.total_invoices_at_risk}</strong> invoices with
+            <strong style="color: #dc2626;">&#8377; ${formatRupees(data.total_tax_at_risk)}</strong> ITC at risk.
+          </div>
+          <div class="notices-list" style="display: flex; flex-direction: column; gap: 12px;">
+            ${data.notices
+              .map(
+                (n) => `
+              <div class="notice-card" style="border: 1px solid var(--border); border-radius: 6px; padding: 12px; background: var(--bg-main);">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                  <div>
+                    <h5 style="margin: 0; font-size: 14px;">${escapeHtml(n.supplier_name)}</h5>
+                    <span class="font-mono text-sm text-muted">${escapeHtml(n.supplier_gstin)}</span>
+                  </div>
+                  <span class="badge ${n.urgency_level.includes('CRITICAL') || n.urgency_level.includes('EXPIRED') ? 'badge-danger' : 'badge-warning'}">
+                    ${escapeHtml(n.urgency_level.replace(/_/g, ' '))}
+                  </span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px;">
+                  <span>Invoices: <strong>${n.total_invoices_affected}</strong></span>
+                  <span>Tax at Risk: <strong style="color: #dc2626;">&#8377; ${formatRupees(n.total_tax_at_risk)}</strong></span>
+                  <span>Cutoff: <strong>${escapeHtml(n.nearest_cutoff_date)}</strong></span>
+                </div>
+                <div style="margin-top: 10px; display: flex; gap: 8px;">
+                  <button type="button" class="btn btn-secondary btn-sm view-notice-btn" data-gstin="${escapeHtml(n.supplier_gstin)}">
+                    View Letter
+                  </button>
+                </div>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+
+      openDrawer('STATUTORY VENDOR NOTICES', 'SECTION 16(4) ENFORCEMENT', noticesHtml);
+
+      document.querySelectorAll('.view-notice-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const gstin = btn.getAttribute('data-gstin');
+          const noticeObj = data.notices.find((x) => x.supplier_gstin === gstin);
+          if (noticeObj) {
+            const blob = new Blob([noticeObj.notice_text], { type: 'text/plain' });
+            const url = window.URL.createObjectURL(blob);
+            window.open(url, '_blank');
+          }
+        });
+      });
+    } catch (err) {
+      alert(`Failed to generate vendor notices: ${err.message}`);
+    }
+  });
+}
+
+// Section 194Q TDS Audit
+if (btnCheckTds) {
+  btnCheckTds.addEventListener('click', async () => {
+    if (!state.booksFile) return;
+    const formData = new FormData();
+    formData.append('purchase_register', state.booksFile);
+
+    try {
+      showToast('Auditing Section 194Q purchase thresholds...');
+      const res = await fetch('/api/v1/compliance/tds-194q?buyer_turnover_exceeds_10cr=true', {
+        method: 'POST',
+        body: formData,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+
+      const tdsHtml = `
+        <div class="tds-audit-container" style="display: flex; flex-direction: column; gap: 14px;">
+          <div style="background: var(--bg-hover); padding: 12px; border-radius: 6px; border: 1px solid var(--border); font-size: 13px;">
+            <strong>FY ${escapeHtml(data.financial_year)} Summary:</strong> Analyzed <strong>${data.total_suppliers_analyzed}</strong> suppliers.
+            <strong>${data.suppliers_breaching_threshold}</strong> crossed the &#8377; 50 Lakhs threshold.
+            Mandatory TDS Liability: <strong style="color: #dc2626;">&#8377; ${formatRupees(data.total_mandatory_tds_liability)}</strong>.
+          </div>
+          <table class="data-table" style="font-size: 12px; width: 100%;">
+            <thead>
+              <tr>
+                <th>Supplier PAN</th>
+                <th>Supplier Name</th>
+                <th style="text-align: right;">Turnover (&#8377;)</th>
+                <th style="text-align: right;">TDS (0.1%)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${data.supplier_summaries
+                .map(
+                  (s) => `
+                <tr>
+                  <td class="font-mono"><strong>${escapeHtml(s.supplier_pan)}</strong></td>
+                  <td>${escapeHtml(s.supplier_name)}</td>
+                  <td class="font-mono" style="text-align: right;">&#8377; ${formatRupees(s.total_taxable_value)}</td>
+                  <td class="font-mono" style="text-align: right; font-weight: bold; color: ${s.threshold_breached ? '#dc2626' : 'inherit'};">
+                    &#8377; ${formatRupees(s.mandatory_tds_amount)}
+                  </td>
+                  <td>
+                    <span class="badge ${s.threshold_breached ? 'badge-danger' : 'badge-success'}">
+                      ${s.threshold_breached ? 'TDS MANDATORY' : 'EXEMPT'}
+                    </span>
+                  </td>
+                </tr>
+              `
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      openDrawer(`SECTION 194Q TDS AUDIT (FY ${data.financial_year})`, 'INCOME TAX COMPLIANCE', tdsHtml);
+    } catch (err) {
+      alert(`Failed to perform Section 194Q audit: ${err.message}`);
+    }
+  });
+}
 
 function renderReconciliation(data) {
   // Visual ratio portfolio distribution bar
@@ -1150,6 +1426,24 @@ function showInvoiceExplanation(inv, explanations) {
         <div class="action-box">${escapeHtml(exp.action || 'Claim credit in current period.')}</div>
       </div>
 
+      <div class="exp-block">
+        <h5 class="exp-heading">Auditor Review Decision</h5>
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px;">
+          <select id="review-action-select" class="dropdown-input" style="padding: 6px 10px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-main); color: var(--text-main); font-size: 0.85rem;">
+            <option value="APPROVE_CLAIM">Approve ITC Claim (Table 4(A)(5))</option>
+            <option value="REVERSE_4B2">Temporary Reversal (Table 4(B)(2) - Pending Delivery)</option>
+            <option value="HOLD_DELIVERY">Hold Payment (Disputed / Variance)</option>
+            <option value="DISPUTE_VENDOR">Raise Discrepancy Notice to Vendor</option>
+            <option value="CONFIRM_SECTION_17_5">Confirm Ineligible (Section 17(5))</option>
+          </select>
+          <input type="text" id="review-action-reason" placeholder="Auditor rationale / justification..." style="padding: 6px 10px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-main); color: var(--text-main); font-size: 0.85rem;">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <button type="button" id="btn-submit-review-action" class="btn btn-primary btn-sm">Record Action</button>
+            <span id="review-action-status" style="font-size: 0.75rem; color: var(--text-muted);"></span>
+          </div>
+        </div>
+      </div>
+
       <div class="exp-grid-meta">
         <div>
           <span class="meta-label">GSTR-3B Table 4 Row</span>
@@ -1175,6 +1469,54 @@ function showInvoiceExplanation(inv, explanations) {
   `;
 
   openDrawer(inv.invoice_no, 'RECONCILIATION AUDIT', html);
+
+  const btnReview = document.getElementById('btn-submit-review-action');
+  if (btnReview) {
+    btnReview.addEventListener('click', async () => {
+      const action = document.getElementById('review-action-select').value;
+      const rationale =
+        document.getElementById('review-action-reason').value.trim() ||
+        'Auditor decision recorded in workspace';
+      const statusEl = document.getElementById('review-action-status');
+      btnReview.disabled = true;
+      if (statusEl) statusEl.textContent = 'Saving decision...';
+
+      try {
+        const payload = {
+          recipient_gstin: inv.recipient_gstin || '29TESTG1234F1Z5',
+          return_period: inv.return_period || '2026-04',
+          supplier_gstin: inv.supplier_gstin,
+          invoice_number: inv.invoice_no,
+          action: action,
+          rationale: rationale,
+          taxable_value: String(inv.taxable_value || '0.00'),
+          tax_amount: String(inv.total_tax || '0.00'),
+        };
+
+        const res = await fetch('/api/v1/reconcile/review-actions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-User-Role': 'auditor',
+            'X-User-Name': 'auditor@enterprise.local',
+          },
+          body: JSON.stringify(payload),
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || `HTTP ${res.status}`);
+        }
+        showToast(`Review action [${action}] recorded.`);
+        if (statusEl) statusEl.textContent = `Action saved: ${action}`;
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Error: ${err.message}`;
+        alert(`Failed to save review action: ${err.message}`);
+      } finally {
+        btnReview.disabled = false;
+      }
+    });
+  }
 }
 
 // ==========================================
@@ -1354,7 +1696,7 @@ function renderInvoiceChecks(data) {
         ${ICONS.check}
         <h4 class="banner-heading">All Invoice Validations Passed</h4>
       </div>
-      <p class="banner-desc">Invoice conforms to GSTIN checksum requirements and mathematical totals.</p>
+      <p class="banner-desc">Invoice passes the implemented GSTIN format, check-character and arithmetic checks. Not a statutory certification; tax rates are not checked.</p>
     `;
   } else {
     checkStatusBanner.className = 'status-banner banner-error';
@@ -1394,4 +1736,255 @@ function renderInvoiceChecks(data) {
 
   // 3. Disclaimer
   checkDisclaimer.textContent = data.disclaimer || 'Format and arithmetic checks only, not tax advice.';
+}
+
+// ==========================================
+// 7. Tab 5: AIS & Form 26AS Cross-Reconciliation
+// ==========================================
+
+const dzSales = document.getElementById('dz-sales');
+const dzAis = document.getElementById('dz-ais');
+const inputSales = document.getElementById('input-sales');
+const inputAis = document.getElementById('input-ais');
+const fileLabelSales = document.getElementById('file-label-sales');
+const fileLabelAis = document.getElementById('file-label-ais');
+const aisForm = document.getElementById('ais-recon-form');
+const aisErrorEl = document.getElementById('ais-error');
+const aisResultsContainer = document.getElementById('ais-results-container');
+const btnLoadDemoAis = document.getElementById('load-sample-ais');
+
+if (dzSales && inputSales) {
+  dzSales.addEventListener('click', () => inputSales.click());
+  inputSales.addEventListener('change', () => {
+    if (inputSales.files.length) handleAisFileSelection(inputSales.files[0], 'sales');
+  });
+}
+
+if (dzAis && inputAis) {
+  dzAis.addEventListener('click', () => inputAis.click());
+  inputAis.addEventListener('change', () => {
+    if (inputAis.files.length) handleAisFileSelection(inputAis.files[0], 'ais');
+  });
+}
+
+[dzSales, dzAis].forEach((zone) => {
+  if (!zone) return;
+  ['dragenter', 'dragover'].forEach((evt) => {
+    zone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      zone.classList.add('dragover');
+    });
+  });
+  ['dragleave', 'drop'].forEach((evt) => {
+    zone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      zone.classList.remove('dragover');
+    });
+  });
+});
+
+if (dzSales) {
+  dzSales.addEventListener('drop', (e) => {
+    if (e.dataTransfer.files.length) handleAisFileSelection(e.dataTransfer.files[0], 'sales');
+  });
+}
+
+if (dzAis) {
+  dzAis.addEventListener('drop', (e) => {
+    if (e.dataTransfer.files.length) handleAisFileSelection(e.dataTransfer.files[0], 'ais');
+  });
+}
+
+function handleAisFileSelection(file, target) {
+  const sizeKb = (file.size / 1024).toFixed(1);
+  if (target === 'sales') {
+    state.salesFile = file;
+    if (fileLabelSales) fileLabelSales.textContent = `${file.name} (${sizeKb} KB)`;
+    if (dzSales) dzSales.classList.add('file-selected');
+  } else {
+    state.aisFile = file;
+    if (fileLabelAis) fileLabelAis.textContent = `${file.name} (${sizeKb} KB)`;
+    if (dzAis) dzAis.classList.add('file-selected');
+  }
+}
+
+const DEMO_SALES_CSV = `row_id,supplier_gstin,supplier_name,invoice_no,invoice_date,taxable_value,igst,cgst,sgst,books_period
+S0001,29AAACB1234F1Z5,Mega Corporation Ltd,INV/S/01,2026-05-10,5000000.00,900000.00,0.00,0.00,2026-05
+S0002,27AABCT9988C1Z2,Apex Trading Co,INV/S/02,2026-05-15,3000000.00,540000.00,0.00,0.00,2026-05
+S0003,33AAACD5544R1Z8,Zenith Tech Systems,INV/S/03,2026-05-20,1500000.00,270000.00,0.00,0.00,2026-05`;
+
+const DEMO_AIS_JSON = JSON.stringify([
+  {
+    deductorPan: 'AAACB1234F',
+    deductorName: 'Mega Corporation Ltd',
+    section: '194Q',
+    date: '2026-05-10',
+    grossAmount: '5000000.00',
+    tdsDeposited: '5000.00',
+    period: 'Q1',
+  },
+  {
+    deductorPan: 'AABCT9988C',
+    deductorName: 'Apex Trading Co',
+    section: '194Q',
+    date: '2026-05-15',
+    grossAmount: '4500000.00',
+    tdsDeposited: '4500.00',
+    period: 'Q1',
+  },
+  {
+    deductorPan: 'AAACX9999K',
+    deductorName: 'Unreported Buyer Pvt Ltd',
+    section: '194C',
+    date: '2026-05-25',
+    grossAmount: '1200000.00',
+    tdsDeposited: '24000.00',
+    period: 'Q1',
+  },
+]);
+
+if (btnLoadDemoAis) {
+  btnLoadDemoAis.addEventListener('click', () => {
+    const blobSales = new Blob([DEMO_SALES_CSV], { type: 'text/csv' });
+    const blobAis = new Blob([DEMO_AIS_JSON], { type: 'application/json' });
+
+    const fileS = new File([blobSales], 'sample_sales_register.csv', { type: 'text/csv' });
+    const fileA = new File([blobAis], 'sample_ais_portal_export.json', {
+      type: 'application/json',
+    });
+
+    handleAisFileSelection(fileS, 'sales');
+    handleAisFileSelection(fileA, 'ais');
+    showToast('Loaded demo GST Sales Register and AIS JSON');
+  });
+}
+
+if (aisForm) {
+  aisForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state.salesFile || !state.aisFile) {
+      if (aisErrorEl) {
+        aisErrorEl.textContent = 'Please select both GST Sales Register and AIS files.';
+        aisErrorEl.classList.remove('hidden');
+      }
+      return;
+    }
+
+    if (aisErrorEl) aisErrorEl.classList.add('hidden');
+    const tol = document.getElementById('ais-tolerance').value || '100.00';
+    const submitBtn = document.getElementById('ais-submit');
+    if (submitBtn) submitBtn.disabled = true;
+
+    const formData = new FormData();
+    formData.append('gst_sales_register', state.salesFile);
+    formData.append('ais_statement', state.aisFile);
+
+    try {
+      showToast('Running Form 26AS / AIS Cross-Reconciliation...');
+      const res = await fetch(`/api/v1/compliance/ais-cross-recon?tolerance=${encodeURIComponent(tol)}`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || `Server returned HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      renderAisReconciliation(data);
+      if (aisResultsContainer) aisResultsContainer.classList.remove('hidden');
+    } catch (err) {
+      if (aisErrorEl) {
+        aisErrorEl.textContent = `AIS Reconciliation Error: ${err.message}`;
+        aisErrorEl.classList.remove('hidden');
+      }
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+}
+
+function renderAisReconciliation(data) {
+  const cardsEl = document.getElementById('ais-metric-cards');
+  const tbody = document.getElementById('ais-schedule-body');
+
+  if (cardsEl) {
+    cardsEl.innerHTML = `
+      <div class="summary-card">
+        <div class="summary-card-top">
+          <span class="summary-label">Total GST Sales</span>
+          <span class="badge badge-success">${data.total_customers_analyzed} Customers</span>
+        </div>
+        <div class="summary-tax">&#8377; ${formatRupees(data.total_gst_turnover)}</div>
+        <div class="summary-sub">Reported Outward Supplies</div>
+      </div>
+
+      <div class="summary-card">
+        <div class="summary-card-top">
+          <span class="summary-label">Total AIS Turnover</span>
+          <span class="badge badge-indigo">Form 26AS / AIS</span>
+        </div>
+        <div class="summary-tax">&#8377; ${formatRupees(data.total_ais_turnover)}</div>
+        <div class="summary-sub">Captured by Income Tax Dept</div>
+      </div>
+
+      <div class="summary-card">
+        <div class="summary-card-top">
+          <span class="summary-label">Net Variance</span>
+          <span class="badge ${parseFloat(data.net_variance) >= 0 ? 'badge-success' : 'badge-warning'}">
+            ${parseFloat(data.net_variance) >= 0 ? 'Surplus' : 'Deficit'}
+          </span>
+        </div>
+        <div class="summary-tax">&#8377; ${formatRupees(data.net_variance)}</div>
+        <div class="summary-sub">GST vs Income Tax Difference</div>
+      </div>
+
+      <div class="summary-card" style="border-left: 4px solid #dc2626;">
+        <div class="summary-card-top">
+          <span class="summary-label" style="color: #dc2626;">High-Risk Exposure</span>
+          <span class="badge badge-danger">Notice Risk</span>
+        </div>
+        <div class="summary-tax" style="color: #dc2626;">&#8377; ${formatRupees(data.high_risk_unreported_gst_exposure)}</div>
+        <div class="summary-sub">Potential DRC-01B Scrutiny Trigger</div>
+      </div>
+    `;
+  }
+
+  if (tbody) {
+    if (!data.schedules || data.schedules.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No customer schedules generated</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = data.schedules
+      .map((s) => {
+        const riskBadge =
+          s.audit_risk_level === 'HIGH_NOTICE_RISK'
+            ? 'badge-danger'
+            : s.audit_risk_level === 'SAFE'
+              ? 'badge-success'
+              : 'badge-warning';
+
+        return `
+          <tr>
+            <td class="font-mono"><strong>${escapeHtml(s.customer_pan)}</strong></td>
+            <td>${escapeHtml(s.customer_name)}</td>
+            <td class="font-mono" style="text-align: right;">&#8377; ${formatRupees(s.gst_taxable_turnover)}</td>
+            <td class="font-mono" style="text-align: right;">&#8377; ${formatRupees(s.ais_reported_turnover)}</td>
+            <td class="font-mono" style="text-align: right; font-weight: bold; color: ${parseFloat(s.variance_amount) < 0 ? '#dc2626' : 'inherit'};">
+              &#8377; ${formatRupees(s.variance_amount)}
+            </td>
+            <td>
+              <span class="badge ${riskBadge}">${escapeHtml(s.audit_risk_level.replace(/_/g, ' '))}</span>
+            </td>
+            <td class="text-sm">
+              <div>${escapeHtml(s.statutory_explanation)}</div>
+              <div class="text-muted" style="margin-top: 4px;"><em>Action: ${escapeHtml(s.recommended_action)}</em></div>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+  }
 }

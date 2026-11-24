@@ -225,3 +225,113 @@ def test_amount_diff_reversals_in_table4_both_directions() -> None:
     assert t4_2.b2_temporary_reversals.tax.igst == Decimal("0.00")  # No excess in 2B
     assert "R0002:B0002" not in t4_2.b2_temporary_reversals.invoice_refs
     assert t4_2.c_net_itc.tax.igst == Decimal("1440.00")  # Net capped at 2B
+
+
+def test_section_17_5_blocked_credit_in_4a5_and_4b1() -> None:
+    """Circular 170: Blocked credit under s.17(5) is in 4(A)(5) and reversed in 4(B)(1)."""
+    b = Invoice(
+        row_id="R0010",
+        source="books",
+        supplier_gstin="27AAPFU0939F1ZV",
+        supplier_name="Auto Dealer",
+        invoice_no="INV-101",
+        invoice_date=date(2026, 4, 15),
+        taxable_value=Decimal("100000.00"),
+        igst=Decimal("18000.00"),
+        extra={"blocked_section": "17(5)"},
+    )
+    g = Invoice(
+        row_id="B0010",
+        source="gstr2b",
+        supplier_gstin="27AAPFU0939F1ZV",
+        supplier_name="Auto Dealer",
+        invoice_no="INV-101",
+        invoice_date=date(2026, 4, 15),
+        taxable_value=Decimal("100000.00"),
+        igst=Decimal("18000.00"),
+    )
+    t4 = compile_table4([b], [g], [Result("R0010", "B0010", "matched")])
+
+    assert t4.a5_all_other_itc.tax.igst == Decimal("18000.00")
+    assert t4.b1_permanent_reversals.tax.igst == Decimal("18000.00")
+    assert t4.c_net_itc.tax.igst == Decimal("0.00")  # Blocked credit produces 0 net ITC
+    assert "R0010:B0010" in t4.b1_permanent_reversals.invoice_refs
+
+
+def test_rule_37_180_day_reversal() -> None:
+    """Rule 37: Unpaid invoice beyond 180 days is temporarily reversed in 4(B)(2)."""
+    b = Invoice(
+        row_id="R0020",
+        source="books",
+        supplier_gstin="27AAPFU0939F1ZV",
+        supplier_name="Vendor Old",
+        invoice_no="INV-201",
+        invoice_date=date(2025, 9, 1),
+        taxable_value=Decimal("50000.00"),
+        igst=Decimal("9000.00"),
+        extra={"reversal_rule": "37"},
+    )
+    g = Invoice(
+        row_id="B0020",
+        source="gstr2b",
+        supplier_gstin="27AAPFU0939F1ZV",
+        supplier_name="Vendor Old",
+        invoice_no="INV-201",
+        invoice_date=date(2025, 9, 1),
+        taxable_value=Decimal("50000.00"),
+        igst=Decimal("9000.00"),
+    )
+    t4 = compile_table4([b], [g], [Result("R0020", "B0020", "matched")])
+
+    assert t4.a5_all_other_itc.tax.igst == Decimal("9000.00")
+    assert t4.b2_temporary_reversals.tax.igst == Decimal("9000.00")
+    assert t4.c_net_itc.tax.igst == Decimal("0.00")
+    assert "R0020:B0020" in t4.b2_temporary_reversals.invoice_refs
+
+
+def test_tax_type_and_disputed_flagged_for_review() -> None:
+    """Tax head mismatch and disputed invoices populate the pending_review row."""
+    # Tax type mismatch
+    b_tt = Invoice(
+        row_id="R0030",
+        source="books",
+        supplier_gstin="27AAPFU0939F1ZV",
+        supplier_name="Vendor Inter",
+        invoice_no="INV-301",
+        invoice_date=date(2026, 4, 1),
+        taxable_value=Decimal("10000.00"),
+        igst=Decimal("1800.00"),
+    )
+    g_tt = Invoice(
+        row_id="B0030",
+        source="gstr2b",
+        supplier_gstin="27AAPFU0939F1ZV",
+        supplier_name="Vendor Inter",
+        invoice_no="INV-301",
+        invoice_date=date(2026, 4, 1),
+        taxable_value=Decimal("10000.00"),
+        cgst=Decimal("900.00"),
+        sgst=Decimal("900.00"),
+    )
+    # Disputed missing in books
+    g_disp = Invoice(
+        row_id="B0031",
+        source="gstr2b",
+        supplier_gstin="27AAPFU0939F1ZV",
+        supplier_name="Fraud Vendor",
+        invoice_no="INV-FAKE-1",
+        invoice_date=date(2026, 4, 1),
+        taxable_value=Decimal("20000.00"),
+        igst=Decimal("3600.00"),
+        extra={"disputed": "true"},
+    )
+    results = [
+        Result("R0030", "B0030", "tax_type"),
+        Result(None, "B0031", "missing_in_books"),
+    ]
+    t4 = compile_table4([b_tt], [g_tt, g_disp], results)
+
+    assert t4.pending_review.invoice_count == 2
+    assert t4.pending_review.tax.total == Decimal("1800.00") + Decimal("3600.00")
+    assert "B0031" in t4.pending_review.invoice_refs
+    assert "R0030:B0030" in t4.pending_review.invoice_refs

@@ -43,11 +43,13 @@ class CheckResult(BaseModel):
 
 
 class CheckResponse(BaseModel):
-    ok: bool  # every check passed
+    ok: bool  # every implemented format/arithmetic check passed; not statutory correctness
     checks: list[CheckResult]
     unverified_rules: list[str]  # rules not yet checked against the law text (ADR 0023)
     disclaimer: str = (
-        "Format and arithmetic checks only, not tax advice. Tax rates are not checked."
+        "Format and arithmetic checks only, not tax advice. Tax rates are not checked. "
+        "A pass does not establish the legally correct place of supply, the applicable "
+        "rate, ITC eligibility, or that a GSTIN is actively registered on the portal."
     )
     extracted_invoice: dict[str, Any] | None = None
 

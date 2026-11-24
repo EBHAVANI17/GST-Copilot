@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create your account — GST Copilot</title>
+<meta name="description" content="Create a GST Copilot account to ask GST law, reconcile input tax credit and prepare GSTR-3B drafts.">
+<link rel="icon" href="/ui/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/ui/auth.css">
+</head>
+<body>
+<a class="skip-link" href="#auth-main">Skip to form</a>
+
+<div class="shell">
+  <header class="auth-header">
+    <a class="brand" href="/" aria-label="GST Copilot home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none">
+          <path d="M16 3.5 6.5 7.6v8.2c0 6.9 4.1 12.9 9.5 14.7 5.4-1.8 9.5-7.8 9.5-14.7V7.6L16 3.5Z" stroke="#8b7dff" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M11.3 15.9l3.2 3.2 6.4-6.4" stroke="#4ade9f" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      GST Copilot
+    </a>
+    <p class="header-note"><span>Already have an account?</span> <a href="/login">Sign in</a></p>
+  </header>
+
+  <main id="auth-main" class="auth-card">
+    <aside class="aside" aria-label="About GST Copilot">
+      <div class="aside-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none">
+          <path d="M24 5 9 11v12.4c0 10.4 6.2 19.4 15 22.2 8.8-2.8 15-11.8 15-22.2V11L24 5Z" fill="url(#asideGrad)"/>
+          <path d="M17 24.2l4.8 4.8 9.6-9.6" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="asideGrad" x1="8" y1="6" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#8b7dff"/>
+              <stop offset="1" stop-color="#6a5cf6"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+
+      <h2>Start with one workspace for the whole GST cycle.</h2>
+      <p>From a statutory question to a reconciled ITC position, the evidence stays attached to the work.</p>
+
+      <ul>
+        <li>
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 8.4 6 11.9l7.5-7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Cited answers from indexed primary sources
+        </li>
+        <li>
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 8.4 6 11.9l7.5-7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Ten mismatch labels with explanations
+        </li>
+        <li>
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 8.4 6 11.9l7.5-7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Drafts that never claim to be filed returns
+        </li>
+      </ul>
+
+      <p class="aside-foot">Information and calculations, not tax advice. No return is filed by this software.</p>
+    </aside>
+
+    <section class="form-pane" aria-labelledby="register-title">
+      <div class="form-head">
+        <div>
+          <h1 id="register-title">Create your account</h1>
+          <p>Set up a workspace for your organisation.</p>
+        </div>
+        <span class="preview-pill">Preview</span>
+      </div>
+
+      <div class="demo-callout">
+        <span class="demo-tag">Demo access</span>
+        <p>This build has no authentication. No account is created: a demo flag and the details you type stay in this browser, and nothing is sent to a server.</p>
+        <button class="demo-btn" type="button" id="demo-signin">
+          Enter demo workspace
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <div class="oauth-list">
+        <button class="oauth" type="button" data-provider="Google">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5z"/>
+            <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4c-7.7 0-14.3 4.4-17.7 10.7z"/>
+            <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.1-11.3-8l-6.5 5C9.6 39.6 16.2 44 24 44z"/>
+            <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.2 4.2-4.1 5.6l6.2 5.2C41.9 34.9 44 30 44 24c0-1.3-.1-2.3-.4-3.5z"/>
+          </svg>
+          Sign up with Google
+        </button>
+        <button class="oauth" type="button" data-provider="Microsoft">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="2" width="9" height="9" fill="#F25022"/>
+            <rect x="13" y="2" width="9" height="9" fill="#7FBA00"/>
+            <rect x="2" y="13" width="9" height="9" fill="#00A4EF"/>
+            <rect x="13" y="13" width="9" height="9" fill="#FFB900"/>
+          </svg>
+          Sign up with Microsoft
+        </button>
+      </div>
+
+      <div class="divider">or sign up with email</div>
+
+      <form id="register-form" novalidate>
+        <div class="field">
+          <label for="full-name">Full name</label>
+          <div class="input-wrap">
+            <input class="input" id="full-name" name="full_name" type="text" autocomplete="name" placeholder="Your full name">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="email">Work email</label>
+          <div class="input-wrap">
+            <input class="input" id="email" name="email" type="email" autocomplete="email" placeholder="you@organisation.com">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="input-wrap">
+            <input class="input has-toggle" id="password" name="password" type="password" autocomplete="new-password" placeholder="Create a password" aria-describedby="password-strength">
+            <button class="toggle-password" type="button" id="toggle-password" aria-label="Show password" aria-pressed="false">
+              <svg id="eye-open" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M2 10s2.9-5 8-5 8 5 8 5-2.9 5-8 5-8-5-8-5Z" stroke="currentColor" stroke-width="1.4"/>
+                <circle cx="10" cy="10" r="2.4" stroke="currentColor" stroke-width="1.4"/>
+              </svg>
+              <svg id="eye-closed" viewBox="0 0 20 20" fill="none" aria-hidden="true" hidden>
+                <path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5Z" stroke="currentColor" stroke-width="1.4"/>
+                <path d="M3.5 3.5l13 13" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+          <div class="strength" id="password-strength" data-score="0">
+            <div class="strength-bars" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+            <span class="strength-label">Use at least 12 characters with a mix of cases, numbers and symbols.</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="organisation">Organisation <span style="font-weight:500;color:#8a90a6;">(optional)</span></label>
+          <div class="input-wrap">
+            <input class="input" id="organisation" name="organisation" type="text" autocomplete="organization" placeholder="Registered business name">
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="check">
+            <input type="checkbox" id="terms" name="terms">
+            <span>I agree to the <a href="#" data-doc="Terms of use">Terms of use</a> and <a href="#" data-doc="Privacy policy">Privacy policy</a>.</span>
+          </label>
+        </div>
+
+        <button class="submit" type="submit">
+          Create account
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+
+        <div class="notice" id="auth-notice" role="status" aria-live="polite" hidden></div>
+      </form>
+
+      <p class="form-foot">Already have an account? <a href="/login">Sign in</a></p>
+      <span class="demo-path">Skip the demo session and <a href="/ui/">open the app directly</a>.</span>
+    </section>
+  </main>
+</div>
+
+<script>
+  (function () {
+    var notice = document.getElementById('auth-notice');
+    var demoKey = 'gstcopilot.demo';
+
+    function showNotice(message) {
+      notice.textContent = message;
+      notice.hidden = false;
+    }
+
+    function startDemo(name, email) {
+      var session = { name: name || '', email: email || '', mode: email ? 'email' : 'guest', startedAt: new Date().toISOString() };
+      try {
+        localStorage.setItem(demoKey, JSON.stringify(session));
+      } catch (error) {
+        // Storage can be blocked; the workspace still opens, just without a banner identity.
+      }
+      window.setTimeout(function () {
+        window.location.href = '/ui/';
+      }, 600);
+    }
+
+    document.querySelectorAll('[data-provider]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        showNotice(button.dataset.provider + ' sign-up is not configured in this build. No external identity provider is connected.');
+      });
+    });
+
+    document.getElementById('demo-signin').addEventListener('click', function () {
+      showNotice('Starting a local demo session. No account is created and nothing is stored on a server.');
+      startDemo('', '');
+    });
+
+    document.querySelectorAll('[data-doc]').forEach(function (link) {
+      link.addEventListener('click', function (event) {
+        event.preventDefault();
+        showNotice(link.dataset.doc + ' is not published in this build.');
+      });
+    });
+
+    document.getElementById('register-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var name = document.getElementById('full-name').value.trim();
+      var email = document.getElementById('email').value.trim();
+      var password = document.getElementById('password').value;
+      if (!email || !password) {
+        showNotice('Enter an email and password to start the demo session. No account is created and nothing is verified or sent.');
+        return;
+      }
+      showNotice('Demo build: no account is created. Opening the workspace...');
+      startDemo(name, email);
+    });
+
+    var password = document.getElementById('password');
+    var toggle = document.getElementById('toggle-password');
+    var eyeOpen = document.getElementById('eye-open');
+    var eyeClosed = document.getElementById('eye-closed');
+    var strength = document.getElementById('password-strength');
+    var strengthLabel = strength.querySelector('.strength-label');
+    var labels = ['Use at least 12 characters with a mix of cases, numbers and symbols.', 'Weak', 'Fair', 'Good', 'Strong'];
+
+    toggle.addEventListener('click', function () {
+      var showing = password.type === 'text';
+      password.type = showing ? 'password' : 'text';
+      toggle.setAttribute('aria-pressed', String(!showing));
+      toggle.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+      eyeOpen.hidden = !showing;
+      eyeClosed.hidden = showing;
+    });
+
+    function score(value) {
+      if (!value) return 0;
+      var points = 0;
+      if (value.length >= 12) points += 1;
+      if (/[a-z]/.test(value) && /[A-Z]/.test(value)) points += 1;
+      if (/\d/.test(value)) points += 1;
+      if (/[^A-Za-z0-9]/.test(value)) points += 1;
+      return points;
+    }
+
+    password.addEventListener('input', function () {
+      var value = score(password.value);
+      strength.dataset.score = String(value);
+      strengthLabel.textContent = labels[value];
+    });
+  })();
+</script>
+</body>
+</html>

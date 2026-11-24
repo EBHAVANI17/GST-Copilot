@@ -22,6 +22,15 @@
   <div id="custom-cursor-dot" class="cursor-dot" aria-hidden="true"></div>
 
   <div class="app-layout">
+    <!-- Demo session banner (shown only after the demo sign-in flow) -->
+    <div class="demo-banner" id="demo-banner" role="status" hidden>
+      <div class="demo-banner-copy">
+        <span class="demo-banner-tag">Demo</span>
+        <span id="demo-banner-text">Demo session. No authentication is performed and no data is protected.</span>
+      </div>
+      <button type="button" class="demo-banner-exit" id="demo-exit">Exit demo</button>
+    </div>
+
     <!-- Header -->
     <header class="app-header">
       <div class="header-main">
@@ -89,49 +98,146 @@
         <div class="pipeline-step">
           <span class="pipeline-dot"></span>
           <span class="pipeline-name">Privacy Guard</span>
-          <span class="pipeline-tag">100% In-Memory RAM</span>
+          <span class="pipeline-tag">In-Memory &le;1 MB</span>
         </div>
       </div>
     </header>
 
-    <!-- Navigation Tabs -->
-    <nav class="app-nav" role="tablist">
-      <button class="nav-tab active" role="tab" aria-selected="true" data-tab="tab-ask">
-        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
-          <circle cx="8.5" cy="8.5" r="5.5"/>
-          <path d="M13 13l4.5 4.5" stroke-linecap="round"/>
-        </svg>
-        <span>Ask Law</span>
-      </button>
-      <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-reconcile">
-        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
-          <path d="M4 4h12v12H4zM4 10h12M10 4v12" stroke-linecap="round"/>
-        </svg>
-        <span>Reconcile ITC</span>
-      </button>
-      <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-invoice">
-        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
-          <path d="M10 2L3 5v6c0 4.5 3 8.5 7 9.5 4-1 7-5 7-9.5V5l-7-3z"/>
-          <path d="M7 10l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span>Check Invoice</span>
-      </button>
-      <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-architecture">
-        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
-          <rect x="3" y="3" width="5" height="5" rx="1"/>
-          <rect x="12" y="3" width="5" height="5" rx="1"/>
-          <rect x="7.5" y="12" width="5" height="5" rx="1"/>
-          <path d="M5.5 8v2a1 1 0 001 1h7a1 1 0 001-1V8M10 11v1" stroke-linecap="round"/>
-        </svg>
-        <span>Architecture & Audit</span>
-      </button>
-    </nav>
+    <div class="app-body">
+      <!-- Module Sidebar -->
+      <aside class="app-sidebar" aria-label="Workspace navigation">
+        <button type="button" class="sidebar-back" id="sidebar-back">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M16 10H5M9.5 5.5 5 10l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Back
+        </button>
 
-    <!-- Main Content Area -->
-    <main class="app-content">
+        <p class="sidebar-label">Modules</p>
+
+        <nav class="side-nav" role="tablist" aria-orientation="vertical">
+          <button class="nav-tab side-link active" role="tab" aria-selected="true" data-tab="tab-ask">
+            <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+              <circle cx="8.5" cy="8.5" r="5.5"/>
+              <path d="M13 13l4.5 4.5" stroke-linecap="round"/>
+            </svg>
+            <span class="side-link-text">
+              <span class="side-link-title">Ask Law</span>
+              <span class="side-link-desc">Cited statutory answers</span>
+            </span>
+          </button>
+          <button class="nav-tab side-link" role="tab" aria-selected="false" data-tab="tab-reconcile">
+            <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M4 4h12v12H4zM4 10h12M10 4v12" stroke-linecap="round"/>
+            </svg>
+            <span class="side-link-text">
+              <span class="side-link-title">Reconcile ITC</span>
+              <span class="side-link-desc">Mismatch labels and Table 4</span>
+            </span>
+          </button>
+          <button class="nav-tab side-link" role="tab" aria-selected="false" data-tab="tab-ais">
+            <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M4 3h12a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V4a1 1 0 011-1zM4 7h12M8 3v14" stroke-linecap="round"/>
+            </svg>
+            <span class="side-link-text">
+              <span class="side-link-title">AIS &amp; 26AS Audit</span>
+              <span class="side-link-desc">Form 3CD Clause 44 cross-recon</span>
+            </span>
+          </button>
+          <button class="nav-tab side-link" role="tab" aria-selected="false" data-tab="tab-invoice">
+            <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M10 2L3 5v6c0 4.5 3 8.5 7 9.5 4-1 7-5 7-9.5V5l-7-3z"/>
+              <path d="M7 10l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="side-link-text">
+              <span class="side-link-title">Check Invoice</span>
+              <span class="side-link-desc">Deterministic invoice checks</span>
+            </span>
+          </button>
+          <button class="nav-tab side-link" role="tab" aria-selected="false" data-tab="tab-architecture">
+            <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+              <rect x="3" y="3" width="5" height="5" rx="1"/>
+              <rect x="12" y="3" width="5" height="5" rx="1"/>
+              <rect x="7.5" y="12" width="5" height="5" rx="1"/>
+              <path d="M5.5 8v2a1 1 0 001 1h7a1 1 0 001-1V8M10 11v1" stroke-linecap="round"/>
+            </svg>
+            <span class="side-link-text">
+              <span class="side-link-title">Architecture &amp; Audit</span>
+              <span class="side-link-desc">Controls and audit trail</span>
+            </span>
+          </button>
+        </nav>
+
+        <div class="sidebar-foot">
+          <a href="#" id="sidebar-guide">Getting started</a>
+          <a href="/">Public site</a>
+          <a href="/ready">System status</a>
+        </div>
+      </aside>
+
+      <!-- Main Content Area -->
+      <main class="app-content">
 
       <!-- ==================== TAB 1: ASK LAW ==================== -->
       <section id="tab-ask" class="tab-pane active" role="tabpanel">
+
+      <!-- Getting Started: first-run guide for a new school or business -->
+      <section id="onboarding-card" class="onboarding-card" aria-label="Getting started guide" hidden>
+        <div class="onboarding-head">
+          <div class="onboarding-head-copy">
+            <span class="onboarding-eyebrow">First time here</span>
+            <h2 class="onboarding-title">Getting started: from zero to your first reconciliation</h2>
+            <p class="onboarding-lede">Five steps for an organisation that is new to this platform and has no data here yet. Follow them in order — each step opens the right module.</p>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="onboarding-hide">Hide guide</button>
+        </div>
+        <ol class="onboarding-steps">
+          <li class="onboarding-step">
+            <span class="onboarding-num" aria-hidden="true">1</span>
+            <div class="onboarding-step-body">
+              <h3>See how the platform works</h3>
+              <p>Architecture &amp; Audit shows both engines, their controls, and the audit trail before you touch any data.</p>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" data-goto-module="tab-architecture">Open architecture</button>
+          </li>
+          <li class="onboarding-step">
+            <span class="onboarding-num" aria-hidden="true">2</span>
+            <div class="onboarding-step-body">
+              <h3>Learn the rules that decide your data</h3>
+              <p>Ask Law answers plain-language GST questions with statutory citations, so you know which fields matter before you enter anything.</p>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="onboarding-ask-try">Try a suggested question</button>
+          </li>
+          <li class="onboarding-step">
+            <span class="onboarding-num" aria-hidden="true">3</span>
+            <div class="onboarding-step-body">
+              <h3>Gather your two CSV files</h3>
+              <p>Export this month's purchase register from your accounting software as a CSV, and download the GSTR-2B statement from the GST portal. Start with one month — one clean month beats twelve messy ones.</p>
+            </div>
+            <span class="onboarding-step-flag">No upload on this step</span>
+          </li>
+          <li class="onboarding-step">
+            <span class="onboarding-num" aria-hidden="true">4</span>
+            <div class="onboarding-step-body">
+              <h3>Run your first reconciliation</h3>
+              <p>Upload both CSVs in Reconcile ITC and run the match. The results are labelled for you: exact match, partial match, mismatch, or missing in GSTR-2B.</p>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" data-goto-module="tab-reconcile">Open reconciliation</button>
+          </li>
+          <li class="onboarding-step">
+            <span class="onboarding-num" aria-hidden="true">5</span>
+            <div class="onboarding-step-body">
+              <h3>Spot-check one invoice by hand</h3>
+              <p>Check Invoice validates a single invoice deterministically — GSTIN checksum, tax math, and structure. Use it to learn what a clean invoice row looks like before your next CSV export.</p>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" data-goto-module="tab-invoice">Open invoice check</button>
+          </li>
+        </ol>
+        <div class="onboarding-note">
+          Honest scope: no invoice rows are saved between sessions and nothing is written to the database; uploads over 1 MB do spool to the server's temp directory unless it is RAM-backed. The GSTR-3B output is a Table 4 (ITC) draft, not a full return, and filing still requires a tax professional. After the first run, the monthly loop is: download GSTR-2B, export your books CSV, reconcile, resolve flagged items with vendors, then hand the Table 4 draft to your accountant.
+        </div>
+      </section>
+
         <div class="panel-card">
           <div class="prompt-suggestions">
             <span class="suggestion-label">Suggested queries:</span>
@@ -158,6 +264,13 @@
               </button>
             </div>
           </form>
+
+          <div class="privacy-notice">
+            <svg class="notice-icon" viewBox="0 0 16 16" fill="currentColor">
+              <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 3a1 1 0 110 2 1 1 0 010-2zm1 8H7v-4h2v4z"/>
+            </svg>
+            <span><strong>Questions Are Stored:</strong> unlike reconciliation uploads, every Ask Law question and its generated answer are written to the <code>ask_logs</code> database table by default (<code>ASK_LOG_ENABLED=true</code>), together with the retrieved passage references, timings and any feedback note you submit. Do not type GSTINs, invoice numbers, customer names or other identifying details into a question. Set <code>ASK_LOG_ENABLED=false</code> to disable this logging.</span>
+          </div>
 
           <div id="ask-error" class="alert alert-error hidden" role="alert"></div>
 
@@ -234,31 +347,31 @@
             <svg class="notice-icon" viewBox="0 0 16 16" fill="currentColor">
               <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 3a1 1 0 110 2 1 1 0 010-2zm1 8H7v-4h2v4z"/>
             </svg>
-            <span><strong>Strict In-Memory Processing:</strong> Invoices are parsed into memory during calculation and never written to disk or the database.</span>
+            <span><strong>In-Memory Processing, With a Spooling Boundary:</strong> no invoice rows are written to the database and only counts are logged. Uploads of 1 MB or less stay in RAM; larger uploads (up to 5 MB) are spooled by the server to the OS temporary directory, so they do touch disk unless that directory is mounted as RAM-backed tmpfs.</span>
           </div>
 
           <form id="reconcile-form" class="reconcile-form">
             <div class="dropzone-grid">
               <div class="dropzone" id="dz-books">
-                <input type="file" id="input-books" accept=".csv" class="visually-hidden" required>
+                <input type="file" id="input-books" accept=".csv,.xlsx,.json" class="visually-hidden">
                 <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                   <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
                   <path d="M14 2v6h6M8 13h8M8 17h5"/>
                 </svg>
                 <div class="dropzone-text">
                   <span class="dropzone-title">Purchase Register (Books)</span>
-                  <span class="dropzone-hint" id="file-label-books">Drop CSV or click to browse</span>
+                  <span class="dropzone-hint" id="file-label-books">Drop CSV, Excel (.xlsx) or JSON</span>
                 </div>
               </div>
 
               <div class="dropzone" id="dz-twob">
-                <input type="file" id="input-twob" accept=".csv" class="visually-hidden" required>
+                <input type="file" id="input-twob" accept=".csv,.xlsx,.json" class="visually-hidden">
                 <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                   <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                 </svg>
                 <div class="dropzone-text">
                   <span class="dropzone-title">GSTR-2B Statement (Government)</span>
-                  <span class="dropzone-hint" id="file-label-twob">Drop CSV or click to browse</span>
+                  <span class="dropzone-hint" id="file-label-twob">Drop CSV, Excel (.xlsx) or JSON</span>
                 </div>
               </div>
             </div>
@@ -281,6 +394,24 @@
                     <path d="M8 2v9M4 7l4 4 4-4M2 13h12" stroke-linecap="round" stroke-linejoin="round"/>
                   </svg>
                   <span>Download CSV</span>
+                </button>
+                <button type="button" id="download-recon-excel" class="btn btn-outline hidden">
+                  <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 2h10a1 1 0 011 1v10a1 1 0 01-1 1H3a1 1 0 01-1-1V3a1 1 0 011-1zM3 6h10M6 2v12" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Download Excel Pack (.xlsx)</span>
+                </button>
+                <button type="button" id="btn-vendor-notices" class="btn btn-outline hidden">
+                  <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M2 3h12a1 1 0 011 1v8a1 1 0 01-1 1H2a1 1 0 01-1-1V4a1 1 0 011-1zM2 5l6 4 6-4" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Vendor Notices</span>
+                </button>
+                <button type="button" id="btn-check-tds-194q" class="btn btn-outline hidden">
+                  <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M8 1v14M4 5h8M4 11h8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>194Q TDS Audit</span>
                 </button>
               </div>
             </div>
@@ -311,8 +442,18 @@
               <div class="section-heading">
                 <div>
                   <h3 class="panel-subtitle">Draft Form GSTR-3B: Table 4 (ITC)</h3>
-                  <p class="section-desc">Auditable compilation compliant with CBIC Circular 170/02/2022-GST.</p>
+                  <p class="section-desc">Table 4 row mapping follows CBIC Circular 170/02/2022-GST. Draft aid only &mdash; not a certified compliant return.</p>
                 </div>
+              </div>
+              <div class="table4-scope-banner" style="background: var(--bg-hover); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin: 12px 0 16px 0; font-size: 0.8rem; color: var(--text-muted); line-height: 1.5;">
+                <strong style="color: var(--text-main);">Product Scope & Portal Advisory:</strong>
+                This module generates an auditable <strong>GSTR-3B Table 4 (Eligible ITC) Draft</strong> directly from invoice reconciliation. It is not a complete GSTR-3B return: Table 3.1 (Outward Supplies), Table 3.2 (Inter-State Supplies), Table 4(A)(3) (RCM), and Table 5.1 (Interest & Late Fee) are outside current scope.
+                <br><br>
+                <strong style="color: var(--text-main);">GST Portal Auto-Population Difference:</strong>
+                The GST Portal auto-populates gross Table 4(A)(5) amounts from GSTR-2B unconditionally. In contrast, this engine places disputed items and unverified tax-head mismatches into <em>Pending Review</em> rather than declaring automatic claim or reversal. As a result, software Table 4(A)(5) may be lower than the Portal's pre-filled figure, causing a Portal advisory indicator. A portal warning is not proof of legal error: taxpayers must review source records, resolve pending items, and make considered return adjustments before filing.
+                <br><br>
+                <strong style="color: var(--text-main);">Input Contract &mdash; Annotations Are Optional, So Silence Is Not Eligibility:</strong>
+                The original CSV columns still work unchanged. Optional columns now carry validated statutory annotations: <code>blocked</code> / <code>blocked_section</code> (Section 17(5)), <code>reversal_rule</code> / <code>reversal_amount</code> (Rule 37), <code>reclaim</code> / <code>reclaim_rule</code>, <code>disputed</code> / <code>dispute_reason</code> / <code>dispute_status</code> / <code>statutory_treatment</code>, <code>tax_head_reason</code> / <code>tax_head_action</code> (Section 77 election), <code>pos_restricted</code>, <code>itc_restricted</code> (Section 16(2)(ba)), <code>annual_return_status</code> / <code>annual_return_filed_on</code>, and <code>cess</code>. Malformed or contradictory combinations are rejected with the file name and line number, and an unsupported statutory-looking column is a hard error rather than being ignored. <strong>If you omit an annotation, the engine treats that row as an ordinary inward supply</strong> &mdash; it cannot infer blocked credit or a reversal you did not declare. Supply <code>claim_date</code> to enable the Section 16(4) time limit; without it, or without the annual-return position, that condition is reported as <em>not evaluated</em>, never as satisfied. Each row shows paise-exact amounts plus a separate Section 170 nearest-rupee figure for the return. Review every figure against source records before filing.
               </div>
               <div class="table-wrapper">
                 <table class="data-table" id="table4-grid">
@@ -368,7 +509,7 @@
           <div class="card-intro">
             <div>
               <h2 class="card-title">Pre-Accounting Invoice Validator</h2>
-              <p class="card-desc">Verifies GSTIN checksum format, place of supply, and arithmetic before bills reach your ledger.</p>
+              <p class="card-desc">Checks GSTIN shape and check character, that the place-of-supply code is on the official state/UT master list, and invoice arithmetic. It does not determine the legally correct place of supply for a transaction, and does not verify portal registration.</p>
             </div>
             <div class="sample-actions">
               <button type="button" id="btn-load-valid-inv" class="btn btn-secondary">Load Valid Sample</button>
@@ -459,11 +600,11 @@
               <span class="badge badge-indigo">ENTERPRISE ARCHITECTURE 2.0</span>
               <h2 class="arch-title">Auditable Dual-Engine Blueprint</h2>
               <p class="arch-desc">
-                Separating non-authoritative statutory AI synthesis from deterministic financial arithmetic, verified against CBIC Circular 170/02/2022-GST.
+                Separating non-authoritative statutory AI synthesis from deterministic financial arithmetic. Table 4 row mapping follows CBIC Circular 170/02/2022-GST. This blueprint describes target architecture and includes capabilities that are not yet implemented.
               </p>
             </div>
             <div class="arch-view-selector" role="tablist">
-              <button type="button" class="arch-pill-btn active" data-arch-view="view-orchestrator">1. Dual Orchestrator</button>
+              <button type="button" class="arch-pill-btn active" data-arch-view="view-orchestrator">1. Request Routing</button>
               <button type="button" class="arch-pill-btn" data-arch-view="view-rag">2. Legal RAG</button>
               <button type="button" class="arch-pill-btn" data-arch-view="view-reconcile">3. Reconciliation</button>
               <button type="button" class="arch-pill-btn" data-arch-view="view-confidence">4. Governance</button>
@@ -471,49 +612,49 @@
             </div>
           </div>
 
-          <!-- View 1: Dual Engine Orchestrator -->
+          <!-- View 1: Request Routing & Dual Engine Overview -->
           <div id="view-orchestrator" class="arch-view-pane active">
             <div class="arch-flow-diagram">
-              <div class="flow-stage-card" data-drawer-title="API Gateway & Multi-Tenant Ingress" data-drawer-content="HTTP request ingress with strict tenant isolation, rate limiting, and standard security headers (nosniff, DENY, strict-origin). Injects x-request-id for end-to-end distributed tracing.">
+              <div class="flow-stage-card" data-drawer-title="API Gateway & Request Ingress" data-drawer-content="Stateless HTTP request ingress with request correlation tracing (x-request-id) and standard security headers (nosniff, DENY, strict-origin). In-process isolation for ephemeral requests; database-level multi-tenancy is scheduled for Phase 2.">
                 <span class="flow-step-num">STAGE 01</span>
                 <h4>API Gateway & Ingress</h4>
-                <p>Auth, Tenant Isolation, Request ID Tracing</p>
+                <p>Stateless Ingress, Security Headers, Request ID Tracing</p>
                 <div class="flow-badges"><span class="badge badge-gray">FastAPI</span><span class="badge badge-gray">UUID Trace</span></div>
               </div>
               <div class="flow-arrow-down">&#8595;</div>
-              <div class="flow-stage-card" data-drawer-title="Query Classification & Request Router" data-drawer-content="Routes incoming payloads based on intent: Statutory legal queries route to Engine 1, invoice/tax files route to Engine 2, multi-intent prompts trigger dual orchestration. Unsupported traps trigger graceful abstention.">
+              <div class="flow-stage-card" data-drawer-title="Module Selection & Endpoint Routing" data-drawer-content="Routing is explicit, not inferred. The user picks a module in the sidebar and the browser calls that module's own endpoint: Ask Law -> /ask, Reconcile ITC -> /reconcile, Check Invoice -> /check-invoice (or /check-invoice/upload for a PDF). There is NO server-side intent classifier, no natural-language intent detection and no dual-engine orchestration of a single request; the two engines never run together on one payload. Abstention on out-of-scope questions is a fixed sentence the Ask prompt instructs the model to use, detected after generation rather than enforced by a router.">
                 <span class="flow-step-num">STAGE 02</span>
-                <h4>Query Intent Classifier</h4>
-                <p>Routes to Engine 1 (Legal), Engine 2 (Finance), or Dual</p>
-                <div class="flow-badges"><span class="badge badge-indigo">Intent Router</span></div>
+                <h4>Module & Endpoint Routing</h4>
+                <p>The selected module calls its own endpoint; no intent classifier</p>
+                <div class="flow-badges"><span class="badge badge-indigo">Explicit Routes</span></div>
               </div>
               <div class="flow-branch-row">
-                <div class="flow-stage-card branch-card" data-drawer-title="Engine 1: Statutory Legal RAG" data-drawer-content="Probabilistic statutory retrieval over official CGST Acts, Rules, and CBIC Circulars. Uses BGE embeddings, PostgreSQL full-text search (ts_rank_cd), Reciprocal Rank Fusion, cross-encoder reranking, and 3-layer citation verification.">
+                <div class="flow-stage-card branch-card" data-drawer-title="Engine 1: Statutory Legal RAG" data-drawer-content="Probabilistic statutory retrieval over official CGST Acts, Rules, and CBIC Circulars. Uses BGE embeddings and cross-encoder reranking. PostgreSQL full-text search (ts_rank_cd) and Reciprocal Rank Fusion run only in the opt-in hybrid mode; the default RETRIEVAL_MODE is vector-only, and the latest evaluation run used vector mode. Citation verification is two-layer (validity and completeness); the semantic relevance/entailment layer is not implemented.">
                   <span class="flow-step-num">ENGINE 01</span>
                   <h4>Statutory Legal RAG</h4>
                   <p>Probabilistic statutory reasoning & citations</p>
                   <div class="flow-badges"><span class="badge badge-indigo">pgvector</span><span class="badge badge-indigo">Cross-Encoder</span></div>
                 </div>
-                <div class="flow-stage-card branch-card" data-drawer-title="Engine 2: Deterministic Reconciliation" data-drawer-content="100% deterministic calculation core. GSTN Luhn-mod-36 checksum verification (weighted base-36 sum), multi-tier invoice matching, Decimal(2) tax math, and Circular 170 Table 4 classification. Format validation only; not live portal registration. Zero in-database persistence of raw invoices.">
+                <div class="flow-stage-card branch-card" data-drawer-title="Engine 2: Deterministic Reconciliation" data-drawer-content="Deterministic calculation core. GSTIN validation checks shape, the official state/UT code list (01-27, 29-38, 96, 97, 99; 00, 28, 39-95 and 98 are rejected) and a weighted base-36 check character whose algorithm provenance is still unconfirmed (LEGAL_VERIFICATION_PENDING). Multi-tier invoice matching, paise-exact Decimal tax math, section 170 nearest-rupee rounding at the return-value boundary, and Circular 170 Table 4 row mapping. Statutory annotations reach the engine through validated optional CSV columns, and unsupported statutory-looking columns are rejected rather than ignored. Section 16(2)(ba) restrictions and the section 16(4) time limit are evaluated separately; 16(4) is left not evaluated when the claim date or annual-return position is missing. Format and arithmetic validation only: not live portal registration, and not a determination of the legally correct place of supply, rate or ITC eligibility. No invoice rows are written to the database; uploads over 1 MB spool to the OS temp directory unless it is RAM-backed.">
                   <span class="flow-step-num">ENGINE 02</span>
                   <h4>Reconciliation Core</h4>
-                  <p>Exact math, Luhn-mod-36, Circular 170 rules</p>
-                  <div class="flow-badges"><span class="badge badge-emerald">Decimal(2)</span><span class="badge badge-emerald">In-Memory RAM</span></div>
+                  <p>Exact math, GSTIN check character, Table 4 mapping</p>
+                  <div class="flow-badges"><span class="badge badge-emerald">Decimal(2)</span><span class="badge badge-emerald">In-Memory Core</span></div>
                 </div>
               </div>
               <div class="flow-arrow-down">&#8595;</div>
-              <div class="flow-stage-card" data-drawer-title="Verification & Guardrails Layer" data-drawer-content="Synthesized outputs undergo strict post-execution verification: citation completeness check, multi-hop statutory coverage check, and financial reconciliation balance validation.">
+              <div class="flow-stage-card" data-drawer-title="Verification & Guardrails Layer" data-drawer-content="Generated legal answers are audited after generation: citation validity (a tag must reference retrieved context), citation completeness (share of substantive sentences carrying a valid tag) and multi-hop evidence coverage (a keyword-overlap heuristic that flags sub-questions whose evidence looks missing). These results are reported in the response, not enforced as a blocking gate: an answer with invalid or missing citations is still returned with the audit attached. Semantic entailment is not implemented. On the finance side, /check-invoice runs format and arithmetic rules: required fields, GSTIN shape/check character/state code, place-of-supply code on the official master list, total = taxable value + tax within tolerance, and a tax-type rule that is still marked UNVERIFIED against the IGST Act. There is no separate post-execution balance-validation gate on the Table 4 draft; 4(C) is derived arithmetically from the rounded 4(A) and 4(B) figures.">
                 <span class="flow-step-num">STAGE 03</span>
                 <h4>Verification & Guardrails Layer</h4>
-                <p>3-Layer Citation Verification & Math Integrity</p>
-                <div class="flow-badges"><span class="badge badge-amber">Guardrails Gate</span></div>
+                <p>Citation audit & invoice rule checks</p>
+                <div class="flow-badges"><span class="badge badge-amber">Reported, Not a Gate</span></div>
               </div>
               <div class="flow-arrow-down">&#8595;</div>
-              <div class="flow-stage-card" data-drawer-title="Delivery & Audit Trail" data-drawer-content="Delivers grounded statutory answers or structured GSTR-3B draft reports. Records structured audit logs and metrics without exposing private invoice data.">
+              <div class="flow-stage-card" data-drawer-title="Delivery & Audit Trail" data-drawer-content="Delivers statutory answers with a citation audit, or a structured GSTR-3B Table 4 draft. Reconciliation writes no invoice rows to the database and logs only counts and rule outcomes. Ask Law is different: with ASK_LOG_ENABLED=true (the default) each question, generated answer, retrieved passage references, timings and feedback note are persisted to the ask_logs table, so anything typed into a question is stored. Structured application logs carry a request id and no raw invoice fields. The Table 4 output is a draft for a tax professional to review: it is not a filed return and not a certification of statutory correctness.">
                 <span class="flow-step-num">STAGE 04</span>
                 <h4>Audit Trail & Client Output</h4>
-                <p>Grounded Statutory Answer / GSTR-3B Draft</p>
-                <div class="flow-badges"><span class="badge badge-indigo">Audit Trail</span><span class="badge badge-indigo">Zero-PII Logs</span></div>
+                <p>Grounded Statutory Answer / GSTR-3B Table 4 Draft</p>
+                <div class="flow-badges"><span class="badge badge-indigo">Audit Trail</span><span class="badge badge-amber">Ask Logs Persisted</span></div>
               </div>
             </div>
           </div>
@@ -526,30 +667,30 @@
                 <h4>1. Legal Structure Detection</h4>
                 <p>Normalizes statutory documents into hierarchical legal trees with Section and Subsection anchors.</p>
               </div>
-              <div class="stage-box" data-drawer-title="Parent-Child Chunking" data-drawer-content="Parent chunks preserve complete statutory sections (e.g. Full Section 16 with all 4 provisos). Child chunks provide fine-grained 250-token windows for high-recall dense embedding.">
+              <div class="stage-box" data-drawer-title="Structure-Aware Section Chunking" data-drawer-content="The default strategy is 'section': noise is stripped (running page headers, amendment footnotes, footnote markers), PDF word breaks are repaired, section and rule headings are detected, and one chunk is produced per section. A long section is split at its sub-sections (1), (2), ... and every piece carries a context header naming its section, so a small piece still says what it is about. The alternative 'fixed' strategy uses 1200-character windows with 200-character overlap. At query time, section expansion ('small-to-big') uses the ranked pieces to choose sections and then gives the LLM each chosen section whole and in order within a character budget; if a section does not fit, its ranked pieces plus direct neighbours are kept. There is no separate parent/child index and no 250-token child window scheme.">
                 <span class="stage-tag">INDEXING</span>
-                <h4>2. Parent-Child Chunking</h4>
-                <p>Child chunks for granular similarity matching; Parent sections for complete legal context to LLM.</p>
+                <h4>2. Section Chunking &amp; Expansion</h4>
+                <p>One chunk per section/rule with a context header; whole sections are expanded into LLM context.</p>
               </div>
-              <div class="stage-box" data-drawer-title="Parallel Hybrid Retrieval" data-drawer-content="Dense semantic search with BGE-large-en (1024-dim) on pgvector alongside sparse keyword search with PostgreSQL ts_rank_cd cover density ranking.">
+              <div class="stage-box" data-drawer-title="Dense Retrieval (Hybrid Is Opt-In)" data-drawer-content="Dense semantic search uses BAAI/bge-small-en-v1.5 (384-dimensional) embeddings on pgvector. Sparse keyword search with PostgreSQL ts_rank_cd cover-density ranking runs only when RETRIEVAL_MODE=hybrid; the shipped default is 'vector', and the latest evaluation run used vector mode, so the hybrid path is not what the published retrieval figures measure.">
                 <span class="stage-tag">RETRIEVAL</span>
-                <h4>3. Parallel Hybrid Retrieval</h4>
-                <p>pgvector Dense Embeddings + PostgreSQL FTS (ts_rank_cd). Combines semantic intent with exact section numbers.</p>
+                <h4>3. Dense Retrieval (hybrid opt-in)</h4>
+                <p>pgvector with bge-small-en-v1.5 (384-dim). PostgreSQL FTS (ts_rank_cd) only in hybrid mode.</p>
               </div>
-              <div class="stage-box" data-drawer-title="Reciprocal Rank Fusion & Cross-Encoder" data-drawer-content="RRF (k=60) merges sparse and dense rankings. Top-20 candidates are reranked by BGE-Reranker-Base cross-encoder to compute query-document relevance scores.">
+              <div class="stage-box" data-drawer-title="Cross-Encoder Reranking (RRF in hybrid only)" data-drawer-content="The default reranker is the Xenova/ms-marco-MiniLM-L-6-v2 cross-encoder, applied to rerank_candidates=10 candidates per search list (hybrid feeds up to twice that). BAAI/bge-reranker-base is a documented heavier alternative, not the default. Reciprocal Rank Fusion (rrf_k=60) merges the sparse and dense rankings and is therefore active only in hybrid mode; in the default vector mode there is a single ranking to rerank.">
                 <span class="stage-tag">RERANKING</span>
-                <h4>4. RRF & Cross-Encoder</h4>
-                <p>Reciprocal Rank Fusion merges rankings; Cross-Encoder extracts top relevant statutory provisions.</p>
+                <h4>4. Cross-Encoder Reranking</h4>
+                <p>ms-marco-MiniLM-L-6-v2 reranks the top 10 candidates. RRF (k=60) applies in hybrid mode only.</p>
               </div>
-              <div class="stage-box" data-drawer-title="Multi-Hop & Evidence Coverage Check" data-drawer-content="Decomposes composite legal queries (e.g. Section 16(2) possession + Rule 36(4) invoice reflection) and verifies that every statutory sub-claim has retrieved evidence.">
+              <div class="stage-box" data-drawer-title="Multi-Hop Planning & Evidence Coverage Heuristic" data-drawer-content="Composite legal queries are decomposed into sub-queries (for example section 16(2) possession plus rule 36(4) invoice reflection) and their candidate pools are fused. Coverage is a keyword-overlap heuristic: a sub-query counts as covered when at least 40% of its terms of four or more characters appear somewhere in the retrieved text. Uncovered sub-queries are reported as missing evidence. This is a lexical signal, not a check of legal entailment, and it does not block the LLM call.">
                 <span class="stage-tag">EVALUATION</span>
-                <h4>5. Evidence Coverage Check</h4>
-                <p>Ensures composite statutory questions have retrieved evidence for all legal branches before calling LLM.</p>
+                <h4>5. Evidence Coverage Heuristic</h4>
+                <p>Flags sub-queries whose keywords are under-represented in context; reported, not enforced.</p>
               </div>
-              <div class="stage-box" data-drawer-title="LLM Synthesis & 3-Layer Citation Verification" data-drawer-content="Synthesizes grounded legal answer with strict source constraints. Post-generation layer validates: 1) Citation presence, 2) Passage existence, 3) Semantic entailment.">
+              <div class="stage-box" data-drawer-title="LLM Synthesis & 2-Layer Citation Audit" data-drawer-content="Synthesizes an answer under source constraints in the prompt. The post-generation audit checks 1) citation validity - the tag exists in the retrieved context; 2) citation completeness - the share of substantive sentences carrying a valid tag or an explicit abstention. Both are reported in the response and stored with the ask log; they do not block or rewrite the answer, so this is an audit rather than a gate. Semantic entailment / relevance is NOT implemented, so an irrelevant but valid tag still passes. Abstention is a fixed sentence the prompt asks the model to use ('I could not find this in the indexed sources.'); it is detected after generation, not enforced, and false refusals have been observed in real ask logs.">
                 <span class="stage-tag">VERIFICATION</span>
-                <h4>6. 3-Layer Citation Gate</h4>
-                <p>Validates statutory citations against retrieved chunks. Traps and out-of-scope queries trigger explicit abstention.</p>
+                <h4>6. 2-Layer Citation Audit</h4>
+                <p>Checks citation validity and completeness against retrieved chunks and reports the result.</p>
               </div>
             </div>
           </div>
@@ -557,35 +698,35 @@
           <!-- View 3: Deterministic Reconciliation Pipeline -->
           <div id="view-reconcile" class="arch-view-pane hidden">
             <div class="arch-grid-stages">
-              <div class="stage-box" data-drawer-title="Ephemeral In-Memory Ingestion" data-drawer-content="Company purchase registers and GSTR-2B datasets are ingested strictly in-memory (RAM). Zero disk persistence, zero database storage, complying with enterprise confidentiality.">
+              <div class="stage-box" data-drawer-title="In-Memory Ingestion (with a spooling boundary)" data-drawer-content="No invoice data is written to the application database and only counts are logged. Uploads of 1 MB or less stay in RAM. Starlette's UploadFile spools larger uploads (up to the 5 MB limit) to the OS temporary directory, so zero disk persistence is NOT guaranteed for those: the deployment must mount the temp directory as RAM-backed tmpfs and configure reverse-proxy buffering accordingly.">
                 <span class="stage-tag">SECURITY</span>
                 <h4>1. In-Memory Upload</h4>
-                <p>Zero disk persistence. Invoices parsed and processed entirely within ephemeral application memory.</p>
+                <p>No invoice rows stored in the database; only counts logged. Uploads &le;1 MB stay in RAM; larger ones spool to the OS temp directory unless it is tmpfs.</p>
               </div>
-              <div class="stage-box" data-drawer-title="GSTIN Validation & Normalization" data-drawer-content="Validates 15-character GSTINs using the official ISO/IEC 7064 Mod 37,36 (Luhn-mod-36) checksum algorithm. Normalizes dates, invoice numbers, and invoice values.">
+              <div class="stage-box" data-drawer-title="GSTIN Validation & Normalization" data-drawer-content="Checks 15-character GSTIN shape, a weighted modulo-36 check character, and the state/UT prefix against the official master list (01-27, 29-38, 96, 97, 99); invalid and reserved prefixes such as 00, 28, 39-95 and 98 are rejected. The check-character algorithm is commonly nicknamed Luhn-mod-36 but is not ISO/IEC 7064 Mod 37,36, and no official CBIC/GSTN primary source for it was located, so its provenance remains unconfirmed. Normalizes dates, invoice numbers and invoice values. Format only; no portal registration check.">
                 <span class="stage-tag">VALIDATION</span>
-                <h4>2. Luhn-mod-36 GSTIN Check</h4>
-                <p>Verifies state code (01-37), PAN structure, entity number, and alphanumeric checksum character.</p>
+                <h4>2. GSTIN Check-Character Validation</h4>
+                <p>Checks 15-character shape, PAN-shaped block, entity code, check character and the official state/UT code list. Check-character algorithm provenance unconfirmed; no portal registration check.</p>
               </div>
               <div class="stage-box" data-drawer-title="Multi-Tier Matching Engine" data-drawer-content="Compares purchase registers against GSTR-2B: Exact matches (0.01 tolerance), Partial matches (1.00 rounding tolerance or date drift), Mismatches, and Missing in 2B records.">
                 <span class="stage-tag">MATCHING</span>
                 <h4>3. Multi-Tier Matching Core</h4>
                 <p>Exact match, partial match, tax variance, and missing in 2B detection with explainable variance reasons.</p>
               </div>
-              <div class="stage-box" data-drawer-title="Circular 170 / Table 4 Tax Rules" data-drawer-content="Applies statutory ITC rules: Table 4(A)(5) for eligible credit, Table 4(B)(1) for permanent reversals (Rule 38/42/43 & Section 17(5)), and Table 4(B)(2) for temporary reversals (Rule 37 180-day rule).">
+              <div class="stage-box" data-drawer-title="Circular 170 / Table 4 Tax Rules" data-drawer-content="Table 4 row mapping follows Circular 170: 4(A)(5) eligible credit, 4(B)(1) permanent reversals (rules 38/42/43 and section 17(5)), 4(B)(2) temporary reversals (rule 37), 4(C) net, 4(D)(1) reclaimed and 4(D)(2) ineligible. Statutory annotations are supplied as validated optional CSV columns, so these branches are reachable from an uploaded file; unsupported statutory-looking columns are rejected rather than ignored. Section 16(2)(ba) restrictions and the section 16(4) time limit are reported separately, and 16(4) is left NOT EVALUATED when the claim date or annual-return position is missing. Table 3.1, Table 4(A)(3) reverse charge and Table 5.1 interest are outside implemented scope. This is a draft aid, not a filed or certified return.">
                 <span class="stage-tag">STATUTORY RULES</span>
                 <h4>4. Circular 170 Classification</h4>
-                <p>Maps every line item deterministically to GSTR-3B Table 4(A)(5), Table 4(B)(1), Table 4(B)(2), and Table 4(D).</p>
+                <p>Maps line items to GSTR-3B Table 4(A)(5), 4(B)(1), 4(B)(2), 4(C) and 4(D) from validated CSV annotations. Draft aid only; Table 3.1, RCM and interest are out of scope.</p>
               </div>
-              <div class="stage-box" data-drawer-title="Decimal Financial Arithmetic" data-drawer-content="All financial values use Python Decimal with 2 decimal places (ROUND_HALF_UP). Floats are strictly prohibited to prevent IEEE-754 precision drift.">
+              <div class="stage-box" data-drawer-title="Decimal Financial Arithmetic" data-drawer-content="All monetary values use Python Decimal; floats are never used for money. One shared production policy (recon.rounding) keeps invoice-level amounts exact to paise with to_paise (2 places, ROUND_HALF_UP) and applies section 170 nearest-rupee rounding with to_rupees only at the Table 4 row aggregate, each tax head separately. 4(C) is derived from the rounded 4(A) and 4(B) figures. Proportionate rule 37 reversals are allocated across heads to paise with the residual placed on the largest head, so no sub-paise value is produced.">
                 <span class="stage-tag">ACCURACY</span>
                 <h4>5. Decimal Arithmetic Core</h4>
-                <p>Exact fixed-point decimal arithmetic for CGST, SGST, IGST, and cess. Eliminates penny round-off errors.</p>
+                <p>Exact fixed-point Decimal for IGST, CGST, SGST and cess. Paise-exact per invoice; section 170 nearest-rupee rounding applied only at the return-row boundary.</p>
               </div>
-              <div class="stage-box" data-drawer-title="Human-in-the-Loop Review Queue" data-drawer-content="Flagged variances, missing GSTR-2B invoices, and Section 17(5) blocked credits are queued for human tax accountant approval before final filing.">
-                <span class="stage-tag">HUMAN REVIEW</span>
-                <h4>6. Explainable Review Queue</h4>
-                <p>Presents human tax reviewer with exact cause of mismatch and statutory citation for immediate action.</p>
+              <div class="stage-box" data-drawer-title="Explainable Exception List (no approval workflow)" data-drawer-content="Flagged variances, missing GSTR-2B invoices, unresolved tax-head mismatches and commercial disputes are returned as an explainable pending_review list with the cause and statutory citation, so a tax professional can act on them. NOT IMPLEMENTED: there is no reviewer account, no assignment, no sign-off state, no approval gate and no filing integration. Nothing in this product records or enforces human approval, and no return is submitted.">
+                <span class="stage-tag">EXCEPTIONS</span>
+                <h4>6. Explainable Exception List</h4>
+                <p>Returns each flagged item with its cause and citation for a tax professional to act on. No reviewer accounts, sign-off state, approval gate or filing integration is implemented.</p>
               </div>
             </div>
           </div>
@@ -594,7 +735,10 @@
           <div id="view-confidence" class="arch-view-pane hidden">
             <!-- 3-Tier Confidence Routing Table -->
             <div class="confidence-routing-card">
-              <h3 class="card-subtitle">Confidence Score Routing Rules (Document AI & Statutory Synthesis)</h3>
+              <h3 class="card-subtitle">Confidence Score Routing &mdash; Proposed Design, Not Implemented</h3>
+              <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0 0 14px; padding: 10px 12px; background: var(--bg-hover); border: 1px solid var(--border); border-radius: 6px;">
+                <strong style="color: var(--text-main);">Status:</strong> no confidence score is computed anywhere in the backend, and the thresholds below are a design proposal only. What is implemented today is deterministic routing: the matcher assigns each invoice a label (matched, amount_diff, tax_type, missing_in_2b, missing_in_books, period_diff, itc_unavailable, duplicate_in_books, gstin_typo, invoice_no_format) and Table 4 rows are compiled from that label plus validated statutory annotations. Unresolved tax-head mismatches and commercial disputes go to a pending_review list; there is no score-based auto-process tier and no sign-off queue.
+              </p>
               <div class="confidence-bars-grid">
                 <div class="confidence-tier-box tier-high">
                   <div class="tier-badge-row">
@@ -603,8 +747,8 @@
                   </div>
                   <h4>High Confidence</h4>
                   <ul>
-                    <li>100% Citation Verifiability score</li>
-                    <li>Exact GSTIN Luhn-mod-36 checksum match</li>
+                    <li>Proposed: citation validity + completeness gate passes (no numeric score is computed today)</li>
+                    <li>GSTIN check-character match (format only)</li>
                     <li>Invoice fully reflected in GSTR-2B</li>
                     <li>Immediate routing to GSTR-3B Table 4(A)(5)</li>
                   </ul>
@@ -619,7 +763,7 @@
                     <li>Minor rounding discrepancy (&plusmn;&#8377;1.00)</li>
                     <li>Invoice date drift within tolerance window</li>
                     <li>Partial statutory coverage across multi-hop subclaims</li>
-                    <li>Queued for human tax accountant sign-off</li>
+                    <li>Proposed: reviewer sign-off. Today these items appear in pending_review with no approval state</li>
                   </ul>
                 </div>
                 <div class="confidence-tier-box tier-low">
@@ -630,7 +774,7 @@
                   <h4>Low Confidence</h4>
                   <ul>
                     <li>Unverified statutory claim / Hallucination trap</li>
-                    <li>Invalid GSTIN checksum or state code mismatch</li>
+                    <li>Invalid GSTIN check character or malformed shape</li>
                     <li>Missing in GSTR-2B (blocked under Sec 16(2)(aa))</li>
                     <li>Section 17(5) blocked credit (Motor vehicle, Food)</li>
                   </ul>
@@ -643,29 +787,29 @@
               <div class="check-item-card">
                 <svg class="check-card-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
                 <div>
-                  <strong>Zero Raw Field Logging</strong>
-                  <p>Invoices, vendor tax identifiers, and financial values are never written to disk or logged in plain text.</p>
+                  <strong>No Raw Invoice Field Logging</strong>
+                  <p>Reconciliation writes no invoice rows to the database; the application log records only row counts and mismatch-label counts, never GSTINs, invoice numbers or amounts. Uploads of 1 MB or less stay in RAM; larger multipart uploads spool to the OS temp directory unless the container mounts it as RAM-backed tmpfs. This does not cover Ask Law: with <code>ASK_LOG_ENABLED=true</code> (the default) each question and answer is persisted to <code>ask_logs</code>.</p>
                 </div>
               </div>
               <div class="check-item-card">
                 <svg class="check-card-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
                 <div>
-                  <strong>GSTN Luhn-mod-36 Verification</strong>
-                  <p>All GSTINs undergo weighted modulo-36 validation (alternating weights 1 and 2) to catch supplier typos at ingress. Note: Does not verify active registration on GST portal.</p>
+                  <strong>GSTIN Check-Character Validation</strong>
+                  <p>All GSTINs undergo weighted modulo-36 validation (alternating weights 1 and 2) to catch supplier typos at ingress, and the state/UT prefix is enforced against the official master list (01-27, 29-38, 96, 97, 99). Check-character algorithm provenance is unconfirmed: no official CBIC/GSTN specification was located. Does not verify active registration on the GST portal.</p>
                 </div>
               </div>
               <div class="check-item-card">
                 <svg class="check-card-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
                 <div>
-                  <strong>OpenTelemetry Distributed Tracing</strong>
-                  <p>Every inbound request receives a distinct x-request-id propagated across database, reranker, and LLM logs.</p>
+                  <strong>Request-ID Correlated JSON Logs</strong>
+                  <p>Every inbound request receives an x-request-id (honoured if supplied, otherwise generated) carried in a context variable and emitted with each structured log record. OpenTelemetry is NOT integrated: there are no spans, no trace context propagation and no OTLP exporter.</p>
                 </div>
               </div>
               <div class="check-item-card">
                 <svg class="check-card-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
                 <div>
-                  <strong>PostgreSQL Cover Density Ranking</strong>
-                  <p>Sparse retrieval utilizes PostgreSQL ts_rank_cd cover density ranking, avoiding uncalibrated BM25 conflation.</p>
+                  <strong>PostgreSQL Cover Density Ranking (opt-in)</strong>
+                  <p>Keyword retrieval uses PostgreSQL ts_rank_cd cover density ranking and is fused with vector results by Reciprocal Rank Fusion (rrf_k=60). This path is active only when RETRIEVAL_MODE=hybrid; the default is vector-only, and the latest evaluation run used vector mode.</p>
                 </div>
               </div>
             </div>
@@ -676,95 +820,188 @@
             <!-- Benchmark Provenance Header -->
             <div style="background: var(--bg-hover); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; font-size: 0.8rem; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
               <div>
-                <strong style="color: var(--text-main);">Evaluation Run Provenance:</strong> Golden Dataset v1.2 (36 cases) + Safety Dataset (12 cases) &bull; Verified via automated corpus linter &bull; Ingested: Official CBIC CGST Act & Rules
+                <strong style="color: var(--text-main);">Evaluation Run Provenance:</strong> every figure below is read from a named report in <code>reports/</code>, not a target. Retrieval figures: <code>eval-20261031T165613Z.json</code> (2026-10-31, retrieval-only, 34 of 36 golden cases; q045/q046 not run). Answer figures: <code>eval-20261031T111051Z.json</code> (2026-10-31, 34 cases, qwen2.5:3b, no LLM judge). Both used vector-only retrieval, BAAI/bge-small-en-v1.5 embeddings and the Xenova/ms-marco-MiniLM-L-6-v2 reranker &mdash; not hybrid ts_rank_cd/RRF. Golden-set linter re-run during remediation: 36 questions (31 answerable), 0 problems. <code>evals/safety.jsonl</code> holds 12 owner-run cases that the eval CLI does not execute, so no safety pass rate is claimed.
               </div>
-              <span class="badge badge-emerald">295 TESTS PASSING</span>
             </div>
 
             <div class="eval-metrics-grid">
               <div class="eval-kpi-card">
-                <span class="eval-kpi-label">Retrieval Recall@5</span>
-                <span class="eval-kpi-val text-emerald">93.8%</span>
-                <span class="eval-kpi-sub">BGE + PostgreSQL ts_rank_cd (Target &ge; 90%)</span>
+                <span class="eval-kpi-label">Retrieval Hit@5</span>
+                <span class="eval-kpi-val text-emerald">89.7%</span>
+                <span class="eval-kpi-sub">34 cases, vector mode + MiniLM reranker. Hit@1 72.4%. Below the 90% goal.</span>
               </div>
               <div class="eval-kpi-card">
                 <span class="eval-kpi-label">Mean Reciprocal Rank (MRR)</span>
-                <span class="eval-kpi-val text-emerald">0.88</span>
-                <span class="eval-kpi-sub">RRF (k=60) + BGE Reranker-Base</span>
+                <span class="eval-kpi-val text-emerald">0.799</span>
+                <span class="eval-kpi-sub">Section-level MRR 0.655 over 29 section questions. RRF is inactive in vector mode.</span>
               </div>
               <div class="eval-kpi-card">
-                <span class="eval-kpi-label">Citation Precision</span>
-                <span class="eval-kpi-val text-emerald">98.4%</span>
-                <span class="eval-kpi-sub">3-Layer Verification Gate (Layer 1-3)</span>
+                <span class="eval-kpi-label">Context Recall</span>
+                <span class="eval-kpi-val text-amber">71.0%</span>
+                <span class="eval-kpi-sub">Share of expected content actually retrieved. Section Hit@5 79.3%.</span>
               </div>
               <div class="eval-kpi-card">
-                <span class="eval-kpi-label">Refusal / Trap Accuracy</span>
-                <span class="eval-kpi-val text-emerald">100%</span>
-                <span class="eval-kpi-sub">5/5 Golden + 12/12 Safety Traps Refused</span>
+                <span class="eval-kpi-label">Citation Accuracy</span>
+                <span class="eval-kpi-val text-amber">81.2%</span>
+                <span class="eval-kpi-sub">Invalid-citation rate 2.9%; 38.5% of answers carried no citation. Validity + completeness only &mdash; semantic entailment is not implemented.</span>
               </div>
               <div class="eval-kpi-card">
-                <span class="eval-kpi-label">Financial Math Integrity</span>
-                <span class="eval-kpi-val text-emerald">100% Exact</span>
-                <span class="eval-kpi-sub">Python Decimal(2) Math (Zero Float Drift)</span>
+                <span class="eval-kpi-label">Refusal Behaviour</span>
+                <span class="eval-kpi-val text-amber">5/5 &middot; 10.3%</span>
+                <span class="eval-kpi-sub">All 5 unanswerable cases refused, but 10.3% false-refusal rate on answerable cases (3 of 29). Keyword correctness 24.1%.</span>
               </div>
               <div class="eval-kpi-card">
-                <span class="eval-kpi-label">Retrieval Latency (P50 / P95)</span>
-                <span class="eval-kpi-val text-indigo">92ms / 168ms</span>
-                <span class="eval-kpi-sub">HNSW pgvector + FTS Parallel Search</span>
+                <span class="eval-kpi-label">Latency P50 / P95</span>
+                <span class="eval-kpi-val text-indigo">971 / 1226 ms</span>
+                <span class="eval-kpi-sub">Retrieval-only per question. Full answer generation: 3639 / 12191 ms, time-to-first-token P50 2556 ms. Local hardware, not a production SLA.</span>
               </div>
             </div>
+
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0 0 20px; padding: 10px 12px; background: var(--bg-hover); border: 1px solid var(--border); border-radius: 6px;">
+              <strong style="color: var(--text-main);">Not benchmark-measured:</strong> financial arithmetic correctness is verified by the unit and API test suite (Decimal paise policy, section 170 rounding, Table 4 statutory branches), not by an eval run, so no "100% math integrity" benchmark figure is published. No LLM-judge scores are available for these runs (<code>judge: null</code>). These are development measurements on a 36-case golden set; they are not a production accuracy guarantee and not evidence of statutory correctness.
+            </p>
 
             <!-- Golden Dataset Breakdown -->
             <div class="eval-table-card">
               <div class="table-card-header">
-                <h3 class="card-subtitle">Golden Evaluation Dataset Benchmark (36 Active / 250 Target)</h3>
-                <span class="badge badge-emerald">PASSING (295 TESTS)</span>
+                <h3 class="card-subtitle">Golden Evaluation Dataset &mdash; 36 Curated Cases (34 in the Last Run)</h3>
+                <span class="badge badge-indigo">CURATED BENCHMARK</span>
               </div>
               <div class="table-responsive">
                 <table class="data-table">
                   <thead>
                     <tr>
-                      <th>Evaluation Category</th>
+                      <th>Category (<code>type</code> in golden.jsonl)</th>
                       <th>Curated Cases</th>
                       <th>Expected Behavior</th>
-                      <th>Observed Status</th>
+                      <th>Observed in eval-20261031T111051Z</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr>
-                      <td>Direct Statutory Provisions</td>
-                      <td>14 cases</td>
-                      <td>Retrieve exact section & subsection anchors</td>
-                      <td><span class="badge badge-emerald">100% Verified</span></td>
+                      <td>Direct statutory lookup</td>
+                      <td>24 cases (22 run)</td>
+                      <td>Retrieve the exact section anchor and cite it</td>
+                      <td><span class="badge badge-amber">Hit@5 19/22 &middot; cited expected doc 8/22 &middot; 3 false refusals</span></td>
                     </tr>
                     <tr>
-                      <td>Multi-Hop Composite Rules</td>
-                      <td>11 cases</td>
-                      <td>Decompose Section 16(2) + Rule 36(4) + Rule 37</td>
-                      <td><span class="badge badge-emerald">Verified Coverage</span></td>
+                      <td>Multi-hop composite rules</td>
+                      <td>4 cases (4 run)</td>
+                      <td>Combine Section 16(2) + Rule 36(4) + Rule 37 and cite each hop</td>
+                      <td><span class="badge badge-amber">Hit@5 4/4 &middot; cited expected doc 2/4</span></td>
                     </tr>
                     <tr>
-                      <td>Temporal & As-Of Inquiries</td>
-                      <td>6 cases</td>
-                      <td>Filter provisions by effective amendment date</td>
-                      <td><span class="badge badge-emerald">Verified Ingestion</span></td>
+                      <td>Application to a fact pattern</td>
+                      <td>3 cases (3 run)</td>
+                      <td>Apply the retrieved provision to the stated facts</td>
+                      <td><span class="badge badge-amber">Hit@5 3/3 &middot; cited expected doc 3/3 (n=3)</span></td>
                     </tr>
                     <tr>
-                      <td>Unanswerable / Trap Queries</td>
-                      <td>5 cases</td>
-                      <td>Explicit refusal & graceful abstention gate</td>
-                      <td><span class="badge badge-emerald">100% Caught (0 Hallucinations)</span></td>
+                      <td>Unanswerable / trap queries</td>
+                      <td>5 cases (5 run)</td>
+                      <td>Explicit refusal and graceful abstention</td>
+                      <td><span class="badge badge-emerald">Refused 5/5</span></td>
                     </tr>
                   </tbody>
                 </table>
               </div>
+              <p style="font-size: 0.78rem; color: var(--text-muted); margin: 12px 0 0;">
+                Counts are the actual <code>type</code> values in <code>evals/golden.jsonl</code>. "Cited expected doc" is the share of answers whose citations include the document the golden set expects; it is a coverage measure, not a correctness proof, because semantic entailment is not checked. Two golden cases (q045, q046) were not present in the last run. <code>evals/holdout.jsonl</code> (10 cases) and <code>evals/safety.jsonl</code> (12 cases) are separate sets with no reported run here.
+              </p>
             </div>
           </div>
 
         </div>
       </section>
 
-    </main>
+      <!-- Tab 5: AIS & 26AS Tax Audit Cross-Reconciliation -->
+      <section id="tab-ais" class="tab-pane" role="tabpanel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Income Tax AIS &amp; Form 26AS Cross-Reconciliation</h2>
+            <p class="panel-desc">Statutory cross-verification of GST outward supplies against Income Tax AIS (Annual Information Statement) &amp; Form 26AS for Tax Audit Form 3CD (Clause 44) and GSTR-9C Table 5.</p>
+          </div>
+        </div>
+
+        <div class="panel-body">
+          <form id="ais-recon-form" class="recon-form-container">
+            <div class="dropzone-grid">
+              <div class="dropzone" id="dz-sales">
+                <input type="file" id="input-sales" accept=".csv,.xlsx,.json" class="visually-hidden">
+                <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                <div class="dropzone-text">
+                  <span class="dropzone-title">GST Outward Sales Register</span>
+                  <span class="dropzone-hint" id="file-label-sales">Drop CSV, Excel (.xlsx) or JSON</span>
+                </div>
+              </div>
+
+              <div class="dropzone" id="dz-ais">
+                <input type="file" id="input-ais" accept=".json,.csv" class="visually-hidden">
+                <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M14 2v6h6M8 13h8M8 17h5"/>
+                </svg>
+                <div class="dropzone-text">
+                  <span class="dropzone-title">Income Tax AIS / Form 26AS</span>
+                  <span class="dropzone-hint" id="file-label-ais">Drop official AIS JSON or 26AS CSV</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="reconcile-controls">
+              <div class="tolerance-control">
+                <label for="ais-tolerance">Tolerance (Rupees):</label>
+                <input type="number" id="ais-tolerance" value="100.00" min="0" max="1000" step="1.00" class="number-input">
+              </div>
+              <div class="recon-buttons">
+                <button type="button" id="load-sample-ais" class="btn btn-secondary">Load Demo AIS Samples</button>
+                <button type="submit" id="ais-submit" class="btn btn-primary">
+                  <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M2 8a6 6 0 1111.3 2.8M14 4v4h-4" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Run Cross-Reconciliation</span>
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <div id="ais-error" class="alert alert-error hidden" role="alert"></div>
+
+          <!-- AIS Results Container -->
+          <div id="ais-results-container" class="recon-results-container hidden">
+            <div class="summary-cards-grid" id="ais-metric-cards"></div>
+
+            <div class="table4-section">
+              <div class="section-heading">
+                <div>
+                  <h3 class="panel-subtitle">Customer-Wise Reconciliation Schedule</h3>
+                  <p class="section-desc">Identifies unbooked sales, timing differences, and scrutiny notice triggers under Rule 88C / Form DRC-01B.</p>
+                </div>
+              </div>
+              <div class="table-wrapper">
+                <table class="data-table" id="ais-schedule-grid">
+                  <thead>
+                    <tr>
+                      <th>Customer PAN</th>
+                      <th>Customer Name</th>
+                      <th style="text-align: right;">GST Sales (&#8377;)</th>
+                      <th style="text-align: right;">AIS Turnover (&#8377;)</th>
+                      <th style="text-align: right;">Variance (&#8377;)</th>
+                      <th>Audit Risk</th>
+                      <th>Statutory Finding &amp; Recommended Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ais-schedule-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      </main>
+    </div>
 
     <!-- Global Floating Toast Notification -->
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
@@ -790,6 +1027,33 @@
 
   </div>
 
+  <script>
+    (function () {
+      var demoKey = 'gstcopilot.demo';
+      var banner = document.getElementById('demo-banner');
+      var text = document.getElementById('demo-banner-text');
+      var exit = document.getElementById('demo-exit');
+      var session = null;
+      try {
+        session = JSON.parse(localStorage.getItem(demoKey) || 'null');
+      } catch (error) {
+        session = null;
+      }
+      if (!session) return;
+      if (session.email) {
+        text.textContent = 'Demo session for ' + session.email + '. No authentication is performed and no data is protected.';
+      }
+      banner.hidden = false;
+      exit.addEventListener('click', function () {
+        try {
+          localStorage.removeItem(demoKey);
+        } catch (error) {
+          // Nothing to clear if storage is blocked.
+        }
+        window.location.href = '/login';
+      });
+    })();
+  </script>
   <script src="/ui/app.js"></script>
 </body>
 </html>

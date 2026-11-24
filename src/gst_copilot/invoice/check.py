@@ -5,15 +5,12 @@ as what failed. A rule that is not yet verified against the official law text sa
 (verified=False); its result is a hint, not a finding.
 """
 
-import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from gst_copilot.recon.gstin import is_valid, state_code
+from gst_copilot.recon.gstin import is_state_code, is_valid, state_code
 from gst_copilot.recon.models import ZERO
-
-_STATE = re.compile(r"^[0-9]{2}$")
 
 
 @dataclass(frozen=True)
@@ -42,11 +39,12 @@ def check(inv: InvoiceIn, tolerance: Decimal = Decimal("1.00")) -> list[Check]:
     checks = [_required(inv), _gstin("supplier_gstin", inv.supplier_gstin)]
     if inv.recipient_gstin:
         checks.append(_gstin("recipient_gstin", inv.recipient_gstin))
-    pos_ok = bool(_STATE.match(inv.place_of_supply.strip()))
+    pos_ok = is_state_code(inv.place_of_supply)
     checks.append(
         Check("place_of_supply_format", pos_ok,
-              "two-digit state code" if pos_ok else
-              f"place of supply {inv.place_of_supply!r} is not a two-digit state code")
+              "state/UT code on the official master list" if pos_ok else
+              f"place of supply {inv.place_of_supply!r} is not a state/UT code on the "
+              "official master list (01-27, 29-38, 96, 97, 99)")
     )  # fmt: skip
     checks.append(_total(inv, tolerance))
     # No tax on the invoice (e.g. exempt goods): nothing to say about its type.

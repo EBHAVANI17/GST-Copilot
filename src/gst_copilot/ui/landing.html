@@ -1,0 +1,1149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GST Copilot — AI-Powered GST Compliance Co-Pilot</title>
+<meta name="description" content="Ask GST law and get cited answers. Check invoices, reconcile ITC against GSTR-2B and draft GSTR-3B Table 4, with every rupee computed deterministically.">
+<link rel="icon" href="/ui/favicon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --ink: #0d1020;
+    --ink-soft: #383d55;
+    --muted: #5f6478;
+    --faint: #8a90a6;
+    --page: #f6f7fb;
+    --panel: #f9fafd;
+    --card: #ffffff;
+    --line: #e4e7f2;
+    --line-strong: #d7dbea;
+    --indigo: #5b4cf5;
+    --violet: #7a4ff6;
+    --emerald: #0f9f6e;
+    --amber: #c98a00;
+    --red: #d64545;
+    --shadow-sm: 0 1px 2px rgba(16, 20, 48, 0.05), 0 6px 16px rgba(16, 20, 48, 0.06);
+    --shadow-md: 0 2px 6px rgba(16, 20, 48, 0.05), 0 18px 40px rgba(16, 20, 48, 0.10);
+    --radius: 12px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  a { color: inherit; text-decoration: none; }
+
+  .skip-link {
+    position: absolute;
+    left: 16px;
+    top: -60px;
+    z-index: 100;
+    padding: 10px 16px;
+    border-radius: 8px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 14px;
+  }
+  .skip-link:focus { top: 12px; }
+
+  .shell { max-width: 1280px; margin: 0 auto; padding: 0 22px 26px; }
+
+  /* ---------- header ---------- */
+
+  .site-header {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 24px;
+    height: 78px;
+    padding: 0 10px;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+  }
+
+  .brand-mark {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: #101322;
+    box-shadow: 0 4px 12px rgba(16, 19, 34, 0.22);
+  }
+  .brand-mark svg { width: 20px; height: 20px; }
+  .brand em { font-style: normal; color: var(--faint); font-weight: 500; }
+
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 46px;
+    font-size: 14.5px;
+    color: #3f4459;
+  }
+  .nav-links a { padding: 8px 0; transition: color 0.15s ease; }
+  .nav-links a:hover { color: var(--indigo); }
+
+  .nav-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 22px;
+    border-radius: 9px;
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .btn-ghost {
+    background: #fff;
+    border-color: var(--line-strong);
+    color: var(--ink-soft);
+  }
+  .btn-ghost:hover { border-color: #bfc5da; background: #fbfbff; }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #6a5cf6 0%, #7448f5 100%);
+    color: #fff;
+    box-shadow: 0 8px 20px rgba(100, 74, 245, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 12px 26px rgba(100, 74, 245, 0.38); }
+
+  a:focus-visible, button:focus-visible {
+    outline: 2px solid var(--indigo);
+    outline-offset: 3px;
+  }
+
+  /* ---------- hero ---------- */
+
+  .hero {
+    position: relative;
+    overflow: hidden;
+    min-height: 742px;
+    border: 1px solid #e6e8f3;
+    border-radius: 26px;
+    background:
+      radial-gradient(900px 520px at 50% 26%, #ffffff 0%, rgba(255, 255, 255, 0.72) 46%, rgba(255, 255, 255, 0) 72%),
+      linear-gradient(180deg, #fbfcff 0%, #f4f5fb 100%);
+    isolation: isolate;
+  }
+
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background-image: radial-gradient(rgba(26, 30, 74, 0.20) 1px, transparent 1.15px);
+    background-size: 17px 17px;
+    opacity: 0.5;
+    -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 52%, #000 35%, transparent 82%);
+    mask-image: radial-gradient(ellipse 78% 72% at 50% 52%, #000 35%, transparent 82%);
+  }
+
+  .guides {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .guides path {
+    fill: none;
+    stroke: rgba(99, 86, 245, 0.34);
+    stroke-width: 1.4;
+    stroke-dasharray: 1 7;
+    stroke-linecap: round;
+  }
+
+  .hero-content {
+    position: relative;
+    z-index: 3;
+    max-width: 940px;
+    margin: 0 auto;
+    padding: 92px 24px 120px;
+    text-align: center;
+  }
+
+  .logo-tile {
+    display: grid;
+    place-items: center;
+    width: 86px;
+    height: 86px;
+    margin: 0 auto 34px;
+    border-radius: 22px;
+    background: #fff;
+    border: 1px solid #eceef7;
+    box-shadow: 0 18px 40px rgba(20, 24, 60, 0.13), 0 2px 6px rgba(20, 24, 60, 0.05);
+  }
+  .logo-tile svg { width: 46px; height: 46px; }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(38px, 5.1vw, 64px);
+    line-height: 1.08;
+    font-weight: 600;
+    letter-spacing: -0.038em;
+    color: #12152a;
+  }
+  h1 .accent {
+    display: block;
+    background: linear-gradient(96deg, #6a5cf6 0%, #744bf6 52%, #8a5cf7 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .hero-sub {
+    max-width: 620px;
+    margin: 24px auto 0;
+    font-size: 16.5px;
+    line-height: 1.62;
+    color: #555a71;
+    letter-spacing: -0.005em;
+  }
+
+  .trust-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 30px;
+    color: #4c5168;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .stack {
+    display: flex;
+    align-items: center;
+    padding-left: 8px;
+  }
+  .stack span {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    margin-left: -8px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-shadow: 0 2px 6px rgba(20, 24, 60, 0.14);
+  }
+  .stack span:nth-child(1) { background: #e8e6ff; color: #5240e8; }
+  .stack span:nth-child(2) { background: #e2f5ee; color: #0c8f63; }
+  .stack span:nth-child(3) { background: #fdf0dc; color: #b07800; }
+  .stack span:nth-child(4) { background: #e6f0fb; color: #2f6fbb; }
+  .stack svg { width: 14px; height: 14px; }
+
+  .cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 58px;
+    margin-top: 32px;
+    padding: 0 36px;
+    border-radius: 11px;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    background: linear-gradient(135deg, #6a5cf6 0%, #7448f5 100%);
+    box-shadow: 0 16px 34px rgba(100, 74, 245, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+  }
+  .cta:hover { transform: translateY(-2px); box-shadow: 0 20px 40px rgba(100, 74, 245, 0.42); }
+  .cta svg { width: 18px; height: 18px; }
+
+  .micro {
+    margin-top: 18px;
+    font-size: 13.5px;
+    color: #6f7488;
+  }
+
+  /* ---------- floating composition ---------- */
+
+  .floaters {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .floaters > * { position: absolute; }
+
+  .chip {
+    width: 104px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: #fff;
+    border: 1px solid #edeff7;
+    box-shadow: var(--shadow-sm);
+  }
+  .chip b {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: #3b405a;
+  }
+  .chip i {
+    display: block;
+    height: 4px;
+    margin-top: 6px;
+    border-radius: 3px;
+    background: #eceefa;
+  }
+  .chip i:nth-of-type(2) { width: 76%; }
+  .chip i:nth-of-type(3) { width: 52%; }
+
+  .thumb {
+    width: 62px;
+    height: 68px;
+    margin: 0;
+    padding: 5px;
+    border-radius: 10px;
+    background: #fff;
+    border: 1px solid #edeff7;
+    box-shadow: var(--shadow-sm);
+  }
+  .thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 6px;
+    object-fit: cover;
+  }
+
+  .chip-qa { left: 4.2%; top: 8.5%; transform: rotate(-2.5deg); }
+  .thumb-qa { left: 15.5%; top: 6.4%; transform: rotate(3deg); }
+  .chip-invoice { left: 2.8%; top: 39%; transform: rotate(1.5deg); }
+  .thumb-invoice { left: 14%; top: 42.5%; transform: rotate(-3deg); }
+  .chip-2b { right: 9.4%; top: 12%; transform: rotate(2.5deg); }
+  .thumb-2b { right: 2%; top: 9.2%; transform: rotate(-3.5deg); }
+  .chip-match { right: 9%; top: 37.5%; transform: rotate(-1.5deg); }
+  .thumb-match { right: 1.6%; top: 41.4%; transform: rotate(3deg); }
+
+  /* large tilted panels */
+
+  .panel {
+    width: 384px;
+    padding: 14px 16px 16px;
+    border-radius: 13px;
+    background: #fff;
+    border: 1px solid #e9ebf6;
+    box-shadow: 0 24px 54px rgba(18, 22, 60, 0.14), 0 2px 6px rgba(18, 22, 60, 0.05);
+    font-size: 10.5px;
+    color: #3d4258;
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #f0f1f8;
+  }
+  .panel-head .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #d9dcec;
+  }
+  .panel-head .dot:nth-child(1) { background: #f2b8b8; }
+  .panel-head .dot:nth-child(2) { background: #f4d7a4; }
+  .panel-head .dot:nth-child(3) { background: #b7e4c9; }
+  .panel-head .tag {
+    margin-left: auto;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--indigo);
+    background: #f0eeff;
+    border-radius: 4px;
+    padding: 3px 7px;
+  }
+  .panel-head .preview {
+    margin-left: 6px;
+    font-size: 9px;
+    color: #9aa0b4;
+  }
+
+  .panel-q {
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: #f6f7fc;
+    color: #454a61;
+    font-size: 10.5px;
+    line-height: 1.45;
+  }
+
+  .passage {
+    margin-top: 9px;
+    padding: 9px 10px;
+    border: 1px solid #edeff7;
+    border-radius: 7px;
+  }
+  .passage .row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 7px;
+  }
+  .passage .ref {
+    font-size: 9px;
+    font-weight: 600;
+    color: #4b3fe0;
+    background: #f0eeff;
+    border-radius: 3px;
+    padding: 2px 5px;
+  }
+  .passage .ok {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 8.5px;
+    color: #0f8a60;
+  }
+  .passage .ok svg { width: 9px; height: 9px; }
+  .bar { height: 4px; border-radius: 3px; background: #eef0f8; margin-top: 5px; }
+  .bar.w80 { width: 80%; }
+  .bar.w62 { width: 62%; }
+  .bar.w45 { width: 45%; }
+
+  .panel-ask { left: -58px; bottom: 5.4%; transform: rotate(-8deg); }
+  .panel-recon { right: -66px; bottom: 4.6%; transform: rotate(7.5deg); }
+
+  .ratio {
+    display: flex;
+    height: 7px;
+    margin: 10px 0 9px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #eef0f8;
+  }
+  .ratio span:nth-child(1) { width: 67%; background: #2eb98a; }
+  .ratio span:nth-child(2) { width: 17%; background: #eab44a; }
+  .ratio span:nth-child(3) { width: 9%; background: #e46b6b; }
+
+  .mini-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 0;
+    border-bottom: 1px solid #f4f5fa;
+    font-size: 9.5px;
+    color: #4a4f66;
+  }
+  .mini-row:last-child { border-bottom: 0; }
+  .mini-row .sq {
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    background: #d9dcec;
+  }
+  .mini-row .sq.g { background: #2eb98a; }
+  .mini-row .sq.a { background: #eab44a; }
+  .mini-row .sq.r { background: #e46b6b; }
+  .mini-row .amt {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    color: #7b8097;
+  }
+
+  .small-card {
+    width: 186px;
+    padding: 12px;
+    border-radius: 11px;
+    background: #fff;
+    border: 1px solid #e9ebf6;
+    box-shadow: 0 16px 36px rgba(18, 22, 60, 0.12);
+    font-size: 10px;
+    color: #454a61;
+  }
+  .small-card h4 {
+    margin: 0 0 9px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #2b3048;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .small-card h4 .badge {
+    margin-left: auto;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: #8a6100;
+    background: #fdf2da;
+    border-radius: 3px;
+    padding: 2px 5px;
+  }
+  .line-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0;
+    border-bottom: 1px solid #f4f5fa;
+  }
+  .line-item:last-child { border-bottom: 0; }
+  .line-item svg { width: 10px; height: 10px; color: #0f9f6e; flex: none; }
+  .line-item span:last-child { margin-left: auto; color: #9aa0b4; }
+
+  .card-audit { left: 6.5%; bottom: 2.2%; transform: rotate(-11deg); }
+  .card-draft { right: 2.2%; bottom: 31%; transform: rotate(9deg); }
+
+  .integrations {
+    left: 50%;
+    bottom: 4.2%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 26px;
+    align-items: flex-end;
+  }
+  .int {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: #fff;
+    border: 1px solid #e9ebf6;
+    box-shadow: 0 10px 22px rgba(18, 22, 60, 0.13);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #444a66;
+  }
+  .int svg { width: 20px; height: 20px; }
+  .int:nth-child(odd) { transform: rotate(-6deg) translateY(-3px); }
+  .int:nth-child(even) { transform: rotate(5deg); }
+  .int.pdf { color: #c94b4b; }
+  .int.csv { color: #0f8f63; }
+  .int.gstn { color: #4c3fe0; }
+  .int.b2 { color: #2f6fbb; }
+  .int.b3 { color: #7a4ff6; }
+  .int.lock { color: #3d4258; }
+
+  /* ---------- sections ---------- */
+
+  .section { padding: 92px 6px 0; }
+  .section-head { max-width: 700px; }
+  .eyebrow {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: var(--indigo);
+  }
+  h2 {
+    margin: 12px 0 0;
+    font-size: clamp(28px, 3.2vw, 40px);
+    line-height: 1.15;
+    letter-spacing: -0.032em;
+    font-weight: 600;
+    color: #12152a;
+  }
+  .section-head p {
+    margin: 14px 0 0;
+    font-size: 16px;
+    line-height: 1.65;
+    color: var(--muted);
+  }
+
+  .cap-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    margin-top: 40px;
+  }
+
+  .cap-card {
+    display: flex;
+    flex-direction: column;
+    padding: 26px 24px 22px;
+    border-radius: 16px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    box-shadow: 0 1px 2px rgba(16, 20, 48, 0.03);
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+  }
+  .cap-card:hover {
+    border-color: #cfd4ea;
+    box-shadow: 0 14px 32px rgba(16, 20, 48, 0.08);
+    transform: translateY(-2px);
+  }
+  .cap-icon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    background: #f1efff;
+    color: var(--indigo);
+    margin-bottom: 18px;
+  }
+  .cap-icon svg { width: 21px; height: 21px; }
+  .cap-card h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: #161a2e;
+  }
+  .cap-card p {
+    margin: 10px 0 20px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .cap-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid #f0f2f9;
+  }
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #0d7a57;
+    background: #e8f7f1;
+    border-radius: 999px;
+    padding: 4px 10px;
+  }
+  .status::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #12a173;
+  }
+  .status.draft { color: #8a6100; background: #fdf4e2; }
+  .status.draft::before { background: #d9a12b; }
+  .cap-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--indigo);
+  }
+  .cap-link svg { width: 13px; height: 13px; }
+
+  .engine-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-top: 40px;
+  }
+  .engine {
+    padding: 30px 28px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--card);
+  }
+  .engine.dark {
+    background: #12162b;
+    border-color: #232847;
+    color: #e8eaf5;
+  }
+  .engine .kicker {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--indigo);
+  }
+  .engine.dark .kicker { color: #a99bff; }
+  .engine h3 {
+    margin: 12px 0 0;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+  }
+  .engine p {
+    margin: 10px 0 0;
+    font-size: 14.5px;
+    line-height: 1.65;
+    color: var(--muted);
+  }
+  .engine.dark p { color: #aeb4cc; }
+  .engine ul {
+    margin: 20px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 10px;
+  }
+  .engine li {
+    display: flex;
+    gap: 9px;
+    align-items: flex-start;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #454a61;
+  }
+  .engine.dark li { color: #c8cde0; }
+  .engine li svg { width: 14px; height: 14px; margin-top: 2px; flex: none; color: #0f9f6e; }
+  .engine.dark li svg { color: #55d6a6; }
+
+  .governance {
+    margin-top: 84px;
+    padding: 52px 48px;
+    border-radius: 22px;
+    background:
+      radial-gradient(700px 300px at 85% 0%, rgba(106, 92, 246, 0.30), transparent 70%),
+      #0f1327;
+    color: #e9ebf6;
+  }
+  .governance h2 { color: #fff; max-width: 560px; }
+  .governance .eyebrow { color: #a99bff; }
+  .governance .lede {
+    max-width: 620px;
+    margin: 14px 0 0;
+    color: #a8aec7;
+    font-size: 15.5px;
+    line-height: 1.65;
+  }
+  .gov-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-top: 38px;
+  }
+  .gov-item {
+    padding: 20px 18px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+  }
+  .gov-item svg { width: 20px; height: 20px; color: #a99bff; }
+  .gov-item h4 {
+    margin: 14px 0 6px;
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: #fff;
+  }
+  .gov-item p {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: #9ba2bd;
+  }
+
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+    padding: 54px 6px 18px;
+    color: var(--faint);
+    font-size: 12.5px;
+  }
+  footer .brand { font-size: 15px; color: #2b3048; }
+  footer .brand .brand-mark { width: 26px; height: 26px; border-radius: 7px; }
+  footer .brand .brand-mark svg { width: 16px; height: 16px; }
+  footer nav { display: flex; gap: 22px; }
+  footer nav a:hover { color: var(--indigo); }
+  footer .legal { max-width: 520px; line-height: 1.6; }
+
+  /* ---------- responsive ---------- */
+
+  @media (max-width: 1180px) {
+    .floaters { display: none; }
+    .hero { min-height: 620px; }
+    .hero-content { padding: 78px 24px 96px; }
+  }
+
+  @media (max-width: 900px) {
+    .site-header { grid-template-columns: 1fr auto; }
+    .nav-links { display: none; }
+    .cap-grid { grid-template-columns: 1fr; }
+    .engine-grid { grid-template-columns: 1fr; }
+    .gov-grid { grid-template-columns: 1fr 1fr; }
+    .governance { padding: 40px 28px; }
+    .section { padding-top: 70px; }
+  }
+
+  @media (max-width: 620px) {
+    .shell { padding: 0 14px 18px; }
+    .site-header { height: 66px; padding: 0 2px; }
+    .nav-actions .btn-ghost { display: none; }
+    .hero { min-height: 0; border-radius: 20px; }
+    .hero-content { padding: 56px 18px 64px; }
+    .logo-tile { width: 70px; height: 70px; border-radius: 18px; margin-bottom: 26px; }
+    .logo-tile svg { width: 38px; height: 38px; }
+    .hero-sub { font-size: 15px; }
+    .cta { width: 100%; }
+    .trust-row { flex-direction: column; gap: 8px; }
+    .gov-grid { grid-template-columns: 1fr; }
+    .governance { margin-top: 64px; }
+    footer { flex-direction: column; align-items: flex-start; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<div class="shell">
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="GST Copilot home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none">
+          <path d="M16 3.5 6.5 7.6v8.2c0 6.9 4.1 12.9 9.5 14.7 5.4-1.8 9.5-7.8 9.5-14.7V7.6L16 3.5Z" stroke="#8b7dff" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M11.3 15.9l3.2 3.2 6.4-6.4" stroke="#4ade9f" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      GST Copilot
+    </a>
+
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#capabilities">Capabilities</a>
+      <a href="#engines">Engines</a>
+      <a href="#governance">Governance</a>
+      <a href="/ui">App</a>
+    </nav>
+
+    <div class="nav-actions">
+      <a class="btn btn-ghost" href="/login">Sign in</a>
+      <a class="btn btn-primary" href="/register">Get started</a>
+    </div>
+  </header>
+
+  <section class="hero" aria-labelledby="hero-title">
+    <svg class="guides" viewBox="0 0 1280 742" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M-40 96 L 548 322"/>
+      <path d="M1320 96 L 732 322"/>
+      <path d="M548 428 L -40 690"/>
+      <path d="M732 428 L 1320 690"/>
+    </svg>
+
+    <div class="floaters" aria-hidden="true">
+      <div class="chip chip-qa"><b>GST Q&amp;A</b><i></i><i></i><i></i></div>
+      <figure class="thumb thumb-qa"><img src="/ui/gst-workspace-thumb.jpg" alt="" width="52" height="58" loading="lazy"></figure>
+
+      <div class="chip chip-invoice"><b>Invoice Check</b><i></i><i></i><i></i></div>
+      <figure class="thumb thumb-invoice"><img src="/ui/gst-invoice-thumb.jpg" alt="" width="52" height="58" loading="lazy"></figure>
+
+      <div class="chip chip-2b"><b>GSTR-2B</b><i></i><i></i><i></i></div>
+      <figure class="thumb thumb-2b"><img src="/ui/gst-audit-thumb.jpg" alt="" width="52" height="58" loading="lazy"></figure>
+
+      <div class="chip chip-match"><b>ITC Match</b><i></i><i></i><i></i></div>
+      <figure class="thumb thumb-match"><img src="/ui/gst-invoice-thumb.jpg" alt="" width="52" height="58" loading="lazy"></figure>
+
+      <div class="panel panel-ask">
+        <div class="panel-head">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span class="tag">Ask Law</span><span class="preview">preview</span>
+        </div>
+        <div class="panel-q">What is the time limit for availing input tax credit?</div>
+        <div class="passage">
+          <div class="row">
+            <span class="ref">CGST Act · Section 16</span>
+            <span class="ok">
+              <svg viewBox="0 0 12 12" fill="none"><path d="M2.5 6.2 4.7 8.4 9.5 3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              cited
+            </span>
+          </div>
+          <div class="bar w80"></div>
+          <div class="bar w62"></div>
+        </div>
+        <div class="passage">
+          <div class="row"><span class="ref">CGST Rules · Rule 36</span></div>
+          <div class="bar"></div>
+          <div class="bar w45"></div>
+        </div>
+      </div>
+
+      <div class="small-card card-audit">
+        <h4>Citation audit</h4>
+        <div class="line-item">
+          <svg viewBox="0 0 12 12" fill="none"><path d="M2.5 6.2 4.7 8.4 9.5 3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Section 16</span><span>verified</span>
+        </div>
+        <div class="line-item">
+          <svg viewBox="0 0 12 12" fill="none"><path d="M2.5 6.2 4.7 8.4 9.5 3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Rule 36</span><span>verified</span>
+        </div>
+        <div class="line-item">
+          <svg viewBox="0 0 12 12" fill="none"><path d="M2.5 6.2 4.7 8.4 9.5 3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Circular 170</span><span>mapped</span>
+        </div>
+      </div>
+
+      <div class="panel panel-recon">
+        <div class="panel-head">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span class="tag">Reconcile ITC</span><span class="preview">preview</span>
+        </div>
+        <div class="ratio"><span></span><span></span><span></span></div>
+        <div class="mini-row"><span class="sq g"></span><span>Matched</span><span class="amt">sample</span></div>
+        <div class="mini-row"><span class="sq a"></span><span>Amount variance</span><span class="amt">sample</span></div>
+        <div class="mini-row"><span class="sq r"></span><span>Missing in GSTR-2B</span><span class="amt">sample</span></div>
+        <div class="mini-row"><span class="sq"></span><span>Duplicate in books</span><span class="amt">sample</span></div>
+      </div>
+
+      <div class="small-card card-draft">
+        <h4>GSTR-3B draft <span class="badge">DRAFT</span></h4>
+        <div class="line-item">
+          <svg viewBox="0 0 12 12" fill="none"><path d="M2.5 6.2 4.7 8.4 9.5 3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>4(A)(5)</span><span>ITC</span>
+        </div>
+        <div class="line-item">
+          <svg viewBox="0 0 12 12" fill="none"><path d="M2.5 6.2 4.7 8.4 9.5 3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>4(B)(1)</span><span>Reversal</span>
+        </div>
+        <div class="line-item">
+          <svg viewBox="0 0 12 12" fill="none"><path d="M2.5 6.2 4.7 8.4 9.5 3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>4(C)</span><span>Net ITC</span>
+        </div>
+      </div>
+
+      <div class="integrations">
+        <span class="int pdf">PDF</span>
+        <span class="int csv">CSV</span>
+        <span class="int gstn">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.8 4.5 6v7.2c0 4.9 3 9.2 7.5 10.9 4.5-1.7 7.5-6 7.5-10.9V6L12 2.8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="int b2">2B</span>
+        <span class="int b3">3B</span>
+        <span class="int lock">
+          <svg viewBox="0 0 24 24" fill="none"><rect x="5" y="10" width="14" height="10" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 10V7.8a3.5 3.5 0 0 1 7 0V10" stroke="currentColor" stroke-width="1.7"/></svg>
+        </span>
+      </div>
+    </div>
+
+    <div class="hero-content">
+      <div class="logo-tile" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none">
+          <defs>
+            <linearGradient id="logoGrad" x1="8" y1="6" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#6a5cf6"/>
+              <stop offset="1" stop-color="#8a4ff6"/>
+            </linearGradient>
+          </defs>
+          <path d="M24 5 9 11v12.4c0 10.4 6.2 19.4 15 22.2 8.8-2.8 15-11.8 15-22.2V11L24 5Z" fill="url(#logoGrad)"/>
+          <path d="M17 24.2l4.8 4.8 9.6-9.6" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <h1 id="hero-title">
+        <span>The AI-Powered</span>
+        <span class="accent">GST Compliance Co-Pilot</span>
+      </h1>
+
+      <p class="hero-sub">
+        Ask GST law and get answers tied to sections. Check invoices, reconcile ITC against
+        GSTR-2B and compile a GSTR-3B Table 4 draft — with every rupee computed, never generated.
+      </p>
+
+      <div class="trust-row">
+        <span class="stack" aria-hidden="true">
+          <span><svg viewBox="0 0 16 16" fill="none"><path d="M3 3.5h7.5A2.5 2.5 0 0 1 13 6v7H5.5A2.5 2.5 0 0 1 3 10.5v-7Z" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 6.5h5M5.5 9h3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+          <span><svg viewBox="0 0 16 16" fill="none"><path d="M3 5h10M3 8h10M3 11h6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+          <span><svg viewBox="0 0 16 16" fill="none"><path d="M8 2.2 3.5 4v4c0 3.1 1.9 5.8 4.5 6.7 2.6-.9 4.5-3.6 4.5-6.7V4L8 2.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></span>
+          <span><svg viewBox="0 0 16 16" fill="none"><rect x="3.5" y="3" width="9" height="10" rx="2" stroke="currentColor" stroke-width="1.3"/><path d="M6 6.5h4M6 9h2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+        </span>
+        <span>Two engines. One audit trail.</span>
+      </div>
+
+      <a class="cta" href="/ui">
+        Open GST Copilot
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+
+      <p class="micro">Runs locally. No sign-up in this build. Drafts only — never filed.</p>
+    </div>
+  </section>
+</div>
+
+<main id="main">
+  <section class="section" id="capabilities" aria-labelledby="capabilities-title">
+    <div class="shell">
+      <div class="section-head">
+        <span class="eyebrow">Capabilities</span>
+        <h2 id="capabilities-title">From a question of law to a return draft</h2>
+        <p>Three working surfaces, each with its own evidence trail. Nothing is presented as verified unless it can be traced.</p>
+      </div>
+
+      <div class="cap-grid">
+        <article class="cap-card">
+          <span class="cap-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M4 5.5h7.5A2.5 2.5 0 0 1 14 8v11H6.5A2.5 2.5 0 0 1 4 16.5v-11Z" stroke="currentColor" stroke-width="1.6"/><path d="M20 5.5h-3.5A2.5 2.5 0 0 0 14 8v11h3.5A2.5 2.5 0 0 0 20 16.5v-11Z" stroke="currentColor" stroke-width="1.6"/></svg>
+          </span>
+          <h3>Ask GST law</h3>
+          <p>Date-aware answers from indexed primary sources. Every answer carries section-level citations, or abstains when the evidence is thin.</p>
+          <div class="cap-foot">
+            <span class="status">Available</span>
+            <a class="cap-link" href="/ui">Open in app
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h9M8.5 4 12.5 8l-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+          </div>
+        </article>
+
+        <article class="cap-card">
+          <span class="cap-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="17.5" cy="17" r="2.5" stroke="currentColor" stroke-width="1.6"/></svg>
+          </span>
+          <h3>Reconcile ITC</h3>
+          <p>Match a purchase register against GSTR-2B with deterministic rules, ten mismatch labels and an explanation for every exception.</p>
+          <div class="cap-foot">
+            <span class="status">Available</span>
+            <a class="cap-link" href="/ui">Open in app
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h9M8.5 4 12.5 8l-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+          </div>
+        </article>
+
+        <article class="cap-card">
+          <span class="cap-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M6 3.5h9l4 4v13H6v-17Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14.5 3.8V8h4.2M9 12h6M9 15.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </span>
+          <h3>Draft GSTR-3B Table 4</h3>
+          <p>Compile eligible ITC rows from a completed reconciliation, with blocking validation and a permanent draft marker on every export.</p>
+          <div class="cap-foot">
+            <span class="status draft">Draft only</span>
+            <a class="cap-link" href="/ui">Open in app
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h9M8.5 4 12.5 8l-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="engines" aria-labelledby="engines-title">
+    <div class="shell">
+      <div class="section-head">
+        <span class="eyebrow">Dual engine</span>
+        <h2 id="engines-title">Probabilistic reading. Deterministic arithmetic.</h2>
+        <p>The two engines share no state. The language model may never produce a monetary figure, and the calculation core may never call the model.</p>
+      </div>
+
+      <div class="engine-grid">
+        <article class="engine">
+          <span class="kicker">Engine A</span>
+          <h3>Statutory intelligence</h3>
+          <p>Retrieval over a versioned corpus, reranked and expanded, with citations verified before the answer is returned.</p>
+          <ul>
+            <li><svg viewBox="0 0 16 16" fill="none"><path d="M2.5 8.4 6 11.9l7.5-7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Date-aware retrieval with an explicit as-of date</li>
+            <li><svg viewBox="0 0 16 16" fill="none"><path d="M2.5 8.4 6 11.9l7.5-7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Section and paragraph references on every passage</li>
+            <li><svg viewBox="0 0 16 16" fill="none"><path d="M2.5 8.4 6 11.9l7.5-7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Abstains instead of guessing when evidence is insufficient</li>
+          </ul>
+        </article>
+
+        <article class="engine dark">
+          <span class="kicker">Engine B</span>
+          <h3>Deterministic financial intelligence</h3>
+          <p>Invoice checks, reconciliation and Table 4 compilation built on decimal arithmetic, with a reproducible result for the same inputs.</p>
+          <ul>
+            <li><svg viewBox="0 0 16 16" fill="none"><path d="M2.5 8.4 6 11.9l7.5-7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Decimal money, tolerance-aware matching</li>
+            <li><svg viewBox="0 0 16 16" fill="none"><path d="M2.5 8.4 6 11.9l7.5-7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Ten mismatch labels with explanations</li>
+            <li><svg viewBox="0 0 16 16" fill="none"><path d="M2.5 8.4 6 11.9l7.5-7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>GSTIN format and check-character validation</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="governance" aria-labelledby="governance-title">
+    <div class="shell">
+      <div class="governance">
+        <span class="eyebrow">Governance</span>
+        <h2 id="governance-title">Built to be audited, not just trusted</h2>
+        <p class="lede">Every answer, invoice and draft keeps its evidence. The system is designed to show its working, state its limits and refuse when it cannot prove the claim.</p>
+
+        <div class="gov-grid">
+          <div class="gov-item">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M5 4.5h9l5 5v10H5v-15Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 4.8V10h4.6M8.5 14h7M8.5 17h4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <h4>Sources first</h4>
+            <p>Passages are returned and citation-checked before an answer is treated as supported.</p>
+          </div>
+          <div class="gov-item">
+            <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="M8 8h8M8 12h8M8 16h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <h4>Decimal, not generated</h4>
+            <p>Monetary figures come from the calculation engine. The model never computes money.</p>
+          </div>
+          <div class="gov-item">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 3 5 6v6c0 4.4 2.7 8.3 7 9.8 4.3-1.5 7-5.4 7-9.8V6l-7-3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 12.2l2.2 2.2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <h4>In-memory processing</h4>
+            <p>Reconciliation uploads are parsed in memory and are not stored as financial records.</p>
+          </div>
+          <div class="gov-item">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M6 3.5h9l4 4v13H6v-17Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 12.5l2 2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <h4>Draft is not filed</h4>
+            <p>GSTR-3B output is a draft for review. There is no filing integration in this build.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="shell">
+    <footer>
+      <a class="brand" href="/" aria-label="GST Copilot home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M16 3.5 6.5 7.6v8.2c0 6.9 4.1 12.9 9.5 14.7 5.4-1.8 9.5-7.8 9.5-14.7V7.6L16 3.5Z" stroke="#8b7dff" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M11.3 15.9l3.2 3.2 6.4-6.4" stroke="#4ade9f" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        GST Copilot
+      </a>
+
+      <p class="legal">Information and calculations, not tax advice. GST rates and interpretations require independent verification. No return is filed by this software.</p>
+
+      <nav aria-label="Footer">
+        <a href="/ui">Open app</a>
+        <a href="/login">Sign in</a>
+        <a href="/ready">System status</a>
+      </nav>
+    </footer>
+  </div>
+</main>
+</body>
+</html>

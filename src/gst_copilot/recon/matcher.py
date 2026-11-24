@@ -30,8 +30,9 @@ _TOKEN = re.compile(r"[A-Z0-9]+")
 def invoice_key(invoice_no: str) -> str:
     """Invoice number without case, separators and leading zeros:
     "J24/26-27/0087", "j24/26-27/0087" and "J24 26-27 000087" -> "J24|26|27|87"."""
-    tokens = _TOKEN.findall(invoice_no.upper())
-    return "|".join(t.lstrip("0") or "0" if t.isdigit() else t for t in tokens)
+    tokens: list[str] = _TOKEN.findall(invoice_no.upper())
+    parts: list[str] = [(t.lstrip("0") or "0") if t.isdigit() else t for t in tokens]
+    return str("|".join(parts))
 
 
 def _one_char_apart(a: str, b: str) -> bool:
@@ -44,15 +45,40 @@ class Result:
     gstr2b_id: str | None
     label: Label
     diffs: dict[str, str] = field(default_factory=dict, compare=False)
+    confidence: Decimal = field(default=Decimal("1.0000"), compare=False)
+
+
+def compute_match_confidence(label: Label, b: Invoice | None, g: Invoice | None) -> Decimal:
+    """Compute deterministic match confidence score [0.0000 - 1.0000] based on match quality."""
+    if label == "matched":
+        return Decimal("1.0000")
+    if label in ("invoice_no_format", "duplicate_in_books"):
+        return Decimal("0.9500")
+    if label in ("period_diff", "itc_unavailable"):
+        return Decimal("0.9000")
+    if label == "gstin_typo":
+        return Decimal("0.8500")
+    if label == "tax_type":
+        return Decimal("0.7500")
+    if label == "amount_diff":
+        if b and g and max(b.taxable_value, g.taxable_value) > Decimal("0.00"):
+            ratio = min(b.taxable_value, g.taxable_value) / max(b.taxable_value, g.taxable_value)
+            return max(Decimal("0.5000"), ratio).quantize(Decimal("0.0001"))
+        return Decimal("0.5000")
+    return Decimal("0.0000")
 
 
 def _diffs(b: Invoice, g: Invoice) -> dict[str, str]:
     out: dict[str, str] = {}
-    if b.taxable_value != g.taxable_value:
-        out["taxable_value"] = f"{b.taxable_value - g.taxable_value:+.2f}"  # books minus 2B
-    if b.total_tax != g.total_tax:
-        out["total_tax"] = f"{b.total_tax - g.total_tax:+.2f}"
-    if (b.igst > 0) != (g.igst > 0):
+    b_txval = (
+        abs(b.taxable_value) if (b.taxable_value < 0 and g.taxable_value > 0) else b.taxable_value
+    )
+    b_tax = abs(b.total_tax) if (b.total_tax < 0 and g.total_tax > 0) else b.total_tax
+    if b_txval != g.taxable_value:
+        out["taxable_value"] = f"{b_txval - g.taxable_value:+.2f}"  # books minus 2B
+    if b_tax != g.total_tax:
+        out["total_tax"] = f"{b_tax - g.total_tax:+.2f}"
+    if (abs(b.igst) > 0) != (g.igst > 0):
         out["tax_type"] = f"books {_kind(b)}, GSTR-2B {_kind(g)}"
     if b.period != g.period:
         out["period"] = f"books {b.period}, GSTR-2B {g.period}"
@@ -68,19 +94,20 @@ def _diffs(b: Invoice, g: Invoice) -> dict[str, str]:
 
 
 def _kind(inv: Invoice) -> str:
-    return "IGST" if inv.igst > 0 else "CGST+SGST"
+    return "IGST" if abs(inv.igst) > 0 else "CGST+SGST"
 
 
 def classify(b: Invoice, g: Invoice, tolerance: Decimal) -> Label:
     """Label for a pair already known to be the same invoice."""
     if not g.itc_available:
         return "itc_unavailable"
-    if (b.igst > 0) != (g.igst > 0) and abs(b.total_tax - g.total_tax) <= tolerance:
+    b_tax = abs(b.total_tax) if (b.total_tax < 0 and g.total_tax > 0) else b.total_tax
+    b_txval = (
+        abs(b.taxable_value) if (b.taxable_value < 0 and g.taxable_value > 0) else b.taxable_value
+    )
+    if (abs(b.igst) > 0) != (g.igst > 0) and abs(b_tax - g.total_tax) <= tolerance:
         return "tax_type"
-    if (
-        abs(b.taxable_value - g.taxable_value) > tolerance
-        or abs(b.total_tax - g.total_tax) > tolerance
-    ):
+    if abs(b_txval - g.taxable_value) > tolerance or abs(b_tax - g.total_tax) > tolerance:
         return "amount_diff"
     if b.period != g.period:
         return "period_diff"
@@ -88,7 +115,10 @@ def classify(b: Invoice, g: Invoice, tolerance: Decimal) -> Label:
 
 
 def reconcile(
-    books: Iterable[Invoice], gstr2b: Iterable[Invoice], tolerance: Decimal = Decimal("1.00")
+    books: Iterable[Invoice],
+    gstr2b: Iterable[Invoice],
+    tolerance: Decimal = Decimal("1.00"),
+    date_tolerance_days: int = 30,
 ) -> list[Result]:
     books_left = sorted(books, key=lambda r: r.row_id)
     twob_left = sorted(gstr2b, key=lambda r: r.row_id)
@@ -101,8 +131,15 @@ def reconcile(
         k = (b.supplier_gstin, invoice_key(b.invoice_no), b.invoice_date, b.taxable_value,
              b.total_tax)  # fmt: skip
         if k in seen:
-            results.append(Result(b.row_id, None, "duplicate_in_books",
-                                  {"duplicate_of": seen[k].row_id}))  # fmt: skip
+            results.append(
+                Result(
+                    b.row_id,
+                    None,
+                    "duplicate_in_books",
+                    {"duplicate_of": seen[k].row_id},
+                    Decimal("0.9500"),
+                )
+            )
         else:
             seen[k] = b
             unique.append(b)
@@ -127,7 +164,8 @@ def reconcile(
             label = classify(b, g, tolerance)
             if label == "matched" and label_if_matched:
                 label = label_if_matched
-            results.append(Result(b.row_id, g.row_id, label, _diffs(b, g)))
+            conf = compute_match_confidence(label, b, g)
+            results.append(Result(b.row_id, g.row_id, label, _diffs(b, g), conf))
         books_left = rest
         twob_left = [g for g in twob_left if g.row_id not in used_g]
 
@@ -139,7 +177,7 @@ def reconcile(
         lambda r: (r.supplier_gstin, invoice_key(r.invoice_no)),
         "invoice_no_format",
     )
-    # 4. GSTIN typo: same number and date, GSTIN one character off. Amounts may differ
+    # 4. GSTIN typo: same number, date in tolerance, GSTIN 1 char off. Amounts may differ
     # (then it is labelled amount_diff); two valid GSTINs are never one character apart.
     rest = []
     for b in books_left:
@@ -148,7 +186,7 @@ def reconcile(
                 g
                 for g in twob_left
                 if invoice_key(g.invoice_no) == invoice_key(b.invoice_no)
-                and g.invoice_date == b.invoice_date
+                and abs((g.invoice_date - b.invoice_date).days) <= date_tolerance_days
                 and _one_char_apart(b.supplier_gstin, g.supplier_gstin)
             ),
             None,
@@ -159,12 +197,15 @@ def reconcile(
             twob_left.remove(match)
             label = classify(b, match, tolerance)
             label = "gstin_typo" if label == "matched" else label
-            results.append(Result(b.row_id, match.row_id, label, _diffs(b, match)))
+            conf = compute_match_confidence(label, b, match)
+            results.append(Result(b.row_id, match.row_id, label, _diffs(b, match), conf))
     books_left = rest
 
     # 5. Left over.
-    results += [Result(b.row_id, None, "missing_in_2b") for b in books_left]
-    results += [Result(None, g.row_id, "missing_in_books") for g in twob_left]
+    results += [Result(b.row_id, None, "missing_in_2b", {}, Decimal("0.0000")) for b in books_left]
+    results += [
+        Result(None, g.row_id, "missing_in_books", {}, Decimal("0.0000")) for g in twob_left
+    ]
     return results
 
 

@@ -14,15 +14,19 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from gst_copilot import __version__
 from gst_copilot.api.ask import router as ask_router
+from gst_copilot.api.canonical import router as canonical_router
 from gst_copilot.api.check_invoice import router as check_invoice_router
+from gst_copilot.api.compliance import router as compliance_router
+from gst_copilot.api.documents import router as documents_router
 from gst_copilot.api.feedback import router as feedback_router
 from gst_copilot.api.health import router as health_router
 from gst_copilot.api.reconcile import router as reconcile_router
+from gst_copilot.api.review import router as review_router
 from gst_copilot.api.warmup import warm_up
 from gst_copilot.config import get_settings
 from gst_copilot.db.session import get_engine
@@ -63,13 +67,25 @@ def create_app() -> FastAPI:
     app.include_router(feedback_router)
     app.include_router(reconcile_router)
     app.include_router(check_invoice_router)
+    app.include_router(documents_router)
+    app.include_router(canonical_router)
+    app.include_router(review_router)
+    app.include_router(compliance_router)
 
     if UI_DIR.exists():
         app.mount("/ui", StaticFiles(directory=UI_DIR, html=True), name="ui")
 
         @app.get("/", include_in_schema=False)
-        async def root_redirect() -> RedirectResponse:
-            return RedirectResponse("/ui", status_code=307)
+        async def landing() -> FileResponse:
+            return FileResponse(UI_DIR / "landing.html")
+
+        @app.get("/login", include_in_schema=False)
+        async def login_page() -> FileResponse:
+            return FileResponse(UI_DIR / "login.html")
+
+        @app.get("/register", include_in_schema=False)
+        async def register_page() -> FileResponse:
+            return FileResponse(UI_DIR / "register.html")
 
     @app.exception_handler(Exception)
     async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:

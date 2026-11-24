@@ -27,7 +27,7 @@ EMB = FakeEmbedder(384)
 async def session() -> AsyncIterator[AsyncSession]:
     engine = create_async_engine(get_settings().database_url)
     async with engine.begin() as conn:
-        await conn.execute(text("TRUNCATE documents RESTART IDENTITY CASCADE"))
+        await conn.execute(text("TRUNCATE statutory_documents RESTART IDENTITY CASCADE"))
     async with AsyncSession(engine, expire_on_commit=False) as s:
         yield s
     await engine.dispose()

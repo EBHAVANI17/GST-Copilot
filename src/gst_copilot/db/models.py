@@ -22,19 +22,49 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
+
+from gst_copilot.db.auth_models import (
+    IdentityAssertionNonce,
+    IdentitySigningKey,
+    Tenant,
+    TenantMembership,
+    TenantMembershipAuditLog,
+    User,
+)
+from gst_copilot.db.base import Base
+from gst_copilot.db.document_models import (
+    CustomsBondedConsignment,
+    CustomsBondedConsignmentVersion,
+    CustomsClearanceAllocation,
+    CustomsConsignmentDutyComponent,
+    CustomsConsignmentLine,
+    CustomsDutyApplicability,
+    DocumentAuditLog,
+    DocumentFieldCandidate,
+    DocumentFieldCorrection,
+    DocumentLineTaxComponent,
+    DocumentRecord,
+    DocumentRecordLine,
+    DocumentRecordTaxComponent,
+    DocumentValidationIssue,
+    DocumentVersion,
+    DocumentWarehousingSale,
+    DutyHeadRegistry,
+    DutyHeadRuleVersion,
+    DutyHeadTenantLegalState,
+    PhysicalDocument,
+    TenantGstinAnnualReturn,
+    UnitOfMeasure,
+)
 
 # Must match settings.embedding_dim and the VECTOR(n) column in migration 0002.
 EMBEDDING_DIM = 384
 
 
-class Base(DeclarativeBase):
-    pass
-
-
 class Document(Base):
-    __tablename__ = "documents"
-    __table_args__ = (UniqueConstraint("doc_id", name="uq_documents_doc_id"),)
+    __tablename__ = "statutory_documents"
+    __table_args__ = (UniqueConstraint("doc_id", name="uq_statutory_documents_doc_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # Our own stable ID, used in citations, e.g. "CGST-ACT-2017" or "NOTIF-9-2025-CTR"
@@ -64,7 +94,7 @@ class Chunk(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     document_id: Mapped[int] = mapped_column(
-        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+        ForeignKey("statutory_documents.id", ondelete="CASCADE"), index=True
     )
     chunk_index: Mapped[int] = mapped_column(Integer)  # position within the document
     text: Mapped[str] = mapped_column(Text)
@@ -111,3 +141,39 @@ class AskLog(Base):
     config: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
     feedback: Mapped[int | None] = mapped_column(Integer)  # +1 helpful, -1 not helpful
     feedback_note: Mapped[str | None] = mapped_column(Text)
+
+
+__all__ = [
+    "AskLog",
+    "Base",
+    "Chunk",
+    "CustomsBondedConsignment",
+    "CustomsBondedConsignmentVersion",
+    "CustomsClearanceAllocation",
+    "CustomsConsignmentDutyComponent",
+    "CustomsConsignmentLine",
+    "CustomsDutyApplicability",
+    "Document",
+    "DocumentAuditLog",
+    "DocumentFieldCandidate",
+    "DocumentFieldCorrection",
+    "DocumentLineTaxComponent",
+    "DocumentRecord",
+    "DocumentRecordLine",
+    "DocumentRecordTaxComponent",
+    "DocumentValidationIssue",
+    "DocumentVersion",
+    "DocumentWarehousingSale",
+    "DutyHeadRegistry",
+    "DutyHeadRuleVersion",
+    "DutyHeadTenantLegalState",
+    "IdentityAssertionNonce",
+    "IdentitySigningKey",
+    "PhysicalDocument",
+    "Tenant",
+    "TenantGstinAnnualReturn",
+    "TenantMembership",
+    "TenantMembershipAuditLog",
+    "UnitOfMeasure",
+    "User",
+]

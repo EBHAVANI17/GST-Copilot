@@ -2,7 +2,7 @@
 
 from datetime import date
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from httpx import ASGITransport, AsyncClient
 
@@ -56,7 +56,7 @@ async def test_ask_service_passes_as_of() -> None:
     ):
         mock_search.return_value = [fake_chunk]
         mock_expand.return_value = [fake_chunk]
-        fake_embedder = AsyncMock()
+        fake_embedder = MagicMock()
         fake_embedder.embed_query.return_value = [0.1] * 384
 
         result = await service.ask(

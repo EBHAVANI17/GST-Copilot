@@ -21,13 +21,14 @@ import calendar
 import random
 from dataclasses import replace
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from pathlib import Path
 from typing import cast
 
 from gst_copilot.recon.csvio import write_expected, write_invoices
 from gst_copilot.recon.gstin import ALPHABET, check_char
 from gst_copilot.recon.models import ZERO, Expected, Invoice, Label
+from gst_copilot.recon.rounding import to_paise
 
 BUYER_STATE = "29"  # the fictional business is registered in Karnataka
 OTHER_STATES = ["27", "33", "36", "07", "24"]
@@ -71,7 +72,7 @@ HARD_MIX: dict[str, float] = {
 
 
 def _money(x: Decimal) -> Decimal:
-    return x.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return to_paise(x)
 
 
 def fake_gstin(rng: random.Random, state: str) -> str:

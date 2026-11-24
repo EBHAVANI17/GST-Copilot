@@ -49,13 +49,14 @@ class Invoice:
     igst: Decimal = ZERO
     cgst: Decimal = ZERO
     sgst: Decimal = ZERO
+    cess: Decimal = ZERO
     period: str = ""  # YYYY-MM: month booked (books) or return period (GSTR-2B)
     itc_available: bool = True  # GSTR-2B only; always True in the books
     extra: dict[str, str] = field(default_factory=dict, compare=False)
 
     @property
     def total_tax(self) -> Decimal:
-        return self.igst + self.cgst + self.sgst
+        return self.igst + self.cgst + self.sgst + self.cess
 
 
 @dataclass(frozen=True)

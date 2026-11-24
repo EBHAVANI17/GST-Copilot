@@ -1,4 +1,4 @@
-"""Tests for three-layer citation verification (validity, completeness, uncited claims)."""
+"""Tests for the two implemented citation layers (validity, completeness, uncited claims)."""
 
 from gst_copilot.rag.citations import audit_citations
 from gst_copilot.rag.retriever import RetrievedChunk
