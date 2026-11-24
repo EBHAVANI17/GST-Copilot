@@ -81,6 +81,12 @@ function initCursorAndMotion() {
     return;
   }
 
+  // Dynamic hover reaction over interactive elements vs reading/table areas
+  const hoverSelector =
+    'button, a, select, .chip-btn, .summary-card, .citation-chip, .nav-tab, .dropzone, .source-card, .inspect-inv-btn, .theme-toggle-btn, .scope-toggle-btn, .scope-banner-header';
+  const textSelector =
+    'td, th, p, span, .table-wrapper, .data-table, input, textarea, pre, code, .table4-scope-banner';
+
   let mouseX = window.innerWidth / 2;
   let mouseY = window.innerHeight / 2;
   let ringX = mouseX;
@@ -91,10 +97,26 @@ function initCursorAndMotion() {
     mouseX = e.clientX;
     mouseY = e.clientY;
 
+    // Check if directly hovering over tables, text, or forms
+    const isTextOrTable = e.target.closest(
+      '.table-wrapper, .data-table, table, tbody, thead, tr, td, th, pre, code, input, textarea, .table4-scope-banner'
+    );
+    const isInteractive = e.target.closest(hoverSelector);
+
+    if (isTextOrTable && !isInteractive) {
+      ring.classList.add('cursor-text-mode');
+      dot.classList.add('cursor-text-mode');
+    } else if (isInteractive) {
+      ring.classList.remove('cursor-text-mode');
+      dot.classList.remove('cursor-text-mode');
+      ring.classList.add('cursor-hover');
+    } else {
+      ring.classList.remove('cursor-text-mode', 'cursor-hover');
+      dot.classList.remove('cursor-text-mode');
+    }
+
     if (!isVisible) {
       isVisible = true;
-      dot.style.opacity = '1';
-      ring.style.opacity = '1';
       if (glow) glow.style.opacity = '1';
     }
 
@@ -124,13 +146,18 @@ function initCursorAndMotion() {
   }
   requestAnimationFrame(animateRing);
 
-  // Dynamic hover reaction over interactive elements
-  const hoverSelector =
-    'button, a, input, textarea, select, .chip-btn, .summary-card, .citation-chip, .nav-tab, .dropzone, .source-card, .inspect-inv-btn, .theme-toggle-btn';
-
   document.addEventListener('mouseover', (e) => {
     if (e.target.closest(hoverSelector)) {
+      ring.classList.remove('cursor-text-mode');
+      dot.classList.remove('cursor-text-mode');
       ring.classList.add('cursor-hover');
+    } else if (e.target.closest(textSelector)) {
+      ring.classList.remove('cursor-hover');
+      ring.classList.add('cursor-text-mode');
+      dot.classList.add('cursor-text-mode');
+    } else {
+      ring.classList.remove('cursor-hover', 'cursor-text-mode');
+      dot.classList.remove('cursor-text-mode');
     }
   });
 
@@ -143,15 +170,16 @@ function initCursorAndMotion() {
   document.addEventListener('mousedown', () => ring.classList.add('cursor-down'));
   document.addEventListener('mouseup', () => ring.classList.remove('cursor-down'));
 
-  // Card surface spotlight
-  document.querySelectorAll('.panel-card, .summary-card').forEach((card) => {
-    card.addEventListener('mousemove', (e) => {
+  // Card surface spotlight via delegation (works on all static and dynamic cards)
+  document.addEventListener('mousemove', (e) => {
+    const card = e.target.closest('.panel-card, .summary-card');
+    if (card) {
       const rect = card.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
       card.style.setProperty('--card-mouse-x', `${x}px`);
       card.style.setProperty('--card-mouse-y', `${y}px`);
-    });
+    }
   });
 }
 
@@ -192,9 +220,52 @@ function initTheme() {
   }
 }
 
-// Initialize motion and theme on script load
+function initScopeAccordion() {
+  const toggle = document.getElementById('scope-banner-toggle');
+  const details = document.getElementById('scope-banner-details');
+  const expandBtn = document.getElementById('scope-expand-btn');
+  if (!toggle || !details) return;
+
+  function toggleAccordion(e) {
+    if (e) e.stopPropagation();
+    const isHidden = details.classList.contains('hidden');
+    if (isHidden) {
+      details.classList.remove('hidden');
+      toggle.classList.add('is-open');
+      if (expandBtn) {
+        const span = expandBtn.querySelector('span');
+        if (span) span.textContent = 'Hide Circular 170 Advisory';
+      }
+    } else {
+      details.classList.add('hidden');
+      toggle.classList.remove('is-open');
+      if (expandBtn) {
+        const span = expandBtn.querySelector('span');
+        if (span) span.textContent = 'View Circular 170 Advisory';
+      }
+    }
+  }
+
+  toggle.addEventListener('click', toggleAccordion);
+  toggle.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggleAccordion(e);
+    }
+  });
+
+  if (expandBtn) {
+    expandBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleAccordion(e);
+    });
+  }
+}
+
+// Initialize motion, theme, and scope accordion on script load
 initCursorAndMotion();
 initTheme();
+initScopeAccordion();
 
 // ==========================================
 // 2. State & Slide-Over Drawer
