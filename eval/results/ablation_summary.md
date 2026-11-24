@@ -1,6 +1,6 @@
 # GST Copilot 2.0 — Engine A Retrieval & Quality Ablation Matrix
 
-> **Evaluation Scope:** 25 hand-verified statutory questions across 5 categories.
+> **Evaluation Scope:** 105 hand-verified statutory questions across 5 categories.
 > **Ground Truth:** Versioned CGST Act, CGST Rules, and CBIC Circulars.
 > **Corpus Baseline:** Version 2026-11.
 

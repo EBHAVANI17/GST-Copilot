@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.config import get_settings
 from gst_copilot.embeddings import Embedder
+from gst_copilot.observe.tracing import trace_stage
 from gst_copilot.rag.citations import audit_citations
 from gst_copilot.rag.expand import expand
 from gst_copilot.rag.glossary import expand_query
@@ -62,32 +63,37 @@ async def _retrieve(
     """Embed, search, rerank, expand: (search query, top-k, LLM context, timings, sub_queries)."""
     t0 = time.perf_counter()
     settings = get_settings()
-    sub_queries = decompose_query(question)
+    with trace_stage("rag.decompose", {"question.len": len(question)}):
+        sub_queries = decompose_query(question)
     # Search with the law's wording added; the LLM still gets the original question.
     query = expand_query(question) if settings.query_expansion == "glossary" else question
-    qvec = embedder.embed_query(query)
+    with trace_stage("rag.embed", {"model": settings.embedding_model}):
+        qvec = embedder.embed_query(query)
     t1 = time.perf_counter()
 
     if len(sub_queries) > 1:
         sub_candidate_pools: list[list[RetrievedChunk]] = []
         n_candidates = max(settings.rerank_candidates, k) if reranker is not None else k
-        for sq in sub_queries:
-            sq_expanded = expand_query(sq) if settings.query_expansion == "glossary" else sq
-            sq_vec = embedder.embed_query(sq_expanded)
-            if reranker is None:
-                sq_chunks = (
-                    await search(session, sq_vec, k, query_text=sq_expanded, as_of=as_of)
-                    if as_of is not None
-                    else await search(session, sq_vec, k, query_text=sq_expanded)
-                )
-                sub_candidate_pools.append(sq_chunks)
-            else:
-                sq_pool = (
-                    await candidate_pool(session, sq_vec, sq_expanded, n_candidates, as_of=as_of)
-                    if as_of is not None
-                    else await candidate_pool(session, sq_vec, sq_expanded, n_candidates)
-                )
-                sub_candidate_pools.append(sq_pool)
+        with trace_stage("rag.retrieve", {"subqueries.count": len(sub_queries)}):
+            for sq in sub_queries:
+                sq_expanded = expand_query(sq) if settings.query_expansion == "glossary" else sq
+                sq_vec = embedder.embed_query(sq_expanded)
+                if reranker is None:
+                    sq_chunks = (
+                        await search(session, sq_vec, k, query_text=sq_expanded, as_of=as_of)
+                        if as_of is not None
+                        else await search(session, sq_vec, k, query_text=sq_expanded)
+                    )
+                    sub_candidate_pools.append(sq_chunks)
+                else:
+                    sq_pool = (
+                        await candidate_pool(
+                            session, sq_vec, sq_expanded, n_candidates, as_of=as_of
+                        )
+                        if as_of is not None
+                        else await candidate_pool(session, sq_vec, sq_expanded, n_candidates)
+                    )
+                    sub_candidate_pools.append(sq_pool)
         tr = time.perf_counter()
         fused = fuse_multihop_candidates(sub_candidate_pools, k=max(settings.rerank_candidates, k))
         if reranker is None:
@@ -95,32 +101,37 @@ async def _retrieve(
             t2 = time.perf_counter()
             timings = {"embed": _ms(t0, t1), "retrieve": _ms(t1, t2)}
         else:
-            chunks = rerank(reranker, query, fused, k)
+            with trace_stage("rag.rerank", {"reranker": reranker.name}):
+                chunks = rerank(reranker, query, fused, k)
             t2 = time.perf_counter()
             timings = {"embed": _ms(t0, t1), "retrieve": _ms(t1, tr), "rerank": _ms(tr, t2)}
     elif reranker is None:
-        chunks = (
-            await search(session, qvec, k, query_text=query, as_of=as_of)
-            if as_of is not None
-            else await search(session, qvec, k, query_text=query)
-        )
+        with trace_stage("rag.retrieve", {"mode": "vector_or_hybrid"}):
+            chunks = (
+                await search(session, qvec, k, query_text=query, as_of=as_of)
+                if as_of is not None
+                else await search(session, qvec, k, query_text=query)
+            )
         t2 = time.perf_counter()
         timings = {"embed": _ms(t0, t1), "retrieve": _ms(t1, t2)}
     else:
         n = max(settings.rerank_candidates, k)
-        pool = (
-            await candidate_pool(session, qvec, query, n, as_of=as_of)
-            if as_of is not None
-            else await candidate_pool(session, qvec, query, n)
-        )
+        with trace_stage("rag.retrieve", {"mode": "candidate_pool"}):
+            pool = (
+                await candidate_pool(session, qvec, query, n, as_of=as_of)
+                if as_of is not None
+                else await candidate_pool(session, qvec, query, n)
+            )
         tr = time.perf_counter()
-        chunks = rerank(reranker, query, pool, k)
+        with trace_stage("rag.rerank", {"reranker": reranker.name}):
+            chunks = rerank(reranker, query, pool, k)
         t2 = time.perf_counter()
         timings = {"embed": _ms(t0, t1), "retrieve": _ms(t1, tr), "rerank": _ms(tr, t2)}
 
     context = chunks
     if chunks and settings.context_expansion == "section":
-        context = await expand(session, chunks, qvec, settings.context_max_chars)
+        with trace_stage("rag.expand", {"max_chars": settings.context_max_chars}):
+            context = await expand(session, chunks, qvec, settings.context_max_chars)
         timings["expand"] = _ms(t2, time.perf_counter())
     return query, chunks, context, timings, sub_queries
 
@@ -166,7 +177,8 @@ def _answered(
     as_of: date | None = None,
     sub_queries: list[str] | None = None,
 ) -> AskResult:
-    audit = audit_citations(completion.text, context)
+    with trace_stage("rag.audit_citations", {"context.chunks": len(context)}):
+        audit = audit_citations(completion.text, context)
     result = AskResult(
         mode="generated",
         answer=completion.text,
@@ -227,7 +239,8 @@ async def ask(
         return _without_llm(query, chunks, context, timings, as_of=as_of, sub_queries=sub_queries)
     version = get_settings().prompt_version
     t = time.perf_counter()
-    completion = await llm.complete(build_messages(question, context, version))
+    with trace_stage("rag.generate", {"prompt_version": version}):
+        completion = await llm.complete(build_messages(question, context, version))
     timings["generate"] = _ms(t, time.perf_counter())
     return _answered(
         query, chunks, context, completion, version, timings, as_of=as_of, sub_queries=sub_queries
