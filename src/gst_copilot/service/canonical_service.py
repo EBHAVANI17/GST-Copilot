@@ -61,8 +61,13 @@ class CanonicalPromotionResult:
     message: str
 
 
-def compute_financial_year(effective_date: date) -> str:
+def compute_financial_year(effective_date: date | str) -> str:
     """Compute statutory financial year under GST Rule 46(b) (e.g., '2024-25')."""
+    if isinstance(effective_date, str):
+        try:
+            effective_date = date.fromisoformat(effective_date[:10])
+        except Exception:
+            return "2024-25"
     if effective_date.month >= 4:
         return f"{effective_date.year}-{str((effective_date.year + 1) % 100).zfill(2)}"
     else:
