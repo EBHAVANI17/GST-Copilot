@@ -28,6 +28,8 @@ jobs:
         run: pytest -q
       - name: End-to-End Production Pipeline Verification
         run: python scripts/verify_production_pipeline.py
+      - name: Enterprise Capacity & SLA Benchmark Verification
+        run: python scripts/benchmark_reconciliation_stress.py --invoices 500 1000
       - name: Kubernetes Kustomize Manifest Validation
         run: |
           kubectl kustomize deploy/k8s > /dev/null
