@@ -177,6 +177,17 @@ def _cmd_benchmark(args: argparse.Namespace) -> int:
     return run_benchmark_suite(volumes=args.invoices, hard=args.hard)
 
 
+def _cmd_eval_ablations(args: argparse.Namespace) -> int:
+    """Run Engine A retrieval ablation matrix across golden dataset."""
+    workspace_root = Path(__file__).resolve().parent.parent.parent
+    if str(workspace_root) not in sys.path:
+        sys.path.insert(0, str(workspace_root))
+    from eval.runners.run_retrieval_ablations import main as ablations_main
+
+    argv = ["--golden", str(args.golden), "--out-dir", str(args.out_dir)]
+    return ablations_main(argv)
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Construct argument parser for the gst-copilot CLI."""
     parser = argparse.ArgumentParser(
@@ -271,6 +282,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="Apply hard planted mismatch noise profile (default: True)",
     )
     p_bm.set_defaults(func=_cmd_benchmark)
+
+    # 9. eval-ablations
+    p_eval = sub.add_parser(
+        "eval-ablations", help="Run Engine A retrieval ablation matrix on golden dataset"
+    )
+    p_eval.add_argument(
+        "--golden",
+        type=Path,
+        default=Path("eval/golden/all_golden.jsonl"),
+        help="Path to golden questions JSONL (default: eval/golden/all_golden.jsonl)",
+    )
+    p_eval.add_argument(
+        "--out-dir",
+        type=Path,
+        default=Path("eval/results"),
+        help="Output directory for reports (default: eval/results)",
+    )
+    p_eval.set_defaults(func=_cmd_eval_ablations)
 
     return parser
 

@@ -174,6 +174,19 @@ def test_cli_benchmark_subcommand(capsys: pytest.CaptureFixture[str]) -> None:
     assert "Performance & Throughput Summary Table" in captured
 
 
+def test_cli_eval_ablations_subcommand(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Verify `gst-copilot eval-ablations` execution."""
+    out_dir = tmp_path / "results"
+    golden_file = Path("eval/golden/all_golden.jsonl")
+    code = cli.main(["eval-ablations", "--golden", str(golden_file), "--out-dir", str(out_dir)])
+    assert code == 0
+    captured = capsys.readouterr().out
+    assert "Retrieval & Quality Ablation Matrix" in captured
+    assert "Systematic Ablation Results Table" in captured
+    assert (out_dir / "ablation_summary.md").exists()
+    assert (out_dir / "ablation_summary.json").exists()
+
+
 def test_cli_no_args_raises_system_exit() -> None:
     """Verify calling without arguments exits non-zero."""
     with pytest.raises(SystemExit) as exc_info:
