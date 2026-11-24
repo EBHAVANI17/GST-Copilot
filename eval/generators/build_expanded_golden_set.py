@@ -1873,6 +1873,17 @@ def write_jsonl(path: Path, items: list[dict]) -> None:
 def main() -> None:
     all_items = SINGLE_HOP_DATA + MULTI_HOP_DATA + ABSTAIN_DATA + ADVERSARIAL_DATA + AMBIGUOUS_DATA
 
+    # Tag provenance: original 25 questions are human-authored, 26-105 are generated
+    for item in all_items:
+        num = int(item["id"].split("-")[1])
+        if num <= 25:
+            item["source"] = "human"
+            item["verified"] = True
+        else:
+            item["source"] = "generated"
+            item["verified"] = False
+            item["reviewed_by"] = "pending_human_verification"
+
     # Validate IDs unique
     seen_ids = set()
     for item in all_items:
@@ -1881,7 +1892,9 @@ def main() -> None:
             raise ValueError(f"Duplicate id found: {qid}")
         seen_ids.add(qid)
 
-    print(f"Total verified golden questions: {len(all_items)}")
+    print(f"Total golden questions: {len(all_items)}")
+    print("  - Human-authored (q-0001..q-0025): 25")
+    print("  - Generated (q-0026..q-0105, unverified): 80")
     print(f"  - single_hop:  {len(SINGLE_HOP_DATA)}")
     print(f"  - multi_hop:   {len(MULTI_HOP_DATA)}")
     print(f"  - abstain:     {len(ABSTAIN_DATA)}")
@@ -1889,11 +1902,11 @@ def main() -> None:
     print(f"  - ambiguous:   {len(AMBIGUOUS_DATA)}")
 
     # Write partition files
-    write_jsonl(GOLDEN_DIR / "single_hop.jsonl", SINGLE_HOP_DATA)
-    write_jsonl(GOLDEN_DIR / "multi_hop.jsonl", MULTI_HOP_DATA)
-    write_jsonl(GOLDEN_DIR / "abstain.jsonl", ABSTAIN_DATA)
-    write_jsonl(GOLDEN_DIR / "adversarial.jsonl", ADVERSARIAL_DATA)
-    write_jsonl(GOLDEN_DIR / "ambiguous.jsonl", AMBIGUOUS_DATA)
+    write_jsonl(GOLDEN_DIR / "single_hop.jsonl", [i for i in SINGLE_HOP_DATA])
+    write_jsonl(GOLDEN_DIR / "multi_hop.jsonl", [i for i in MULTI_HOP_DATA])
+    write_jsonl(GOLDEN_DIR / "abstain.jsonl", [i for i in ABSTAIN_DATA])
+    write_jsonl(GOLDEN_DIR / "adversarial.jsonl", [i for i in ADVERSARIAL_DATA])
+    write_jsonl(GOLDEN_DIR / "ambiguous.jsonl", [i for i in AMBIGUOUS_DATA])
     write_jsonl(GOLDEN_DIR / "all_golden.jsonl", all_items)
     print("Successfully wrote all partition files to eval/golden/")
 
