@@ -24,6 +24,9 @@ dependencies = [
     "python-multipart>=0.0.9",  # file uploads (POST /reconcile)
 ]
 
+[project.scripts]
+gst-copilot = "gst_copilot.cli:main"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
