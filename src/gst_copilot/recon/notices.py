@@ -399,16 +399,7 @@ def _render_html_notice(
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
     color: #0f172a; line-height: 1.55; background: #f1f5f9; margin: 0; padding: 24px 12px;
   }}
-  .action-bar {{
-    max-width: 860px; margin: 0 auto 16px auto; display: flex; justify-content: space-between;
-    align-items: center; background: #ffffff; padding: 10px 18px; border-radius: 6px;
-    border: 1px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-  }}
-  .action-bar button {{
-    background: #1e3a8a; color: #ffffff; border: none; padding: 8px 16px;
-    border-radius: 5px; font-size: 13px; font-weight: 600; cursor: pointer;
-  }}
-  .action-bar button:hover {{ background: #1d4ed8; }}
+  .action-bar {{ display: none !important; }}
   .letter-container {{
     max-width: 860px; margin: 0 auto; background: #ffffff; padding: 48px 56px;
     border: 1px solid #cbd5e1; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.06);
@@ -476,13 +467,6 @@ def _render_html_notice(
 </style>
 </head>
 <body>
-  <div class="action-bar">
-    <div><strong>GST Copilot 2.0 &bull; Statutory Letterhead Preview</strong></div>
-    <div>
-      <button type="button" onclick="window.print()">Print / Save as PDF</button>
-    </div>
-  </div>
-
   <div class="letter-container">
     <div class="letterhead">
       <div class="dispatch-tag">Transmitted via Registered Email &amp; Speed Post</div>

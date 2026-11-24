@@ -10,8 +10,13 @@ function openDocPreviewModal(title, htmlContent) {
 
   if (modalTitle) modalTitle.textContent = title || 'Document Preview';
 
+  // Strip duplicate internal action bar if present so only modal toolbar has print button
+  const cleanHtml = htmlContent
+    .replace(/<div class="action-bar">[\s\S]*?<\/div>\s*<\/div>/gi, '')
+    .replace(/\.action-bar\s*\{[^}]*\}/gi, '.action-bar { display: none !important; }');
+
   // Populate iframe
-  iframe.srcdoc = htmlContent;
+  iframe.srcdoc = cleanHtml;
 
   modal.classList.remove('hidden');
   modal.setAttribute('aria-hidden', 'false');
@@ -145,17 +150,7 @@ function formatNoticeAsProfessionalLetterhead(notice) {
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
       color: #0f172a; line-height: 1.55; background: #f8fafc; margin: 0; padding: 24px 12px;
     }
-    .action-bar {
-      max-width: 860px; margin: 0 auto 16px auto; display: flex; justify-content: space-between;
-      align-items: center; background: #ffffff; padding: 12px 20px; border-radius: 8px;
-      border: 1px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-    }
-    .action-bar button {
-      background: #059669; color: #ffffff; border: 1px solid #047857; padding: 8px 18px;
-      border-radius: 6px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 6px; transition: background 0.15s ease;
-    }
-    .action-bar button:hover { background: #047857; }
+    .action-bar { display: none !important; }
     .letter-container {
       max-width: 860px; margin: 0 auto; background: #ffffff; padding: 48px 56px;
       border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 4px 16px rgba(15,23,42,0.06);
@@ -231,13 +226,6 @@ function formatNoticeAsProfessionalLetterhead(notice) {
   </style>
 </head>
 <body>
-  <div class="action-bar">
-    <div><strong>GST Copilot 2.0 &bull; Statutory Letterhead Preview</strong></div>
-    <div>
-      <button type="button" onclick="window.print()">Print / Save as PDF</button>
-    </div>
-  </div>
-
   <div class="letter-container">
     <div class="letterhead">
       <div class="dispatch-tag">Transmitted via Registered Email &amp; Speed Post</div>
