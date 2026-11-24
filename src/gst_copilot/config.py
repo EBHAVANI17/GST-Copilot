@@ -114,6 +114,14 @@ class Settings(BaseSettings):
     llm_price_input_per_mtok: float = 0.0
     llm_price_output_per_mtok: float = 0.0
     llm_price_currency: str = "USD"
+    # Multi-LLM Routing & JEV (Judicial Evaluator Voting) settings
+    fast_llm_model: str = "qwen2.5:3b"
+    reasoning_llm_model: str = "qwen2.5:7b"
+    fallback_llm_base_url: str = ""
+    fallback_llm_model: str = ""
+    model_routing_enabled: bool = True
+    llm_jury_enabled: bool = False
+
     # --- LLM judge for evaluation (offline; see evals/judge.py, ADR 0014) ---
     # Empty base URL / key = use the same server as the answering LLM.
     judge_base_url: str = ""
