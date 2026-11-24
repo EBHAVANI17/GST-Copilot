@@ -1,3 +1,291 @@
+
+// ==========================================
+// Professional Statutory Vendor Letterhead Generator
+// ==========================================
+function formatNoticeAsProfessionalLetterhead(notice) {
+  if (notice.notice_html && notice.notice_html.includes('<!DOCTYPE html')) {
+    return notice.notice_html;
+  }
+
+  const items = notice.items || [];
+  let tableRows = '';
+  if (items.length > 0) {
+    tableRows = items
+      .map(
+        (itm) => `
+      <tr>
+        <td class="font-mono" style="font-weight: 600;">${escapeHtml(itm.invoice_no)}</td>
+        <td>${escapeHtml(itm.invoice_date)}</td>
+        <td class="num-col font-mono">&#8377; ${formatRupees(itm.taxable_value)}</td>
+        <td class="num-col font-mono" style="color: #dc2626; font-weight: 700;">&#8377; ${formatRupees(itm.tax_at_risk)}</td>
+        <td><span class="badge ${itm.discrepancy_type === 'missing_in_2b' ? 'badge-amber' : 'badge-red'}">${escapeHtml(itm.discrepancy_type)}</span></td>
+      </tr>
+    `
+      )
+      .join('');
+  } else if (notice.notice_text) {
+    // Parse table lines from notice_text if items list is empty
+    const lines = notice.notice_text.split('\n');
+    let insideSched = false;
+    for (const line of lines) {
+      if (line.includes('Invoice No') && line.includes('Tax Risk')) {
+        insideSched = true;
+        continue;
+      }
+      if (insideSched && line.startsWith('---')) continue;
+      if (insideSched && (line.startsWith('TOTAL:') || line.includes('ACTION REQUIRED'))) {
+        insideSched = false;
+        continue;
+      }
+      if (insideSched && line.trim()) {
+        const parts = line.trim().split(/\s{2,}/);
+        if (parts.length >= 4) {
+          tableRows += `
+            <tr>
+              <td class="font-mono" style="font-weight: 600;">${escapeHtml(parts[0])}</td>
+              <td>${escapeHtml(parts[1])}</td>
+              <td class="num-col font-mono">&#8377; ${escapeHtml(parts[2])}</td>
+              <td class="num-col font-mono" style="color: #dc2626; font-weight: 700;">&#8377; ${escapeHtml(parts[3])}</td>
+              <td><span class="badge badge-amber">${escapeHtml(parts[4] || 'missing_in_2b')}</span></td>
+            </tr>
+          `;
+        }
+      }
+    }
+  }
+
+  const urgency = notice.urgency_level || 'STANDARD_INTIMATION';
+  const badgeClass = urgency.includes('CRITICAL') || urgency.includes('EXPIRED') ? 'badge-red' : 'badge-amber';
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Statutory Demand Notice - ${escapeHtml(notice.notice_reference || 'DEMAND')}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    @page { size: A4 portrait; margin: 12mm 15mm; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      color: #0f172a; line-height: 1.55; background: #f8fafc; margin: 0; padding: 24px 12px;
+    }
+    .action-bar {
+      max-width: 860px; margin: 0 auto 16px auto; display: flex; justify-content: space-between;
+      align-items: center; background: #ffffff; padding: 12px 20px; border-radius: 8px;
+      border: 1px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .action-bar button {
+      background: #059669; color: #ffffff; border: 1px solid #047857; padding: 8px 18px;
+      border-radius: 6px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; transition: background 0.15s ease;
+    }
+    .action-bar button:hover { background: #047857; }
+    .letter-container {
+      max-width: 860px; margin: 0 auto; background: #ffffff; padding: 48px 56px;
+      border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 4px 16px rgba(15,23,42,0.06);
+    }
+    .letterhead {
+      border-bottom: 3px double #0f172a; padding-bottom: 16px; margin-bottom: 24px;
+    }
+    .dispatch-tag {
+      float: right; font-size: 11px; font-weight: 700; color: #059669; background: #ecfdf5;
+      border: 1px solid #a7f3d0; padding: 4px 10px; border-radius: 4px; text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .company-name {
+      font-size: 22px; font-weight: 800; color: #0f172a; text-transform: uppercase;
+      letter-spacing: 0.5px; margin: 0;
+    }
+    .company-meta { font-size: 12px; color: #475569; margin-top: 4px; font-weight: 500; }
+    .meta-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 16px; background: #f8fafc;
+      border: 1px solid #e2e8f0; padding: 16px 20px; border-radius: 8px; margin: 20px 0;
+      font-size: 13px;
+    }
+    .subject-box {
+      background: #f8fafc; border-left: 4px solid #059669; padding: 12px 16px;
+      margin: 20px 0; font-size: 13px; font-weight: 700; color: #0f172a; text-transform: uppercase;
+      line-height: 1.5;
+    }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 4px; color: #ffffff;
+      font-size: 11px; font-weight: 700;
+    }
+    .badge-amber { background: #d97706; }
+    .badge-red { background: #dc2626; }
+    .legal-box {
+      background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #dc2626;
+      padding: 14px 18px; margin: 20px 0; font-size: 13px; color: #991b1b; border-radius: 4px;
+    }
+    .legal-box strong { color: #7f1d1d; }
+    .legal-body { font-size: 13.5px; text-align: justify; line-height: 1.65; margin: 18px 0; color: #334155; }
+    .legal-body p { margin-bottom: 12px; }
+    .legal-body ol { margin: 8px 0 14px 22px; padding: 0; }
+    .legal-body li { margin-bottom: 8px; }
+    table.sched-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 22px 0; }
+    table.sched-table th, table.sched-table td { border: 1px solid #cbd5e1; padding: 10px 12px; }
+    table.sched-table th {
+      background: #f1f5f9; color: #0f172a; font-weight: 700; text-transform: uppercase;
+      font-size: 11px; letter-spacing: 0.03em;
+    }
+    table.sched-table th.num-col, table.sched-table td.num-col { text-align: right; }
+    table.sched-table td.font-mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    table.sched-table tr.total-row td {
+      font-weight: 700; background: #f8fafc; border-top: 2px solid #0f172a;
+      border-bottom: 3px double #0f172a; color: #0f172a;
+    }
+    .signoff-section {
+      margin-top: 40px; display: flex; justify-content: space-between; align-items: flex-end;
+      padding-top: 16px;
+    }
+    .signoff-block { font-size: 13px; color: #334155; line-height: 1.6; }
+    .seal-box {
+      border: 2px dashed #94a3b8; padding: 12px 18px; border-radius: 6px; text-align: center;
+      font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;
+      width: 200px; line-height: 1.4;
+    }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .action-bar { display: none !important; }
+      .letter-container {
+        border: none !important; box-shadow: none !important; padding: 0 !important;
+        max-width: 100% !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="action-bar">
+    <div><strong>GST Copilot 2.0 &bull; Statutory Letterhead Preview</strong></div>
+    <div>
+      <button type="button" onclick="window.print()">Print / Save as PDF</button>
+    </div>
+  </div>
+
+  <div class="letter-container">
+    <div class="letterhead">
+      <div class="dispatch-tag">Transmitted via Registered Email &amp; Speed Post</div>
+      <h1 class="company-name">${escapeHtml(notice.recipient_name || 'Corporate Enterprise Limited')}</h1>
+      <div class="company-meta">
+        Corporate Taxation, Indirect Taxes &amp; Accounts Payable Division &bull;
+        <strong>GSTIN:</strong> ${escapeHtml(notice.recipient_gstin || '29TESTG1234F1Z5')}
+      </div>
+    </div>
+
+    <div class="meta-grid">
+      <div>
+        <strong>TO (SUPPLIER / VENDOR):</strong><br>
+        <span style="font-size: 14px; font-weight: 700; color: #0f172a;">${escapeHtml(notice.supplier_name || 'Valued Vendor')}</span><br>
+        <strong>GSTIN:</strong> <span class="font-mono">${escapeHtml(notice.supplier_gstin || '-')}</span>
+      </div>
+      <div>
+        <strong>NOTICE REF:</strong> <span class="font-mono">${escapeHtml(notice.notice_reference || '-')}</span><br>
+        <strong>DATE OF ISSUE:</strong> ${escapeHtml(notice.notice_date || '-')}<br>
+        <strong>FINANCIAL YEAR:</strong> ${escapeHtml(notice.financial_year || '2026-27')}<br>
+        <strong>STATUS:</strong>
+        <span class="badge ${badgeClass}">${escapeHtml(urgency.replace(/_/g, ' '))} &mdash; ${escapeHtml(String(notice.minimum_days_remaining || 0))} Days to Cutoff</span>
+      </div>
+    </div>
+
+    <div class="subject-box">
+      SUBJECT: STATUTORY DEMAND NOTICE UNDER SECTION 16(2)(aa) &amp; SECTION 16(4) OF THE CGST ACT,
+      2017 READ WITH SECTION 155 AND SECTION 50 &mdash; NON-REFLECTION OF TAX INVOICES IN GSTR-2B
+    </div>
+
+    <div class="legal-body">
+      <p>Dear Sir / Madam,</p>
+      <p>
+        On cross-reconciling our Books of Accounts for Financial Year ${escapeHtml(notice.financial_year || '2026-27')} against Form GSTR-2B
+        generated by the GST Common Portal, it has been observed that the tax invoices detailed in
+        the Schedule below have either <strong>NOT been uploaded by you in Form GSTR-1</strong>,
+        or have been furnished with statutory tax-head or invoice value discrepancies.
+      </p>
+
+      <div class="legal-box">
+        <strong>STATUTORY CONSEQUENCES &amp; LEGAL NOTICE:</strong>
+        <ol>
+          <li>
+            <strong>Section 16(2)(aa) CGST Act:</strong> Input Tax Credit (ITC) can only be availed
+            if the supplier furnishes invoice details in Form GSTR-1 and the same is communicated to
+            the recipient in Form GSTR-2B.
+          </li>
+          <li>
+            <strong>Section 16(4) Statutory Cutoff:</strong> The statutory cutoff date for availing
+            ITC for this Financial Year is <strong>${escapeHtml(notice.nearest_cutoff_date || '30-Nov-2027')}</strong>
+            (<strong>${escapeHtml(String(notice.minimum_days_remaining || 0))} days remaining</strong>).
+            After this date, ITC stands permanently forfeited by operation of law.
+          </li>
+          <li>
+            <strong>Section 155 Burden of Proof:</strong> The burden of proving ITC eligibility lies
+            on the recipient, which is impossible without your valid GSTR-1 upload.
+          </li>
+          <li>
+            <strong>Current Tax Risk:</strong> Due to your non-compliance, Input Tax Credit of
+            <strong>INR ${formatRupees(notice.total_tax_at_risk || '0.00')}</strong> is currently blocked
+            and at imminent risk of legal lapse.
+          </li>
+        </ol>
+      </div>
+
+      <table class="sched-table">
+        <thead>
+          <tr>
+            <th>Invoice No</th>
+            <th>Date</th>
+            <th class="num-col">Taxable Value (&#8377;)</th>
+            <th class="num-col">Tax at Risk (&#8377;)</th>
+            <th>Discrepancy Category</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${tableRows}
+          <tr class="total-row">
+            <td colspan="2">TOTAL</td>
+            <td class="num-col font-mono">&#8377; ${formatRupees(notice.total_taxable_value || '0.00')}</td>
+            <td class="num-col font-mono" style="color: #dc2626;">&#8377; ${formatRupees(notice.total_tax_at_risk || '0.00')}</td>
+            <td><strong>${escapeHtml(String(notice.total_invoices_affected || 0))} Invoices Affected</strong></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>
+        <strong>MANDATORY ACTION REQUIRED WITHIN 7 (SEVEN) DAYS:</strong><br>
+        You are hereby called upon to immediately furnish or amend these invoices in your next
+        Form GSTR-1 or through Form GSTR-1A, ensuring complete reflection in our Form GSTR-2B.
+      </p>
+
+      <p>
+        <strong>NOTICE OF RECOVERY &amp; PAYMENT WITHHOLDING:</strong><br>
+        Please note that failing prompt rectification before the statutory cutoff date,
+        we shall withhold an amount equivalent to
+        <strong>INR ${formatRupees(notice.total_tax_at_risk || '0.00')}</strong> plus statutory
+        interest at 18% p.a. under Section 50 from pending vendor payments, and initiate
+        commercial and legal proceedings for indemnification of tax loss.
+      </p>
+    </div>
+
+    <div class="signoff-section">
+      <div class="signoff-block">
+        Yours faithfully,<br>
+        <strong>For ${escapeHtml(notice.recipient_name || 'Corporate Enterprise Limited')}</strong><br><br><br>
+        <strong>Authorized Signatory</strong><br>
+        Taxation, Accounts Payable &amp; Regulatory Affairs
+      </div>
+      <div class="seal-box">
+        <strong>GST Copilot 2.0</strong><br>
+        Digitally Generated &amp; Verified<br>
+        Ref: ${escapeHtml(notice.notice_reference || 'VERIFIED')}<br>
+        Date: ${escapeHtml(notice.notice_date || '-')}
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
 /**
  * GST Copilot Frontend Application
  * Vanilla JS client interfacing directly with FastAPI endpoints:
@@ -1177,9 +1465,8 @@ if (btnVendorNotices) {
           const gstin = btn.getAttribute('data-gstin');
           const noticeObj = data.notices.find((x) => x.supplier_gstin === gstin);
           if (noticeObj) {
-            const htmlContent = noticeObj.notice_html || noticeObj.notice_text;
-            const mimeType = noticeObj.notice_html ? 'text/html;charset=utf-8' : 'text/plain';
-            const blob = new Blob([htmlContent], { type: mimeType });
+            const htmlContent = formatNoticeAsProfessionalLetterhead(noticeObj);
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
             const url = window.URL.createObjectURL(blob);
             window.open(url, '_blank');
           }
