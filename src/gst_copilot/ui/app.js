@@ -1083,9 +1083,12 @@ if (btnVendorNotices) {
                   <span>Tax at Risk: <strong style="color: #dc2626;">&#8377; ${formatRupees(n.total_tax_at_risk)}</strong></span>
                   <span>Cutoff: <strong>${escapeHtml(n.nearest_cutoff_date)}</strong></span>
                 </div>
-                <div style="margin-top: 10px; display: flex; gap: 8px;">
-                  <button type="button" class="btn btn-secondary btn-sm view-notice-btn" data-gstin="${escapeHtml(n.supplier_gstin)}">
-                    View Letter
+                <div style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap;">
+                  <button type="button" class="btn btn-primary btn-sm view-notice-btn" data-gstin="${escapeHtml(n.supplier_gstin)}">
+                    Formal Legal Letterhead (PDF / Print)
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm copy-notice-btn" data-gstin="${escapeHtml(n.supplier_gstin)}">
+                    Copy Notice Text
                   </button>
                 </div>
               </div>
@@ -1099,13 +1102,26 @@ if (btnVendorNotices) {
       openDrawer('STATUTORY VENDOR NOTICES', 'SECTION 16(4) ENFORCEMENT', noticesHtml);
 
       document.querySelectorAll('.view-notice-btn').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => {
           const gstin = btn.getAttribute('data-gstin');
           const noticeObj = data.notices.find((x) => x.supplier_gstin === gstin);
           if (noticeObj) {
-            const blob = new Blob([noticeObj.notice_text], { type: 'text/plain' });
+            const htmlContent = noticeObj.notice_html || noticeObj.notice_text;
+            const mimeType = noticeObj.notice_html ? 'text/html;charset=utf-8' : 'text/plain';
+            const blob = new Blob([htmlContent], { type: mimeType });
             const url = window.URL.createObjectURL(blob);
             window.open(url, '_blank');
+          }
+        });
+      });
+
+      document.querySelectorAll('.copy-notice-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const gstin = btn.getAttribute('data-gstin');
+          const noticeObj = data.notices.find((x) => x.supplier_gstin === gstin);
+          if (noticeObj && noticeObj.notice_text) {
+            await navigator.clipboard.writeText(noticeObj.notice_text);
+            showToast(`Copied formal statutory notice for ${noticeObj.supplier_name} to clipboard`);
           }
         });
       });

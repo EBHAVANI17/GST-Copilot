@@ -89,6 +89,7 @@ class VendorNoticeResponse(BaseModel):
     urgency_level: str
     items: list[NoticeItemResponse]
     notice_text: str
+    notice_html: str
 
 
 class VendorNoticesListResponse(BaseModel):
@@ -265,6 +266,7 @@ async def generate_vendor_notices_endpoint(
                 urgency_level=n.urgency_level,
                 items=items_resp,
                 notice_text=n.notice_text,
+                notice_html=n.notice_html,
             )
         )
 

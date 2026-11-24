@@ -370,6 +370,8 @@ def _render_html_notice(
         "STANDARD_INTIMATION": "#2563eb",
     }
     banner_color = color_map.get(urgency, "#2563eb")
+    cutoff_str = cutoff.strftime("%d-%b-%Y")
+    urgency_label = urgency.replace("_", " ")
 
     rows_html = "".join(
         f"<tr>"
@@ -381,98 +383,229 @@ def _render_html_notice(
         f"<td style='text-align:right;color:#dc2626;font-weight:bold;'>"
         f"&#8377; {itm.tax_at_risk:,.2f}</td>"
         f"<td><span style='background:#fee2e2;color:#991b1b;padding:2px 6px;"
-        f"border-radius:4px;font-size:11px;'>{itm.discrepancy_type}</span></td>"
+        f"border-radius:4px;font-size:11px;font-weight:600;'>{itm.discrepancy_type}</span></td>"
         f"</tr>"
         for itm in items
     )
 
-    cutoff_str = cutoff.strftime("%d-%b-%Y")
     return f"""<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
+<title>Statutory Demand Notice - {ref_no}</title>
 <style>
-  body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-         color: #1e293b; line-height: 1.5; padding: 24px; max-width: 850px; margin: auto; }}
-  .header {{ border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 20px; }}
-  .title {{ font-size: 18px; font-weight: bold; color: #0f172a;
-            text-transform: uppercase; margin: 0; }}
-  .subtitle {{ font-size: 13px; color: #64748b; margin-top: 4px; }}
-  .badge {{ display: inline-block; padding: 4px 10px; border-radius: 4px; color: #fff;
-            font-size: 12px; font-weight: bold; background: {banner_color}; margin-top: 8px; }}
-  .meta-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 16px; background: #f8fafc;
-               border: 1px solid #e2e8f0; padding: 14px; border-radius: 6px; margin: 16px 0; }}
-  .legal-box {{ background: #fef2f2; border-left: 4px solid #ef4444; padding: 12px 16px;
-                margin: 16px 0; font-size: 13px; color: #7f1d1d; }}
-  table {{ width: 100%; border-collapse: collapse; font-size: 12px; margin: 16px 0; }}
-  th, td {{ border: 1px solid #cbd5e1; padding: 8px; }}
-  th {{ background: #f1f5f9; text-align: left; font-weight: 600; }}
-  .total-row td {{ font-weight: bold; background: #f8fafc; }}
-  .footer {{ margin-top: 32px; border-top: 1px solid #e2e8f0; padding-top: 16px;
-             font-size: 12px; color: #64748b; }}
+  @page {{ size: A4 portrait; margin: 12mm 15mm; }}
+  body {{
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    color: #0f172a; line-height: 1.55; background: #f1f5f9; margin: 0; padding: 24px 12px;
+  }}
+  .action-bar {{
+    max-width: 860px; margin: 0 auto 16px auto; display: flex; justify-content: space-between;
+    align-items: center; background: #ffffff; padding: 10px 18px; border-radius: 6px;
+    border: 1px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }}
+  .action-bar button {{
+    background: #1e3a8a; color: #ffffff; border: none; padding: 8px 16px;
+    border-radius: 5px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }}
+  .action-bar button:hover {{ background: #1d4ed8; }}
+  .letter-container {{
+    max-width: 860px; margin: 0 auto; background: #ffffff; padding: 48px 56px;
+    border: 1px solid #cbd5e1; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+  }}
+  .letterhead {{
+    border-bottom: 3px double #0f172a; padding-bottom: 14px; margin-bottom: 20px;
+  }}
+  .company-name {{
+    font-size: 22px; font-weight: 800; color: #0f172a; text-transform: uppercase;
+    letter-spacing: 0.5px; margin: 0;
+  }}
+  .company-meta {{ font-size: 12px; color: #475569; margin-top: 3px; font-weight: 500; }}
+  .dispatch-tag {{
+    float: right; font-size: 11px; font-weight: 700; color: #1e3a8a; background: #eff6ff;
+    border: 1px solid #bfdbfe; padding: 4px 8px; border-radius: 4px; text-transform: uppercase;
+  }}
+  .meta-grid {{
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px; background: #f8fafc;
+    border: 1px solid #e2e8f0; padding: 14px 18px; border-radius: 6px; margin: 18px 0;
+    font-size: 13px;
+  }}
+  .subject-box {{
+    background: #f8fafc; border-left: 4px solid #0f172a; padding: 10px 14px;
+    margin: 18px 0; font-size: 13px; font-weight: 700; color: #0f172a; text-transform: uppercase;
+  }}
+  .badge {{
+    display: inline-block; padding: 3px 8px; border-radius: 4px; color: #ffffff;
+    font-size: 11px; font-weight: 700; background: {banner_color};
+  }}
+  .legal-box {{
+    background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #dc2626;
+    padding: 12px 16px; margin: 16px 0; font-size: 13px; color: #991b1b;
+  }}
+  .legal-body {{ font-size: 13px; text-align: justify; line-height: 1.6; margin: 16px 0; }}
+  .legal-body p {{ margin-bottom: 10px; }}
+  .legal-body ol {{ margin: 8px 0 12px 20px; padding: 0; }}
+  .legal-body li {{ margin-bottom: 6px; }}
+  table.sched-table {{ width: 100%; border-collapse: collapse; font-size: 12px; margin: 18px 0; }}
+  table.sched-table th, table.sched-table td {{ border: 1px solid #cbd5e1; padding: 8px 10px; }}
+  table.sched-table th {{
+    background: #f1f5f9; color: #0f172a; font-weight: 700;
+    text-transform: uppercase; font-size: 11px;
+  }}
+  table.sched-table tr.total-row td {{
+    font-weight: 700; background: #f8fafc;
+    border-top: 2px solid #0f172a; border-bottom: 3px double #0f172a;
+  }}
+  .signoff-section {{
+    margin-top: 36px; display: flex; justify-content: space-between; align-items: flex-end;
+  }}
+  .signoff-block {{ font-size: 13px; }}
+  .seal-box {{
+    border: 2px dashed #94a3b8; padding: 12px 16px; border-radius: 6px; text-align: center;
+    font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;
+    width: 180px;
+  }}
+  @media print {{
+    body {{ background: #ffffff; padding: 0; }}
+    .action-bar {{ display: none !important; }}
+    .letter-container {{
+      border: none !important; box-shadow: none !important; padding: 0 !important;
+      max-width: 100% !important;
+    }}
+  }}
 </style>
 </head>
 <body>
-  <div class="header">
-    <h1 class="title">Statutory Demand Notice: Input Tax Credit Discrepancy</h1>
-    <div class="subtitle">Under Section 16(2)(aa) &amp; Section 16(4) of the CGST Act, 2017</div>
-    <div class="badge">{urgency.replace("_", " ")} &mdash; {max(0, days_rem)} Days to Cutoff</div>
-  </div>
-
-  <div class="meta-grid">
+  <div class="action-bar">
+    <div><strong>GST Copilot 2.0 &bull; Statutory Letterhead Preview</strong></div>
     <div>
-      <strong>To (Supplier):</strong><br>
-      {sup_name}<br>
-      <strong>GSTIN:</strong> {sup_gstin}
-    </div>
-    <div>
-      <strong>From (Recipient):</strong><br>
-      {rec_name}<br>
-      <strong>GSTIN:</strong> {rec_gstin}<br>
-      <strong>Notice Ref:</strong> {ref_no}<br>
-      <strong>Date:</strong> {notice_date.strftime("%d-%b-%Y")}
+      <button type="button" onclick="window.print()">Print / Save as PDF</button>
     </div>
   </div>
 
-  <div class="legal-box">
-    <strong>STATUTORY WARNING:</strong> The invoices listed below have not been reflected in our
-    Form GSTR-2B or carry amount variances. Under Section 16(4), the statutory deadline for claiming
-    credit is <strong>{cutoff_str}</strong>. If not rectified within 7 days, credit worth
-    <strong>&#8377; {tot_tax_risk:,.2f}</strong> will be permanently lost and recovered from pending
-    account balances.
-  </div>
+  <div class="letter-container">
+    <div class="letterhead">
+      <div class="dispatch-tag">Transmitted via Registered Email &amp; Speed Post</div>
+      <h1 class="company-name">{rec_name}</h1>
+      <div class="company-meta">
+        Corporate Taxation, Indirect Taxes &amp; Accounts Payable Division &bull;
+        <strong>GSTIN:</strong> {rec_gstin}
+      </div>
+    </div>
 
-  <table>
-    <thead>
-      <tr>
-        <th>Invoice No</th>
-        <th>Date</th>
-        <th style="text-align:right;">Taxable (&#8377;)</th>
-        <th style="text-align:right;">Books Tax (&#8377;)</th>
-        <th style="text-align:right;">2B Tax (&#8377;)</th>
-        <th style="text-align:right;">Tax at Risk (&#8377;)</th>
-        <th>Issue</th>
-      </tr>
-    </thead>
-    <tbody>
-      {rows_html}
-      <tr class="total-row">
-        <td colspan="2">TOTAL</td>
-        <td style="text-align:right;">&#8377; {tot_taxable:,.2f}</td>
-        <td colspan="2"></td>
-        <td style="text-align:right;color:#dc2626;">&#8377; {tot_tax_risk:,.2f}</td>
-        <td></td>
-      </tr>
-    </tbody>
-  </table>
+    <div class="meta-grid">
+      <div>
+        <strong>TO (SUPPLIER / VENDOR):</strong><br>
+        {sup_name}<br>
+        <strong>GSTIN:</strong> {sup_gstin}
+      </div>
+      <div>
+        <strong>NOTICE REF:</strong> {ref_no}<br>
+        <strong>DATE OF ISSUE:</strong> {notice_date.strftime("%d-%b-%Y")}<br>
+        <strong>FINANCIAL YEAR:</strong> {fy}<br>
+        <strong>STATUS:</strong>
+        <span class="badge">{urgency_label} &mdash; {max(0, days_rem)} Days to Cutoff</span>
+      </div>
+    </div>
 
-  <p style="font-size:13px;">
-    <strong>Demand for Action:</strong> Please furnish or amend these invoices in Form GSTR-1
-    or Form GSTR-1A immediately.
-  </p>
+    <div class="subject-box">
+      SUBJECT: STATUTORY DEMAND NOTICE UNDER SECTION 16(2)(aa) &amp; SECTION 16(4) OF THE CGST ACT,
+      2017 READ WITH SECTION 155 AND SECTION 50 &mdash; NON-REFLECTION OF TAX INVOICES IN GSTR-2B
+    </div>
 
-  <div class="footer">
-    Authorized Tax &amp; Finance Signatory &bull; {rec_name}
+    <div class="legal-body">
+      <p>Dear Sir / Madam,</p>
+      <p>
+        On cross-reconciling our Books of Accounts for Financial Year {fy} against Form GSTR-2B
+        generated by the GST Common Portal, it has been observed that the tax invoices detailed in
+        the enclosed Schedule have either <strong>not been uploaded</strong> by you in Form GSTR-1,
+        or have been reported with material tax discrepancies.
+      </p>
+
+      <div class="legal-box">
+        <strong>CRITICAL STATUTORY NOTICE:</strong>
+        Input Tax Credit amounting to <strong>&#8377; {tot_tax_risk:,.2f}</strong> is currently
+        blocked and disallowed to us on account of your non-compliance. Under Section 16(4) of the
+        CGST Act, the absolute statutory deadline for rectification is
+        <strong>{cutoff_str}</strong>. Post this date, credit is permanently forfeited by statute.
+      </div>
+
+      <p>Please note the following statutory provisions governing this intimation:</p>
+      <ol>
+        <li>
+          <strong>Section 16(2)(aa) of the CGST Act, 2017:</strong> No registered person shall be
+          entitled to Input Tax Credit unless the details of the invoice or debit note have been
+          furnished by the supplier in Form GSTR-1 and such details have been communicated to the
+          recipient in Form GSTR-2B.
+        </li>
+        <li>
+          <strong>Section 16(4) of the CGST Act, 2017:</strong> A registered person shall not be
+          entitled to take input tax credit in respect of any invoice or debit note after 30th
+          November following the end of the financial year to which such invoice pertains
+          (Statutory deadline: <strong>{cutoff_str}</strong> &mdash;
+          <strong>{max(0, days_rem)} days remaining</strong>).
+        </li>
+        <li>
+          <strong>Section 155 of the CGST Act, 2017:</strong> The burden of proof to prove that
+          input tax credit has been legitimately claimed lies entirely upon the registered person.
+        </li>
+      </ol>
+    </div>
+
+    <table class="sched-table">
+      <thead>
+        <tr>
+          <th>Invoice No</th>
+          <th>Invoice Date</th>
+          <th style="text-align:right;">Taxable Value (&#8377;)</th>
+          <th style="text-align:right;">Books Tax (&#8377;)</th>
+          <th style="text-align:right;">GSTR-2B Tax (&#8377;)</th>
+          <th style="text-align:right;">Tax at Risk (&#8377;)</th>
+          <th>Discrepancy Nature</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows_html}
+        <tr class="total-row">
+          <td colspan="2">TOTAL DISCREPANCY</td>
+          <td style="text-align:right;">&#8377; {tot_taxable:,.2f}</td>
+          <td colspan="2"></td>
+          <td style="text-align:right;color:#dc2626;">&#8377; {tot_tax_risk:,.2f}</td>
+          <td></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="legal-body">
+      <p>
+        <strong>MANDATORY CURE PERIOD WITHIN 7 (SEVEN) DAYS:</strong><br>
+        You are hereby called upon to immediately furnish or amend these invoices in your next Form
+        GSTR-1 or through Form GSTR-1A, ensuring complete reflection in our Form GSTR-2B.
+      </p>
+      <p>
+        <strong>NOTICE OF PAYMENT WITHHOLDING &amp; STATUTORY INTEREST:</strong><br>
+        Failing prompt rectification before the Section 16(4) cutoff date, please take notice that
+        we shall withhold an amount equivalent to <strong>&#8377; {tot_tax_risk:,.2f}</strong> along
+        with statutory interest at 18% per annum under Section 50 of the CGST Act, 2017 from your
+        pending or future payment disbursements, and initiate appropriate commercial and legal
+        remedies for full indemnification of tax loss.
+      </p>
+    </div>
+
+    <div class="signoff-section">
+      <div class="signoff-block">
+        Yours faithfully,<br>
+        <strong>For and on behalf of {rec_name}</strong><br><br><br>
+        __________________________________________<br>
+        <strong>Authorized Signatory</strong><br>
+        Corporate Taxation &amp; Accounts Payable
+      </div>
+      <div class="seal-box">
+        Official Corporate Seal<br>
+        Digital Tax Verification<br>
+        Ref: {ref_no[:18]}
+      </div>
+    </div>
   </div>
 </body>
 </html>"""
