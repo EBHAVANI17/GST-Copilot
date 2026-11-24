@@ -14,6 +14,7 @@ resources:
   - worker-hpa.yaml
   - ingress.yaml
 
-commonLabels:
-  app.kubernetes.io/part-of: gst-copilot-platform
-  app.kubernetes.io/version: "0.24.0"
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: gst-copilot-platform
+      app.kubernetes.io/version: "0.24.0"
