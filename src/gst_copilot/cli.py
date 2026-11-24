@@ -167,6 +167,16 @@ def _cmd_verify(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_benchmark(args: argparse.Namespace) -> int:
+    """Execute enterprise reconciliation capacity and stress benchmark suite."""
+    workspace_root = Path(__file__).resolve().parent.parent.parent
+    if str(workspace_root) not in sys.path:
+        sys.path.insert(0, str(workspace_root))
+    from scripts.benchmark_reconciliation_stress import run_benchmark_suite
+
+    return run_benchmark_suite(volumes=args.invoices, hard=args.hard)
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Construct argument parser for the gst-copilot CLI."""
     parser = argparse.ArgumentParser(
@@ -242,6 +252,25 @@ def build_parser() -> argparse.ArgumentParser:
         "verify-pipeline", help="Execute 9-phase end-to-end production verification"
     )
     p_ver_pipe.set_defaults(func=_cmd_verify)
+
+    # 8. benchmark
+    p_bm = sub.add_parser(
+        "benchmark", help="Execute enterprise reconciliation stress & capacity benchmark"
+    )
+    p_bm.add_argument(
+        "--invoices",
+        type=int,
+        nargs="+",
+        default=[500, 1000],
+        help="One or more invoice counts to test (default: 500 1000)",
+    )
+    p_bm.add_argument(
+        "--hard",
+        action="store_true",
+        default=True,
+        help="Apply hard planted mismatch noise profile (default: True)",
+    )
+    p_bm.set_defaults(func=_cmd_benchmark)
 
     return parser
 

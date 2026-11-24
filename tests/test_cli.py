@@ -165,6 +165,15 @@ def test_cli_ais_subcommand(
     assert "Matched Records" in captured
 
 
+def test_cli_benchmark_subcommand(capsys: pytest.CaptureFixture[str]) -> None:
+    """Verify `gst-copilot benchmark` execution."""
+    code = cli.main(["benchmark", "--invoices", "200"])
+    assert code == 0
+    captured = capsys.readouterr().out
+    assert "ENTERPRISE RECONCILIATION BENCHMARK" in captured
+    assert "Performance & Throughput Summary Table" in captured
+
+
 def test_cli_no_args_raises_system_exit() -> None:
     """Verify calling without arguments exits non-zero."""
     with pytest.raises(SystemExit) as exc_info:

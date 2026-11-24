@@ -1,0 +1,5328 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "GST Copilot",
+    "version": "0.24.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Liveness"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Ready",
+        "operationId": "ready_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ask": {
+      "post": {
+        "tags": [
+          "ask"
+        ],
+        "summary": "Ask Endpoint",
+        "operationId": "ask_endpoint_ask_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ask/stream": {
+      "post": {
+        "tags": [
+          "ask"
+        ],
+        "summary": "Ask Stream Endpoint",
+        "description": "Server-sent events (text/event-stream), in this order:\n\n- `passages`: `{\"mode\", \"search_query\", \"passages\": [...]}` before generation starts\n- `token`: `{\"text\": \"...\"}` many times, the answer as the model writes it\n- `done`: `{\"ask_id\", \"answer\", \"refused\", \"cited\", \"timings_ms\", ...}` (see StreamDone)\n- `error`: `{\"detail\": \"...\"}` instead of `done` if the language model fails\n\nThe HTTP status is 200 once streaming starts, so errors arrive as an `error` event.",
+        "operationId": "ask_stream_endpoint_ask_stream_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Event stream",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feedback": {
+      "post": {
+        "tags": [
+          "feedback"
+        ],
+        "summary": "Feedback Endpoint",
+        "operationId": "feedback_endpoint_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reconcile": {
+      "post": {
+        "tags": [
+          "reconcile"
+        ],
+        "summary": "Reconcile Endpoint",
+        "operationId": "reconcile_endpoint_reconcile_post",
+        "parameters": [
+          {
+            "name": "tolerance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Rupees",
+              "title": "Tolerance"
+            },
+            "description": "Rupees"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string",
+              "default": "json",
+              "title": "Format"
+            }
+          },
+          {
+            "name": "claim_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Date credit is taken (return furnished). Enables section 16(4).",
+              "title": "Claim Date"
+            },
+            "description": "Date credit is taken (return furnished). Enables section 16(4)."
+          },
+          {
+            "name": "date_tolerance_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 0,
+              "description": "Date matching window tolerance in days",
+              "default": 30,
+              "title": "Date Tolerance Days"
+            },
+            "description": "Date matching window tolerance in days"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_reconcile_endpoint_reconcile_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON, or CSV with format=csv",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconcileResponse"
+                }
+              },
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reconcile/export-excel": {
+      "post": {
+        "tags": [
+          "reconcile"
+        ],
+        "summary": "Export Reconciliation Excel Endpoint",
+        "description": "Generate and download the complete 4-tab Excel Reconciliation Pack.",
+        "operationId": "export_reconciliation_excel_endpoint_reconcile_export_excel_post",
+        "parameters": [
+          {
+            "name": "tolerance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Rupees",
+              "title": "Tolerance"
+            },
+            "description": "Rupees"
+          },
+          {
+            "name": "claim_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Date credit is taken. Enables section 16(4).",
+              "title": "Claim Date"
+            },
+            "description": "Date credit is taken. Enables section 16(4)."
+          },
+          {
+            "name": "date_tolerance_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 0,
+              "description": "Date matching window tolerance in days",
+              "default": 30,
+              "title": "Date Tolerance Days"
+            },
+            "description": "Date matching window tolerance in days"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_export_reconciliation_excel_endpoint_reconcile_export_excel_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Multi-Tab Excel Reconciliation Pack (.xlsx)",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reconcile/jobs": {
+      "post": {
+        "tags": [
+          "reconcile"
+        ],
+        "summary": "Start Reconciliation Job Endpoint",
+        "description": "Start asynchronous reconciliation job in the background.",
+        "operationId": "start_reconciliation_job_endpoint_reconcile_jobs_post",
+        "parameters": [
+          {
+            "name": "tolerance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Rupees",
+              "title": "Tolerance"
+            },
+            "description": "Rupees"
+          },
+          {
+            "name": "claim_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Date credit is taken. Enables section 16(4).",
+              "title": "Claim Date"
+            },
+            "description": "Date credit is taken. Enables section 16(4)."
+          },
+          {
+            "name": "date_tolerance_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 0,
+              "description": "Date matching window tolerance in days",
+              "default": 30,
+              "title": "Date Tolerance Days"
+            },
+            "description": "Date matching window tolerance in days"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_start_reconciliation_job_endpoint_reconcile_jobs_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatusResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reconcile/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "reconcile"
+        ],
+        "summary": "Get Reconciliation Job Status Endpoint",
+        "description": "Query progress and execution status of a reconciliation background job.",
+        "operationId": "get_reconciliation_job_status_endpoint_reconcile_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatusResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reconcile/jobs/{job_id}/export-excel": {
+      "get": {
+        "tags": [
+          "reconcile"
+        ],
+        "summary": "Download Job Excel Endpoint",
+        "description": "Download the pre-generated Excel Reconciliation Pack for a completed job.",
+        "operationId": "download_job_excel_endpoint_reconcile_jobs__job_id__export_excel_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Multi-Tab Excel Reconciliation Pack (.xlsx)",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/check-invoice": {
+      "post": {
+        "tags": [
+          "invoice"
+        ],
+        "summary": "Check Invoice",
+        "operationId": "check_invoice_check_invoice_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/check-invoice/upload": {
+      "post": {
+        "tags": [
+          "invoice"
+        ],
+        "summary": "Check Invoice Upload",
+        "operationId": "check_invoice_upload_check_invoice_upload_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_check_invoice_upload_check_invoice_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/upload": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Upload Document",
+        "description": "Upload and ingest a multi-record document into Phase 1A Document Intelligence.",
+        "operationId": "upload_document_api_v1_documents_upload_post",
+        "parameters": [
+          {
+            "name": "doc_category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Doc Category"
+            }
+          },
+          {
+            "name": "X-Tenant-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_document_api_v1_documents_upload_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Get Document",
+        "description": "Retrieve document metadata and associated records for a tenant.",
+        "operationId": "get_document_api_v1_documents__document_id__get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "X-Tenant-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Document Api V1 Documents  Document Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/records/{record_id}": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Get Record Detail",
+        "description": "Retrieve detailed document record and all extracted candidate fields with bounding boxes.",
+        "operationId": "get_record_detail_api_v1_documents_records__record_id__get",
+        "parameters": [
+          {
+            "name": "record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Record Id"
+            }
+          },
+          {
+            "name": "X-Tenant-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Record Detail Api V1 Documents Records  Record Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/records/{record_id}/verify-candidate": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Verify Record Candidate",
+        "description": "Verify or override a candidate field with human correction audit.",
+        "operationId": "verify_record_candidate_api_v1_documents_records__record_id__verify_candidate_post",
+        "parameters": [
+          {
+            "name": "record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Record Id"
+            }
+          },
+          {
+            "name": "X-Tenant-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidateVerifyIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/records/{record_id}/sign-off": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Sign Off Document",
+        "description": "Sign off a verified document record (First eye of Four-Eyes workflow).",
+        "operationId": "sign_off_document_api_v1_documents_records__record_id__sign_off_post",
+        "parameters": [
+          {
+            "name": "record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Record Id"
+            }
+          },
+          {
+            "name": "X-Tenant-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentRecordOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/records/{record_id}/approve": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Approve Document",
+        "description": "Approve a signed-off document record (Second eye of Four-Eyes workflow).",
+        "operationId": "approve_document_api_v1_documents_records__record_id__approve_post",
+        "parameters": [
+          {
+            "name": "record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Record Id"
+            }
+          },
+          {
+            "name": "X-Tenant-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentRecordOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/canonical/promote/{record_id}": {
+      "post": {
+        "tags": [
+          "canonical"
+        ],
+        "summary": "Promote Record",
+        "description": "Promote an APPROVED DocumentRecord to an immutable CanonicalInvoice.",
+        "operationId": "promote_record_api_v1_canonical_promote__record_id__post",
+        "parameters": [
+          {
+            "name": "record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Record Id"
+            }
+          },
+          {
+            "name": "x-tenant-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanonicalPromotionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/canonical/{canonical_id}": {
+      "get": {
+        "tags": [
+          "canonical"
+        ],
+        "summary": "Get Canonical",
+        "description": "Retrieve full details of a CanonicalInvoice.",
+        "operationId": "get_canonical_api_v1_canonical__canonical_id__get",
+        "parameters": [
+          {
+            "name": "canonical_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Canonical Id"
+            }
+          },
+          {
+            "name": "x-tenant-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanonicalDetailsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/canonical/supersede": {
+      "post": {
+        "tags": [
+          "canonical"
+        ],
+        "summary": "Supersede Invoice",
+        "description": "Supersede an ACTIVE canonical invoice with a successor version.",
+        "operationId": "supersede_invoice_api_v1_canonical_supersede_post",
+        "parameters": [
+          {
+            "name": "x-tenant-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CanonicalSupersedeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanonicalInvoiceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/canonical/cdn/link": {
+      "post": {
+        "tags": [
+          "canonical"
+        ],
+        "summary": "Link Cdn",
+        "description": "Link a Credit or Debit Note to its parent original commercial invoice.",
+        "operationId": "link_cdn_api_v1_canonical_cdn_link_post",
+        "parameters": [
+          {
+            "name": "x-tenant-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditDebitNoteLinkRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditDebitNoteLinkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reconcile/review-actions": {
+      "post": {
+        "tags": [
+          "reconciliation-review"
+        ],
+        "summary": "Create Review Action Endpoint",
+        "description": "Record an auditable review decision for an invoice item.",
+        "operationId": "create_review_action_endpoint_api_v1_reconcile_review_actions_post",
+        "parameters": [
+          {
+            "name": "X-Tenant-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewActionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewActionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "reconciliation-review"
+        ],
+        "summary": "Get Review Actions Endpoint",
+        "description": "Retrieve all recorded review decisions for a tax period.",
+        "operationId": "get_review_actions_endpoint_api_v1_reconcile_review_actions_get",
+        "parameters": [
+          {
+            "name": "recipient_gstin",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Recipient Gstin"
+            }
+          },
+          {
+            "name": "return_period",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Return Period"
+            }
+          },
+          {
+            "name": "X-Tenant-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewActionOut"
+                  },
+                  "title": "Response Get Review Actions Endpoint Api V1 Reconcile Review Actions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reconcile/periods/{return_period}/lock": {
+      "post": {
+        "tags": [
+          "reconciliation-review"
+        ],
+        "summary": "Lock Period Endpoint",
+        "description": "Finalize and freeze Form GSTR-3B Table 4 returns for a tax period.",
+        "operationId": "lock_period_endpoint_api_v1_reconcile_periods__return_period__lock_post",
+        "parameters": [
+          {
+            "name": "return_period",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Return Period"
+            }
+          },
+          {
+            "name": "X-Tenant-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodLockCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodLockOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "reconciliation-review"
+        ],
+        "summary": "Get Period Lock Endpoint",
+        "description": "Check finalization lock status for a return period.",
+        "operationId": "get_period_lock_endpoint_api_v1_reconcile_periods__return_period__lock_get",
+        "parameters": [
+          {
+            "name": "return_period",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Return Period"
+            }
+          },
+          {
+            "name": "recipient_gstin",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Recipient Gstin"
+            }
+          },
+          {
+            "name": "X-Tenant-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PeriodLockOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Period Lock Endpoint Api V1 Reconcile Periods  Return Period  Lock Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reconcile/periods/{return_period}/unlock": {
+      "post": {
+        "tags": [
+          "reconciliation-review"
+        ],
+        "summary": "Unlock Period Endpoint",
+        "description": "Admin unlock of a finalized return period with mandatory justification.",
+        "operationId": "unlock_period_endpoint_api_v1_reconcile_periods__return_period__unlock_post",
+        "parameters": [
+          {
+            "name": "return_period",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Return Period"
+            }
+          },
+          {
+            "name": "X-Tenant-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodUnlockRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodLockOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/tds-194q": {
+      "post": {
+        "tags": [
+          "compliance"
+        ],
+        "summary": "Check Section 194Q Endpoint",
+        "description": "Evaluate inward purchase register invoices for Section 194Q TDS \u20b950 Lakhs threshold.",
+        "operationId": "check_section_194q_endpoint_api_v1_compliance_tds_194q_post",
+        "parameters": [
+          {
+            "name": "buyer_turnover_exceeds_10cr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Whether buyer gross sales exceeded INR 10 Cr in preceding FY",
+              "default": true,
+              "title": "Buyer Turnover Exceeds 10Cr"
+            },
+            "description": "Whether buyer gross sales exceeded INR 10 Cr in preceding FY"
+          },
+          {
+            "name": "financial_year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Specific financial year to evaluate (e.g. '2026-27')",
+              "title": "Financial Year"
+            },
+            "description": "Specific financial year to evaluate (e.g. '2026-27')"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_check_section_194q_endpoint_api_v1_compliance_tds_194q_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TdsTcsReportResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/vendor-notices": {
+      "post": {
+        "tags": [
+          "compliance"
+        ],
+        "summary": "Generate Vendor Notices Endpoint",
+        "description": "Generate formal legal demand notices for suppliers with GSTR-2B discrepancies.",
+        "operationId": "generate_vendor_notices_endpoint_api_v1_compliance_vendor_notices_post",
+        "parameters": [
+          {
+            "name": "tolerance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Amount tolerance in Rupees (default: 1.00)",
+              "default": "1.00",
+              "title": "Tolerance"
+            },
+            "description": "Amount tolerance in Rupees (default: 1.00)"
+          },
+          {
+            "name": "recipient_gstin",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Recipient GSTIN generating the notices",
+              "default": "29TESTG1234F1Z5",
+              "title": "Recipient Gstin"
+            },
+            "description": "Recipient GSTIN generating the notices"
+          },
+          {
+            "name": "recipient_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Recipient legal business name",
+              "default": "Corporate Enterprise Limited",
+              "title": "Recipient Name"
+            },
+            "description": "Recipient legal business name"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_generate_vendor_notices_endpoint_api_v1_compliance_vendor_notices_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorNoticesListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/vendor-notices/render-html": {
+      "post": {
+        "tags": [
+          "compliance"
+        ],
+        "summary": "Render Vendor Notice Html Endpoint",
+        "description": "Render printable statutory HTML notice for a single supplier.",
+        "operationId": "render_vendor_notice_html_endpoint_api_v1_compliance_vendor_notices_render_html_post",
+        "parameters": [
+          {
+            "name": "supplier_gstin",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Supplier GSTIN to render the notice for",
+              "title": "Supplier Gstin"
+            },
+            "description": "Supplier GSTIN to render the notice for"
+          },
+          {
+            "name": "tolerance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Amount tolerance in Rupees (default: 1.00)",
+              "default": "1.00",
+              "title": "Tolerance"
+            },
+            "description": "Amount tolerance in Rupees (default: 1.00)"
+          },
+          {
+            "name": "recipient_gstin",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Recipient GSTIN generating the notices",
+              "default": "29TESTG1234F1Z5",
+              "title": "Recipient Gstin"
+            },
+            "description": "Recipient GSTIN generating the notices"
+          },
+          {
+            "name": "recipient_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Recipient legal business name",
+              "default": "Corporate Enterprise Limited",
+              "title": "Recipient Name"
+            },
+            "description": "Recipient legal business name"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_render_vendor_notice_html_endpoint_api_v1_compliance_vendor_notices_render_html_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/ais-cross-recon": {
+      "post": {
+        "tags": [
+          "compliance"
+        ],
+        "summary": "Reconcile Ais Endpoint",
+        "description": "Cross-reconcile GST outward supplies against Income Tax Form 26AS / AIS data.",
+        "operationId": "reconcile_ais_endpoint_api_v1_compliance_ais_cross_recon_post",
+        "parameters": [
+          {
+            "name": "tolerance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Variance tolerance in Rupees (default: 100.00)",
+              "default": "100.00",
+              "title": "Tolerance"
+            },
+            "description": "Variance tolerance in Rupees (default: 100.00)"
+          },
+          {
+            "name": "financial_year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Financial Year to evaluate (e.g. '2026-27')",
+              "title": "Financial Year"
+            },
+            "description": "Financial Year to evaluate (e.g. '2026-27')"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_reconcile_ais_endpoint_api_v1_compliance_ais_cross_recon_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AisGstReconciliationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AisGstReconciliationResponse": {
+        "properties": {
+          "financial_year": {
+            "type": "string",
+            "title": "Financial Year"
+          },
+          "total_customers_analyzed": {
+            "type": "integer",
+            "title": "Total Customers Analyzed"
+          },
+          "matched_customers_count": {
+            "type": "integer",
+            "title": "Matched Customers Count"
+          },
+          "variance_customers_count": {
+            "type": "integer",
+            "title": "Variance Customers Count"
+          },
+          "total_gst_turnover": {
+            "type": "string",
+            "title": "Total Gst Turnover"
+          },
+          "total_ais_turnover": {
+            "type": "string",
+            "title": "Total Ais Turnover"
+          },
+          "net_variance": {
+            "type": "string",
+            "title": "Net Variance"
+          },
+          "high_risk_unreported_gst_exposure": {
+            "type": "string",
+            "title": "High Risk Unreported Gst Exposure"
+          },
+          "schedules": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerAisScheduleResponse"
+            },
+            "type": "array",
+            "title": "Schedules"
+          }
+        },
+        "type": "object",
+        "required": [
+          "financial_year",
+          "total_customers_analyzed",
+          "matched_customers_count",
+          "variance_customers_count",
+          "total_gst_turnover",
+          "total_ais_turnover",
+          "net_variance",
+          "high_risk_unreported_gst_exposure",
+          "schedules"
+        ],
+        "title": "AisGstReconciliationResponse"
+      },
+      "ApproveIn": {
+        "properties": {
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          },
+          "approval_reason": {
+            "type": "string",
+            "title": "Approval Reason",
+            "default": "Standard Approval"
+          }
+        },
+        "type": "object",
+        "title": "ApproveIn"
+      },
+      "AskRequest": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question",
+            "description": "3 to ASK_MAX_QUESTION_CHARS (1000) characters"
+          },
+          "top_k": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top K"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of",
+            "description": "Filter retrieval to provisions in force on this date (YYYY-MM-DD)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "AskRequest"
+      },
+      "AskResponse": {
+        "properties": {
+          "ask_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ask Id"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "generated",
+              "retrieval_only",
+              "no_results"
+            ],
+            "title": "Mode"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "refused": {
+            "type": "boolean",
+            "title": "Refused"
+          },
+          "partial": {
+            "type": "boolean",
+            "title": "Partial"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated"
+          },
+          "passages": {
+            "items": {
+              "$ref": "#/components/schemas/Passage"
+            },
+            "type": "array",
+            "title": "Passages"
+          },
+          "invalid_citations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Invalid Citations"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "timings_ms": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Timings Ms"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer",
+            "default": "Information, not tax advice."
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "sub_queries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sub Queries"
+          },
+          "citation_completeness": {
+            "type": "number",
+            "title": "Citation Completeness",
+            "default": 1.0
+          },
+          "uncited_claims": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Uncited Claims"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "answer",
+          "refused",
+          "partial",
+          "truncated",
+          "passages",
+          "invalid_citations",
+          "prompt_version",
+          "model",
+          "timings_ms"
+        ],
+        "title": "AskResponse"
+      },
+      "Body_check_invoice_upload_check_invoice_upload_post": {
+        "properties": {
+          "invoice_file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Invoice File",
+            "description": "PDF Invoice document"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoice_file"
+        ],
+        "title": "Body_check_invoice_upload_check_invoice_upload_post"
+      },
+      "Body_check_section_194q_endpoint_api_v1_compliance_tds_194q_post": {
+        "properties": {
+          "purchase_register": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Purchase Register",
+            "description": "Purchase Register file (.xlsx, .csv, or .json)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "purchase_register"
+        ],
+        "title": "Body_check_section_194q_endpoint_api_v1_compliance_tds_194q_post"
+      },
+      "Body_export_reconciliation_excel_endpoint_reconcile_export_excel_post": {
+        "properties": {
+          "purchase_register": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Purchase Register",
+            "description": "Your purchase register (XLSX, JSON, or CSV)"
+          },
+          "gstr2b": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Gstr2B",
+            "description": "GSTR-2B statement (JSON, XLSX, or CSV)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "purchase_register",
+          "gstr2b"
+        ],
+        "title": "Body_export_reconciliation_excel_endpoint_reconcile_export_excel_post"
+      },
+      "Body_generate_vendor_notices_endpoint_api_v1_compliance_vendor_notices_post": {
+        "properties": {
+          "purchase_register": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Purchase Register",
+            "description": "Purchase Register file (.xlsx, .csv, or .json)"
+          },
+          "gstr2b": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Gstr2B",
+            "description": "GSTR-2B Statement file (.xlsx, .csv, or .json)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "purchase_register",
+          "gstr2b"
+        ],
+        "title": "Body_generate_vendor_notices_endpoint_api_v1_compliance_vendor_notices_post"
+      },
+      "Body_reconcile_ais_endpoint_api_v1_compliance_ais_cross_recon_post": {
+        "properties": {
+          "gst_sales_register": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Gst Sales Register",
+            "description": "GST Sales/Outward Register file (.xlsx, .csv, or .json)"
+          },
+          "ais_statement": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Ais Statement",
+            "description": "Income Tax Form 26AS or AIS file (.json or .csv)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gst_sales_register",
+          "ais_statement"
+        ],
+        "title": "Body_reconcile_ais_endpoint_api_v1_compliance_ais_cross_recon_post"
+      },
+      "Body_reconcile_endpoint_reconcile_post": {
+        "properties": {
+          "purchase_register": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Purchase Register",
+            "description": "Your purchase register CSV"
+          },
+          "gstr2b": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Gstr2B",
+            "description": "GSTR-2B (B2B invoices) CSV"
+          }
+        },
+        "type": "object",
+        "required": [
+          "purchase_register",
+          "gstr2b"
+        ],
+        "title": "Body_reconcile_endpoint_reconcile_post"
+      },
+      "Body_render_vendor_notice_html_endpoint_api_v1_compliance_vendor_notices_render_html_post": {
+        "properties": {
+          "purchase_register": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Purchase Register",
+            "description": "Purchase Register file (.xlsx, .csv, or .json)"
+          },
+          "gstr2b": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Gstr2B",
+            "description": "GSTR-2B Statement file (.xlsx, .csv, or .json)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "purchase_register",
+          "gstr2b"
+        ],
+        "title": "Body_render_vendor_notice_html_endpoint_api_v1_compliance_vendor_notices_render_html_post"
+      },
+      "Body_start_reconciliation_job_endpoint_reconcile_jobs_post": {
+        "properties": {
+          "purchase_register": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Purchase Register",
+            "description": "Your purchase register"
+          },
+          "gstr2b": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Gstr2B",
+            "description": "GSTR-2B statement"
+          }
+        },
+        "type": "object",
+        "required": [
+          "purchase_register",
+          "gstr2b"
+        ],
+        "title": "Body_start_reconciliation_job_endpoint_reconcile_jobs_post"
+      },
+      "Body_upload_document_api_v1_documents_upload_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_document_api_v1_documents_upload_post"
+      },
+      "CandidateOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "field_name": {
+            "type": "string",
+            "title": "Field Name"
+          },
+          "raw_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Value"
+          },
+          "normalized_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normalized Value"
+          },
+          "confidence": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Confidence"
+          },
+          "page_number": {
+            "type": "integer",
+            "title": "Page Number"
+          },
+          "bounding_box": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bounding Box"
+          },
+          "source_coordinate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Coordinate"
+          },
+          "ocr_source": {
+            "type": "string",
+            "title": "Ocr Source"
+          },
+          "verification_decision": {
+            "type": "string",
+            "title": "Verification Decision"
+          },
+          "verification_decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Decided By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "field_name",
+          "raw_value",
+          "normalized_value",
+          "confidence",
+          "page_number",
+          "bounding_box",
+          "source_coordinate",
+          "ocr_source",
+          "verification_decision",
+          "verification_decided_by"
+        ],
+        "title": "CandidateOut"
+      },
+      "CandidateVerifyIn": {
+        "properties": {
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Candidate Id"
+          },
+          "decision": {
+            "type": "string",
+            "title": "Decision"
+          },
+          "override_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override Value"
+          },
+          "correction_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correction Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "candidate_id",
+          "decision"
+        ],
+        "title": "CandidateVerifyIn"
+      },
+      "CanonicalDetailsOut": {
+        "properties": {
+          "invoice": {
+            "$ref": "#/components/schemas/CanonicalInvoiceOut"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CanonicalLineOut"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "tax_summaries": {
+            "items": {
+              "$ref": "#/components/schemas/CanonicalTaxSummaryOut"
+            },
+            "type": "array",
+            "title": "Tax Summaries"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/CanonicalEventOut"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "cdn_links": {
+            "items": {
+              "$ref": "#/components/schemas/CreditDebitNoteLinkOut"
+            },
+            "type": "array",
+            "title": "Cdn Links"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoice",
+          "lines",
+          "tax_summaries",
+          "events",
+          "cdn_links"
+        ],
+        "title": "CanonicalDetailsOut"
+      },
+      "CanonicalEventOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "event_type": {
+            "type": "string",
+            "title": "Event Type"
+          },
+          "performed_by": {
+            "type": "string",
+            "title": "Performed By"
+          },
+          "event_payload": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Event Payload"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "event_type",
+          "performed_by",
+          "event_payload",
+          "timestamp"
+        ],
+        "title": "CanonicalEventOut"
+      },
+      "CanonicalInvoiceOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "tenant_id": {
+            "type": "string",
+            "title": "Tenant Id"
+          },
+          "source_record_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Record Id"
+          },
+          "doc_type": {
+            "type": "string",
+            "title": "Doc Type"
+          },
+          "supplier_gstin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Gstin"
+          },
+          "recipient_gstin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Gstin"
+          },
+          "invoice_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
+          },
+          "invoice_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Date"
+          },
+          "financial_year": {
+            "type": "string",
+            "title": "Financial Year"
+          },
+          "foreign_currency_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Foreign Currency Code"
+          },
+          "foreign_currency_amount": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Foreign Currency Amount"
+          },
+          "exchange_rate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exchange Rate"
+          },
+          "port_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Port Code"
+          },
+          "boe_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boe Number"
+          },
+          "boe_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boe Date"
+          },
+          "assessable_value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessable Value"
+          },
+          "basic_customs_duty": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Basic Customs Duty"
+          },
+          "social_welfare_surcharge": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Social Welfare Surcharge"
+          },
+          "customs_igst": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Customs Igst"
+          },
+          "customs_compensation_cess": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Customs Compensation Cess"
+          },
+          "total_customs_duty_payable": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Customs Duty Payable"
+          },
+          "place_of_supply": {
+            "type": "string",
+            "title": "Place Of Supply"
+          },
+          "taxability": {
+            "type": "string",
+            "title": "Taxability"
+          },
+          "liability_mechanism": {
+            "type": "string",
+            "title": "Liability Mechanism"
+          },
+          "taxable_value": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Taxable Value"
+          },
+          "cgst": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cgst"
+          },
+          "sgst": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sgst"
+          },
+          "utgst": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Utgst"
+          },
+          "igst": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Igst"
+          },
+          "cess": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cess"
+          },
+          "round_off": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Round Off"
+          },
+          "invoice_total": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Invoice Total"
+          },
+          "version_number": {
+            "type": "integer",
+            "title": "Version Number"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "superseded_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By"
+          },
+          "promoted_by": {
+            "type": "string",
+            "title": "Promoted By"
+          },
+          "promoted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Promoted At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tenant_id",
+          "source_record_id",
+          "doc_type",
+          "supplier_gstin",
+          "recipient_gstin",
+          "invoice_number",
+          "invoice_date",
+          "financial_year",
+          "foreign_currency_code",
+          "foreign_currency_amount",
+          "exchange_rate",
+          "port_code",
+          "boe_number",
+          "boe_date",
+          "assessable_value",
+          "basic_customs_duty",
+          "social_welfare_surcharge",
+          "customs_igst",
+          "customs_compensation_cess",
+          "total_customs_duty_payable",
+          "place_of_supply",
+          "taxability",
+          "liability_mechanism",
+          "taxable_value",
+          "cgst",
+          "sgst",
+          "utgst",
+          "igst",
+          "cess",
+          "round_off",
+          "invoice_total",
+          "version_number",
+          "status",
+          "superseded_by",
+          "promoted_by",
+          "promoted_at"
+        ],
+        "title": "CanonicalInvoiceOut"
+      },
+      "CanonicalLineOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "line_number": {
+            "type": "integer",
+            "title": "Line Number"
+          },
+          "hsn_sac": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hsn Sac"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "taxable_value": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Taxable Value"
+          },
+          "tax_rate": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Tax Rate"
+          },
+          "cgst": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cgst"
+          },
+          "sgst": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sgst"
+          },
+          "utgst": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Utgst"
+          },
+          "igst": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Igst"
+          },
+          "cess": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cess"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "line_number",
+          "hsn_sac",
+          "description",
+          "quantity",
+          "unit_price",
+          "taxable_value",
+          "tax_rate",
+          "cgst",
+          "sgst",
+          "utgst",
+          "igst",
+          "cess"
+        ],
+        "title": "CanonicalLineOut"
+      },
+      "CanonicalPromotionResponse": {
+        "properties": {
+          "canonical_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canonical Id"
+          },
+          "promotion_status": {
+            "type": "string",
+            "title": "Promotion Status"
+          },
+          "conflict_canonical_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conflict Canonical Id"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "canonical_id",
+          "promotion_status",
+          "conflict_canonical_id",
+          "message"
+        ],
+        "title": "CanonicalPromotionResponse"
+      },
+      "CanonicalSupersedeRequest": {
+        "properties": {
+          "old_canonical_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Old Canonical Id"
+          },
+          "new_canonical_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "New Canonical Id"
+          },
+          "change_reason": {
+            "type": "string",
+            "title": "Change Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "old_canonical_id",
+          "new_canonical_id",
+          "change_reason"
+        ],
+        "title": "CanonicalSupersedeRequest"
+      },
+      "CanonicalTaxSummaryOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "tax_rate": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Tax Rate"
+          },
+          "taxable_value": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Taxable Value"
+          },
+          "cgst": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cgst"
+          },
+          "sgst": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sgst"
+          },
+          "utgst": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Utgst"
+          },
+          "igst": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Igst"
+          },
+          "cess": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cess"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tax_rate",
+          "taxable_value",
+          "cgst",
+          "sgst",
+          "utgst",
+          "igst",
+          "cess"
+        ],
+        "title": "CanonicalTaxSummaryOut"
+      },
+      "CheckResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckResult"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "unverified_rules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unverified Rules"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer",
+            "default": "Format and arithmetic checks only, not tax advice. Tax rates are not checked. A pass does not establish the legally correct place of supply, the applicable rate, ITC eligibility, or that a GSTIN is actively registered on the portal."
+          },
+          "extracted_invoice": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extracted Invoice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "checks",
+          "unverified_rules"
+        ],
+        "title": "CheckResponse"
+      },
+      "CheckResult": {
+        "properties": {
+          "rule": {
+            "type": "string",
+            "title": "Rule"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule",
+          "ok",
+          "message",
+          "verified"
+        ],
+        "title": "CheckResult"
+      },
+      "CreditDebitNoteLinkOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "note_canonical_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Note Canonical Id"
+          },
+          "original_canonical_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Canonical Id"
+          },
+          "original_invoice_number": {
+            "type": "string",
+            "title": "Original Invoice Number"
+          },
+          "original_invoice_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Invoice Date"
+          },
+          "original_supplier_gstin": {
+            "type": "string",
+            "title": "Original Supplier Gstin"
+          },
+          "reason_code": {
+            "type": "string",
+            "title": "Reason Code"
+          },
+          "match_status": {
+            "type": "string",
+            "title": "Match Status"
+          },
+          "matched_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched By"
+          },
+          "matched_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "note_canonical_id",
+          "original_canonical_id",
+          "original_invoice_number",
+          "original_invoice_date",
+          "original_supplier_gstin",
+          "reason_code",
+          "match_status",
+          "matched_by",
+          "matched_at"
+        ],
+        "title": "CreditDebitNoteLinkOut"
+      },
+      "CreditDebitNoteLinkRequest": {
+        "properties": {
+          "note_canonical_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Note Canonical Id"
+          },
+          "original_invoice_number": {
+            "type": "string",
+            "title": "Original Invoice Number"
+          },
+          "original_supplier_gstin": {
+            "type": "string",
+            "title": "Original Supplier Gstin"
+          },
+          "reason_code": {
+            "type": "string",
+            "title": "Reason Code"
+          },
+          "original_canonical_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Canonical Id"
+          },
+          "original_invoice_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Invoice Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "note_canonical_id",
+          "original_invoice_number",
+          "original_supplier_gstin",
+          "reason_code"
+        ],
+        "title": "CreditDebitNoteLinkRequest"
+      },
+      "CustomerAisScheduleResponse": {
+        "properties": {
+          "customer_pan": {
+            "type": "string",
+            "title": "Customer Pan"
+          },
+          "customer_name": {
+            "type": "string",
+            "title": "Customer Name"
+          },
+          "gstins": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gstins"
+          },
+          "financial_year": {
+            "type": "string",
+            "title": "Financial Year"
+          },
+          "gst_taxable_turnover": {
+            "type": "string",
+            "title": "Gst Taxable Turnover"
+          },
+          "gst_invoices_count": {
+            "type": "integer",
+            "title": "Gst Invoices Count"
+          },
+          "ais_reported_turnover": {
+            "type": "string",
+            "title": "Ais Reported Turnover"
+          },
+          "ais_transactions_count": {
+            "type": "integer",
+            "title": "Ais Transactions Count"
+          },
+          "total_tds_deducted": {
+            "type": "string",
+            "title": "Total Tds Deducted"
+          },
+          "variance_amount": {
+            "type": "string",
+            "title": "Variance Amount"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "audit_risk_level": {
+            "type": "string",
+            "title": "Audit Risk Level"
+          },
+          "statutory_explanation": {
+            "type": "string",
+            "title": "Statutory Explanation"
+          },
+          "recommended_action": {
+            "type": "string",
+            "title": "Recommended Action"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_pan",
+          "customer_name",
+          "gstins",
+          "financial_year",
+          "gst_taxable_turnover",
+          "gst_invoices_count",
+          "ais_reported_turnover",
+          "ais_transactions_count",
+          "total_tds_deducted",
+          "variance_amount",
+          "status",
+          "audit_risk_level",
+          "statutory_explanation",
+          "recommended_action"
+        ],
+        "title": "CustomerAisScheduleResponse"
+      },
+      "DependencyStatus": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "latency_ms": {
+            "type": "number",
+            "title": "Latency Ms"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "latency_ms"
+        ],
+        "title": "DependencyStatus"
+      },
+      "DocumentRecordOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "record_category": {
+            "type": "string",
+            "title": "Record Category"
+          },
+          "processing_status": {
+            "type": "string",
+            "title": "Processing Status"
+          },
+          "financial_year": {
+            "type": "string",
+            "title": "Financial Year"
+          },
+          "supplier_gstin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Gstin"
+          },
+          "recipient_gstin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Gstin"
+          },
+          "invoice_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
+          },
+          "invoice_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Date"
+          },
+          "place_of_supply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Of Supply"
+          },
+          "taxable_value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxable Value"
+          },
+          "cgst": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cgst"
+          },
+          "sgst": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sgst"
+          },
+          "utgst": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utgst"
+          },
+          "igst": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Igst"
+          },
+          "cess": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cess"
+          },
+          "invoice_total": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Total"
+          },
+          "boe_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boe Number"
+          },
+          "boe_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boe Date"
+          },
+          "port_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Port Code"
+          },
+          "assessable_value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessable Value"
+          },
+          "basic_customs_duty": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basic Customs Duty"
+          },
+          "social_welfare_surcharge": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Social Welfare Surcharge"
+          },
+          "total_customs_duty_payable": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Customs Duty Payable"
+          },
+          "overall_confidence": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall Confidence"
+          },
+          "signed_off_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed Off By"
+          },
+          "signed_off_at": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed Off At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "approved_at": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "boe_total_provenance_verified": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boe Total Provenance Verified"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "record_category",
+          "processing_status",
+          "financial_year",
+          "supplier_gstin",
+          "recipient_gstin",
+          "invoice_number",
+          "invoice_date",
+          "place_of_supply",
+          "taxable_value",
+          "cgst",
+          "sgst",
+          "utgst",
+          "igst",
+          "cess",
+          "invoice_total",
+          "boe_number",
+          "boe_date",
+          "port_code",
+          "assessable_value",
+          "basic_customs_duty",
+          "social_welfare_surcharge",
+          "total_customs_duty_payable",
+          "overall_confidence",
+          "signed_off_by",
+          "signed_off_at",
+          "approved_by",
+          "approved_at",
+          "boe_total_provenance_verified"
+        ],
+        "title": "DocumentRecordOut"
+      },
+      "DraftGSTR3BResponse": {
+        "properties": {
+          "a5_all_other_itc": {
+            "$ref": "#/components/schemas/Table4RowResponse"
+          },
+          "b1_permanent_reversals": {
+            "$ref": "#/components/schemas/Table4RowResponse"
+          },
+          "b2_temporary_reversals": {
+            "$ref": "#/components/schemas/Table4RowResponse"
+          },
+          "c_net_itc": {
+            "$ref": "#/components/schemas/Table4RowResponse"
+          },
+          "d1_reclaimed": {
+            "$ref": "#/components/schemas/Table4RowResponse"
+          },
+          "d2_ineligible": {
+            "$ref": "#/components/schemas/Table4RowResponse"
+          },
+          "a1_import_goods": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Table4RowResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "a2_import_sez": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Table4RowResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "a4_isd_credit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Table4RowResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Table4RowResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "restrictions": {
+            "items": {
+              "$ref": "#/components/schemas/RestrictionResponse"
+            },
+            "type": "array",
+            "title": "Restrictions"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "a5_all_other_itc",
+          "b1_permanent_reversals",
+          "b2_temporary_reversals",
+          "c_net_itc",
+          "d1_reclaimed",
+          "d2_ineligible",
+          "disclaimer"
+        ],
+        "title": "DraftGSTR3BResponse",
+        "description": "Draft Form GSTR-3B Table 4 (Eligible ITC) response model.\n\nCompiles Table 4 rows from reconciliation results following the CBIC Circular\n170 row mapping. `tax` is exact to paise; `tax_rupees` is the section 170\nnearest-rupee presentation of the same row.\nNote: Outward supplies (Table 3.1, 3.2), reverse charge inward (Table 4(A)(3)),\nand interest/late fees (Table 5.1) are outside current implemented scope."
+      },
+      "ExplanationResponse": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "gstr3b_row": {
+            "type": "string",
+            "title": "Gstr3B Row"
+          },
+          "citation": {
+            "type": "string",
+            "title": "Citation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "explanation",
+          "action",
+          "gstr3b_row",
+          "citation"
+        ],
+        "title": "ExplanationResponse"
+      },
+      "FeedbackRequest": {
+        "properties": {
+          "ask_id": {
+            "type": "integer",
+            "title": "Ask Id"
+          },
+          "rating": {
+            "type": "integer",
+            "enum": [
+              1,
+              -1
+            ],
+            "title": "Rating"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ask_id",
+          "rating"
+        ],
+        "title": "FeedbackRequest"
+      },
+      "FeedbackResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "FeedbackResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "InvoiceRequest": {
+        "properties": {
+          "supplier_gstin": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Supplier Gstin"
+          },
+          "recipient_gstin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Gstin"
+          },
+          "invoice_no": {
+            "type": "string",
+            "maxLength": 50,
+            "title": "Invoice No"
+          },
+          "invoice_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Invoice Date"
+          },
+          "place_of_supply": {
+            "type": "string",
+            "maxLength": 5,
+            "title": "Place Of Supply",
+            "description": "Two-digit state code, e.g. 29"
+          },
+          "taxable_value": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,13}|(?=[\\d.]{1,16}0*$)\\d{0,13}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Taxable Value"
+          },
+          "igst": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,13}|(?=[\\d.]{1,16}0*$)\\d{0,13}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Igst",
+            "default": "0"
+          },
+          "cgst": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,13}|(?=[\\d.]{1,16}0*$)\\d{0,13}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Cgst",
+            "default": "0"
+          },
+          "sgst": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,13}|(?=[\\d.]{1,16}0*$)\\d{0,13}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Sgst",
+            "default": "0"
+          },
+          "invoice_total": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,13}|(?=[\\d.]{1,16}0*$)\\d{0,13}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Invoice Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "supplier_gstin",
+          "invoice_no",
+          "invoice_date",
+          "place_of_supply",
+          "taxable_value",
+          "invoice_total"
+        ],
+        "title": "InvoiceRequest"
+      },
+      "InvoiceResult": {
+        "properties": {
+          "books_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Books Id"
+          },
+          "gstr2b_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gstr2B Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "supplier_gstin": {
+            "type": "string",
+            "title": "Supplier Gstin"
+          },
+          "invoice_no": {
+            "type": "string",
+            "title": "Invoice No"
+          },
+          "total_tax": {
+            "type": "string",
+            "title": "Total Tax"
+          },
+          "details": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Details"
+          },
+          "confidence": {
+            "type": "string",
+            "title": "Confidence",
+            "default": "1.0000"
+          }
+        },
+        "type": "object",
+        "required": [
+          "books_id",
+          "gstr2b_id",
+          "label",
+          "supplier_gstin",
+          "invoice_no",
+          "total_tax",
+          "details"
+        ],
+        "title": "InvoiceResult"
+      },
+      "JobStatusResponse": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "progress_pct": {
+            "type": "integer",
+            "title": "Progress Pct"
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage"
+          },
+          "books_count": {
+            "type": "integer",
+            "title": "Books Count",
+            "default": 0
+          },
+          "gstr2b_count": {
+            "type": "integer",
+            "title": "Gstr2B Count",
+            "default": 0
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Summary"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "status",
+          "progress_pct",
+          "stage"
+        ],
+        "title": "JobStatusResponse"
+      },
+      "Liveness": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version"
+        ],
+        "title": "Liveness"
+      },
+      "NoticeItemResponse": {
+        "properties": {
+          "invoice_no": {
+            "type": "string",
+            "title": "Invoice No"
+          },
+          "invoice_date": {
+            "type": "string",
+            "title": "Invoice Date"
+          },
+          "taxable_value": {
+            "type": "string",
+            "title": "Taxable Value"
+          },
+          "books_tax": {
+            "type": "string",
+            "title": "Books Tax"
+          },
+          "gstr2b_tax": {
+            "type": "string",
+            "title": "Gstr2B Tax"
+          },
+          "tax_at_risk": {
+            "type": "string",
+            "title": "Tax At Risk"
+          },
+          "discrepancy_type": {
+            "type": "string",
+            "title": "Discrepancy Type"
+          },
+          "variance_details": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Variance Details"
+          },
+          "section_16_4_cutoff": {
+            "type": "string",
+            "title": "Section 16 4 Cutoff"
+          },
+          "days_to_cutoff": {
+            "type": "integer",
+            "title": "Days To Cutoff"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoice_no",
+          "invoice_date",
+          "taxable_value",
+          "books_tax",
+          "gstr2b_tax",
+          "tax_at_risk",
+          "discrepancy_type",
+          "variance_details",
+          "section_16_4_cutoff",
+          "days_to_cutoff"
+        ],
+        "title": "NoticeItemResponse"
+      },
+      "Passage": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "doc_id": {
+            "type": "string",
+            "title": "Doc Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "vector_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector Rank"
+          },
+          "keyword_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyword Rank"
+          },
+          "rerank_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rerank Score"
+          },
+          "cited": {
+            "type": "boolean",
+            "title": "Cited"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ref",
+          "doc_id",
+          "title",
+          "source_url",
+          "section",
+          "score",
+          "vector_rank",
+          "keyword_rank",
+          "rerank_score",
+          "cited",
+          "text"
+        ],
+        "title": "Passage"
+      },
+      "PeriodLockCreate": {
+        "properties": {
+          "recipient_gstin": {
+            "type": "string",
+            "title": "Recipient Gstin"
+          },
+          "gstr3b_snapshot": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Gstr3B Snapshot"
+          },
+          "reconciliation_summary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Reconciliation Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipient_gstin",
+          "gstr3b_snapshot",
+          "reconciliation_summary"
+        ],
+        "title": "PeriodLockCreate"
+      },
+      "PeriodLockOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "tenant_id": {
+            "type": "string",
+            "title": "Tenant Id"
+          },
+          "recipient_gstin": {
+            "type": "string",
+            "title": "Recipient Gstin"
+          },
+          "return_period": {
+            "type": "string",
+            "title": "Return Period"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "gstr3b_snapshot": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Gstr3B Snapshot"
+          },
+          "reconciliation_summary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Reconciliation Summary"
+          },
+          "excel_pack_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excel Pack Hash"
+          },
+          "locked_by": {
+            "type": "string",
+            "title": "Locked By"
+          },
+          "locked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Locked At"
+          },
+          "unlocked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unlocked By"
+          },
+          "unlocked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unlocked At"
+          },
+          "unlock_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unlock Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tenant_id",
+          "recipient_gstin",
+          "return_period",
+          "status",
+          "gstr3b_snapshot",
+          "reconciliation_summary",
+          "excel_pack_hash",
+          "locked_by",
+          "locked_at",
+          "unlocked_by",
+          "unlocked_at",
+          "unlock_reason"
+        ],
+        "title": "PeriodLockOut"
+      },
+      "PeriodUnlockRequest": {
+        "properties": {
+          "recipient_gstin": {
+            "type": "string",
+            "title": "Recipient Gstin"
+          },
+          "unlock_reason": {
+            "type": "string",
+            "title": "Unlock Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipient_gstin",
+          "unlock_reason"
+        ],
+        "title": "PeriodUnlockRequest"
+      },
+      "Readiness": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "corpus_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corpus Date"
+          },
+          "corpus_freshness_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corpus Freshness Days"
+          },
+          "checks": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DependencyStatus"
+            },
+            "type": "object",
+            "title": "Checks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "checks"
+        ],
+        "title": "Readiness"
+      },
+      "ReconcileResponse": {
+        "properties": {
+          "tolerance_rupees": {
+            "type": "string",
+            "title": "Tolerance Rupees"
+          },
+          "books_rows": {
+            "type": "integer",
+            "title": "Books Rows"
+          },
+          "gstr2b_rows": {
+            "type": "integer",
+            "title": "Gstr2B Rows"
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Summary"
+          },
+          "tax_by_label": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Tax By Label"
+          },
+          "explanations": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ExplanationResponse"
+            },
+            "type": "object",
+            "title": "Explanations"
+          },
+          "draft_3b": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftGSTR3BResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ignored_columns": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Ignored Columns"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceResult"
+            },
+            "type": "array",
+            "title": "Results"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer",
+            "default": "Reconciliation aid, not tax advice. Check results before filing."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tolerance_rupees",
+          "books_rows",
+          "gstr2b_rows",
+          "summary",
+          "tax_by_label",
+          "results"
+        ],
+        "title": "ReconcileResponse"
+      },
+      "RestrictionResponse": {
+        "properties": {
+          "row_id": {
+            "type": "string",
+            "title": "Row Id"
+          },
+          "basis": {
+            "type": "string",
+            "title": "Basis"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "tax": {
+            "$ref": "#/components/schemas/TaxBreakdownResponse"
+          },
+          "verification": {
+            "type": "string",
+            "title": "Verification"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row_id",
+          "basis",
+          "status",
+          "detail",
+          "tax",
+          "verification"
+        ],
+        "title": "RestrictionResponse"
+      },
+      "ReviewActionCreate": {
+        "properties": {
+          "recipient_gstin": {
+            "type": "string",
+            "title": "Recipient Gstin"
+          },
+          "return_period": {
+            "type": "string",
+            "title": "Return Period"
+          },
+          "supplier_gstin": {
+            "type": "string",
+            "title": "Supplier Gstin"
+          },
+          "invoice_number": {
+            "type": "string",
+            "title": "Invoice Number"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "rationale": {
+            "type": "string",
+            "title": "Rationale"
+          },
+          "taxable_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Taxable Value",
+            "default": "0.00"
+          },
+          "tax_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Tax Amount",
+            "default": "0.00"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipient_gstin",
+          "return_period",
+          "supplier_gstin",
+          "invoice_number",
+          "action",
+          "rationale"
+        ],
+        "title": "ReviewActionCreate"
+      },
+      "ReviewActionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "tenant_id": {
+            "type": "string",
+            "title": "Tenant Id"
+          },
+          "recipient_gstin": {
+            "type": "string",
+            "title": "Recipient Gstin"
+          },
+          "return_period": {
+            "type": "string",
+            "title": "Return Period"
+          },
+          "supplier_gstin": {
+            "type": "string",
+            "title": "Supplier Gstin"
+          },
+          "invoice_number": {
+            "type": "string",
+            "title": "Invoice Number"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "rationale": {
+            "type": "string",
+            "title": "Rationale"
+          },
+          "taxable_value": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Taxable Value"
+          },
+          "tax_amount": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Tax Amount"
+          },
+          "gstr3b_target_row": {
+            "type": "string",
+            "title": "Gstr3B Target Row"
+          },
+          "reviewed_by": {
+            "type": "string",
+            "title": "Reviewed By"
+          },
+          "reviewed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reviewed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tenant_id",
+          "recipient_gstin",
+          "return_period",
+          "supplier_gstin",
+          "invoice_number",
+          "action",
+          "rationale",
+          "taxable_value",
+          "tax_amount",
+          "gstr3b_target_row",
+          "reviewed_by",
+          "reviewed_at"
+        ],
+        "title": "ReviewActionOut"
+      },
+      "SupplierTdsResponse": {
+        "properties": {
+          "financial_year": {
+            "type": "string",
+            "title": "Financial Year"
+          },
+          "supplier_pan": {
+            "type": "string",
+            "title": "Supplier Pan"
+          },
+          "supplier_name": {
+            "type": "string",
+            "title": "Supplier Name"
+          },
+          "gstins": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gstins"
+          },
+          "invoice_count": {
+            "type": "integer",
+            "title": "Invoice Count"
+          },
+          "total_taxable_value": {
+            "type": "string",
+            "title": "Total Taxable Value"
+          },
+          "total_tax_amount": {
+            "type": "string",
+            "title": "Total Tax Amount"
+          },
+          "total_invoice_value": {
+            "type": "string",
+            "title": "Total Invoice Value"
+          },
+          "threshold_limit": {
+            "type": "string",
+            "title": "Threshold Limit"
+          },
+          "threshold_breached": {
+            "type": "boolean",
+            "title": "Threshold Breached"
+          },
+          "excess_over_threshold": {
+            "type": "string",
+            "title": "Excess Over Threshold"
+          },
+          "tds_rate": {
+            "type": "string",
+            "title": "Tds Rate"
+          },
+          "mandatory_tds_amount": {
+            "type": "string",
+            "title": "Mandatory Tds Amount"
+          },
+          "pan_valid": {
+            "type": "boolean",
+            "title": "Pan Valid"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "action_required": {
+            "type": "string",
+            "title": "Action Required"
+          },
+          "tcs_206c1h_applicable": {
+            "type": "boolean",
+            "title": "Tcs 206C1H Applicable"
+          },
+          "conflict_note": {
+            "type": "string",
+            "title": "Conflict Note"
+          },
+          "invoice_numbers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Invoice Numbers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "financial_year",
+          "supplier_pan",
+          "supplier_name",
+          "gstins",
+          "invoice_count",
+          "total_taxable_value",
+          "total_tax_amount",
+          "total_invoice_value",
+          "threshold_limit",
+          "threshold_breached",
+          "excess_over_threshold",
+          "tds_rate",
+          "mandatory_tds_amount",
+          "pan_valid",
+          "status",
+          "action_required",
+          "tcs_206c1h_applicable",
+          "conflict_note",
+          "invoice_numbers"
+        ],
+        "title": "SupplierTdsResponse"
+      },
+      "Table4RowResponse": {
+        "properties": {
+          "row_key": {
+            "type": "string",
+            "title": "Row Key"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "tax": {
+            "$ref": "#/components/schemas/TaxBreakdownResponse"
+          },
+          "invoice_count": {
+            "type": "integer",
+            "title": "Invoice Count"
+          },
+          "invoice_refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Invoice Refs"
+          },
+          "tax_rupees": {
+            "$ref": "#/components/schemas/TaxBreakdownResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row_key",
+          "description",
+          "tax",
+          "invoice_count",
+          "invoice_refs",
+          "tax_rupees"
+        ],
+        "title": "Table4RowResponse"
+      },
+      "TaxBreakdownResponse": {
+        "properties": {
+          "igst": {
+            "type": "string",
+            "title": "Igst"
+          },
+          "cgst": {
+            "type": "string",
+            "title": "Cgst"
+          },
+          "sgst": {
+            "type": "string",
+            "title": "Sgst"
+          },
+          "cess": {
+            "type": "string",
+            "title": "Cess"
+          },
+          "total": {
+            "type": "string",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "igst",
+          "cgst",
+          "sgst",
+          "cess",
+          "total"
+        ],
+        "title": "TaxBreakdownResponse"
+      },
+      "TdsTcsReportResponse": {
+        "properties": {
+          "financial_year": {
+            "type": "string",
+            "title": "Financial Year"
+          },
+          "total_suppliers_analyzed": {
+            "type": "integer",
+            "title": "Total Suppliers Analyzed"
+          },
+          "suppliers_breaching_threshold": {
+            "type": "integer",
+            "title": "Suppliers Breaching Threshold"
+          },
+          "total_turnover_analyzed": {
+            "type": "string",
+            "title": "Total Turnover Analyzed"
+          },
+          "total_excess_subject_to_tds": {
+            "type": "string",
+            "title": "Total Excess Subject To Tds"
+          },
+          "total_mandatory_tds_liability": {
+            "type": "string",
+            "title": "Total Mandatory Tds Liability"
+          },
+          "buyer_turnover_exceeds_10cr": {
+            "type": "boolean",
+            "title": "Buyer Turnover Exceeds 10Cr"
+          },
+          "supplier_summaries": {
+            "items": {
+              "$ref": "#/components/schemas/SupplierTdsResponse"
+            },
+            "type": "array",
+            "title": "Supplier Summaries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "financial_year",
+          "total_suppliers_analyzed",
+          "suppliers_breaching_threshold",
+          "total_turnover_analyzed",
+          "total_excess_subject_to_tds",
+          "total_mandatory_tds_liability",
+          "buyer_turnover_exceeds_10cr",
+          "supplier_summaries"
+        ],
+        "title": "TdsTcsReportResponse"
+      },
+      "UploadResponse": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "file_hash_sha256": {
+            "type": "string",
+            "title": "File Hash Sha256"
+          },
+          "mime_type": {
+            "type": "string",
+            "title": "Mime Type"
+          },
+          "byte_size": {
+            "type": "integer",
+            "title": "Byte Size"
+          },
+          "doc_category": {
+            "type": "string",
+            "title": "Doc Category"
+          },
+          "record_count": {
+            "type": "integer",
+            "title": "Record Count"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentRecordOut"
+            },
+            "type": "array",
+            "title": "Records"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "file_name",
+          "file_hash_sha256",
+          "mime_type",
+          "byte_size",
+          "doc_category",
+          "record_count",
+          "records"
+        ],
+        "title": "UploadResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VendorNoticeResponse": {
+        "properties": {
+          "notice_reference": {
+            "type": "string",
+            "title": "Notice Reference"
+          },
+          "notice_date": {
+            "type": "string",
+            "title": "Notice Date"
+          },
+          "recipient_name": {
+            "type": "string",
+            "title": "Recipient Name"
+          },
+          "recipient_gstin": {
+            "type": "string",
+            "title": "Recipient Gstin"
+          },
+          "supplier_name": {
+            "type": "string",
+            "title": "Supplier Name"
+          },
+          "supplier_gstin": {
+            "type": "string",
+            "title": "Supplier Gstin"
+          },
+          "financial_year": {
+            "type": "string",
+            "title": "Financial Year"
+          },
+          "total_invoices_affected": {
+            "type": "integer",
+            "title": "Total Invoices Affected"
+          },
+          "total_taxable_value": {
+            "type": "string",
+            "title": "Total Taxable Value"
+          },
+          "total_tax_at_risk": {
+            "type": "string",
+            "title": "Total Tax At Risk"
+          },
+          "nearest_cutoff_date": {
+            "type": "string",
+            "title": "Nearest Cutoff Date"
+          },
+          "minimum_days_remaining": {
+            "type": "integer",
+            "title": "Minimum Days Remaining"
+          },
+          "urgency_level": {
+            "type": "string",
+            "title": "Urgency Level"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NoticeItemResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "notice_text": {
+            "type": "string",
+            "title": "Notice Text"
+          },
+          "notice_html": {
+            "type": "string",
+            "title": "Notice Html"
+          }
+        },
+        "type": "object",
+        "required": [
+          "notice_reference",
+          "notice_date",
+          "recipient_name",
+          "recipient_gstin",
+          "supplier_name",
+          "supplier_gstin",
+          "financial_year",
+          "total_invoices_affected",
+          "total_taxable_value",
+          "total_tax_at_risk",
+          "nearest_cutoff_date",
+          "minimum_days_remaining",
+          "urgency_level",
+          "items",
+          "notice_text",
+          "notice_html"
+        ],
+        "title": "VendorNoticeResponse"
+      },
+      "VendorNoticesListResponse": {
+        "properties": {
+          "total_notices_generated": {
+            "type": "integer",
+            "title": "Total Notices Generated"
+          },
+          "total_invoices_at_risk": {
+            "type": "integer",
+            "title": "Total Invoices At Risk"
+          },
+          "total_tax_at_risk": {
+            "type": "string",
+            "title": "Total Tax At Risk"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/VendorNoticeResponse"
+            },
+            "type": "array",
+            "title": "Notices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_notices_generated",
+          "total_invoices_at_risk",
+          "total_tax_at_risk",
+          "notices"
+        ],
+        "title": "VendorNoticesListResponse"
+      }
+    }
+  }
+}
