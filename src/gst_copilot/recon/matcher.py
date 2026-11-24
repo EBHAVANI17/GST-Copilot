@@ -30,9 +30,9 @@ _TOKEN = re.compile(r"[A-Z0-9]+")
 def invoice_key(invoice_no: str) -> str:
     """Invoice number without case, separators and leading zeros:
     "J24/26-27/0087", "j24/26-27/0087" and "J24 26-27 000087" -> "J24|26|27|87"."""
-    tokens: list[str] = _TOKEN.findall(invoice_no.upper())
+    tokens = [str(t) for t in _TOKEN.findall(invoice_no.upper())]
     parts: list[str] = [(t.lstrip("0") or "0") if t.isdigit() else t for t in tokens]
-    return str("|".join(parts))
+    return "|".join(parts)
 
 
 def _one_char_apart(a: str, b: str) -> bool:
