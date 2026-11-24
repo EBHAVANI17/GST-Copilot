@@ -1,5 +1,71 @@
 
 // ==========================================
+// In-App Document Preview Modal Controls
+// ==========================================
+function openDocPreviewModal(title, htmlContent) {
+  const modal = document.getElementById('doc-preview-modal');
+  const modalTitle = document.getElementById('doc-modal-title');
+  const iframe = document.getElementById('doc-preview-iframe');
+  if (!modal || !iframe) return;
+
+  if (modalTitle) modalTitle.textContent = title || 'Document Preview';
+
+  // Populate iframe
+  iframe.srcdoc = htmlContent;
+
+  modal.classList.remove('hidden');
+  modal.setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+
+  // Wire modal print button
+  const printBtn = document.getElementById('btn-modal-print');
+  if (printBtn) {
+    printBtn.onclick = () => {
+      try {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      } catch (e) {
+        window.print();
+      }
+    };
+  }
+
+  // Wire modal open in new tab
+  const newTabBtn = document.getElementById('btn-modal-new-tab');
+  if (newTabBtn) {
+    newTabBtn.onclick = () => {
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = window.URL.createObjectURL(blob);
+      window.open(url, '_blank');
+    };
+  }
+}
+
+function closeDocPreviewModal() {
+  const modal = document.getElementById('doc-preview-modal');
+  const iframe = document.getElementById('doc-preview-iframe');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+  if (iframe) iframe.srcdoc = 'about:blank';
+}
+
+// Global modal close handlers
+const docModalClose = document.getElementById('doc-modal-close');
+const docModalBackdrop = document.getElementById('doc-modal-backdrop');
+
+if (docModalClose) docModalClose.addEventListener('click', closeDocPreviewModal);
+if (docModalBackdrop) docModalBackdrop.addEventListener('click', closeDocPreviewModal);
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeDocPreviewModal();
+  }
+});
+
+
+// ==========================================
 // Professional Statutory Vendor Letterhead Generator
 // ==========================================
 function formatNoticeAsProfessionalLetterhead(notice) {
@@ -1620,9 +1686,8 @@ if (btnVendorNotices) {
           const noticeObj = data.notices.find((x) => x.supplier_gstin === gstin);
           if (noticeObj) {
             const htmlContent = formatNoticeAsProfessionalLetterhead(noticeObj);
-            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-            const url = window.URL.createObjectURL(blob);
-            window.open(url, '_blank');
+            const title = `Statutory Notice - ${noticeObj.supplier_name} (${noticeObj.notice_reference})`;
+            openDocPreviewModal(title, htmlContent);
           }
         });
       });
