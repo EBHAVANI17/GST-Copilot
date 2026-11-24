@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gst-copilot-config
+  namespace: gst-copilot-prod
+  labels:
+    app.kubernetes.io/name: gst-copilot
+    app.kubernetes.io/component: config
+data:
+  APP_ENV: "production"
+  LOG_LEVEL: "INFO"
+  WARMUP_ENABLED: "true"
+  ASK_LOG_ENABLED: "true"
+  ASK_MAX_QUESTION_CHARS: "1000"
+  QUERY_EXPANSION: "glossary"
+  CONTEXT_EXPANSION: "section"
+  CONTEXT_MAX_CHARS: "8000"
+  CHUNKING_STRATEGY: "section"
+  RETRIEVAL_MODE: "vector"
+  RERANKER: "cross-encoder"
+  RERANKER_MODEL: "Xenova/ms-marco-MiniLM-L-6-v2"
+  EMBEDDING_PROVIDER: "fastembed"
+  EMBEDDING_MODEL: "BAAI/bge-small-en-v1.5"
+  EMBEDDING_CACHE_DIR: "/home/app/.cache/fastembed"
+  DB_POOL_SIZE: "20"
+  DB_MAX_OVERFLOW: "10"
+  DB_POOL_TIMEOUT: "30.0"
+  DEPENDENCY_TIMEOUT_SECONDS: "3.0"
+  PROMPT_VERSION: "m2-v7"
+  RECON_TOLERANCE_RUPEES: "1.0"

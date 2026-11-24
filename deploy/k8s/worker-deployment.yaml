@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gst-copilot-worker
+  namespace: gst-copilot-prod
+  labels:
+    app.kubernetes.io/name: gst-copilot
+    app.kubernetes.io/component: worker
+spec:
+  replicas: 4
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gst-copilot
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gst-copilot
+        app.kubernetes.io/component: worker
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: worker
+          image: ghcr.io/org/gst-copilot:0.24.0
+          imagePullPolicy: IfNotPresent
+          command: ["arq", "gst_copilot.worker.WorkerSettings"]
+          envFrom:
+            - configMapRef:
+                name: gst-copilot-config
+            - secretRef:
+                name: gst-copilot-secrets
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2000m"
+              memory: "4Gi"
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: model-cache
+              mountPath: /home/app/.cache
+            - name: tmp-spool
+              mountPath: /tmp
+      volumes:
+        - name: model-cache
+          emptyDir: {}
+        - name: tmp-spool
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
