@@ -3,7 +3,14 @@
 // Professional Statutory Vendor Letterhead Generator
 // ==========================================
 function formatNoticeAsProfessionalLetterhead(notice) {
-  if (notice.notice_html && notice.notice_html.includes('<!DOCTYPE html')) {
+  const savedSignature = localStorage.getItem('gst_signatory_signature') || '';
+  const savedSeal = localStorage.getItem('gst_company_seal') || '';
+  const savedSignatoryName = localStorage.getItem('gst_signatory_name') || '';
+  const savedSignatoryTitle = localStorage.getItem('gst_signatory_title') || '';
+  const savedCompanyName = localStorage.getItem('gst_company_name') || '';
+
+  // If backend provided HTML and no custom signature/seal is set, we can use it directly
+  if (notice.notice_html && notice.notice_html.includes('<!DOCTYPE html') && !savedSignature && !savedSeal && !savedSignatoryName) {
     return notice.notice_html;
   }
 
@@ -270,11 +277,21 @@ function formatNoticeAsProfessionalLetterhead(notice) {
     <div class="signoff-section">
       <div class="signoff-block">
         Yours faithfully,<br>
-        <strong>For ${escapeHtml(notice.recipient_name || 'Corporate Enterprise Limited')}</strong><br><br><br>
-        <strong>Authorized Signatory</strong><br>
-        Taxation, Accounts Payable &amp; Regulatory Affairs
+        <strong>For ${escapeHtml(savedCompanyName || notice.recipient_name || 'Corporate Enterprise Limited')}</strong><br>
+        ${
+          savedSignature
+            ? `<div style="height: 60px; display: flex; align-items: flex-end; margin: 4px 0;"><img src="${savedSignature}" alt="Signature" style="max-height: 55px; max-width: 180px; object-fit: contain;"></div>`
+            : `<div style="height: 48px; border-bottom: 1px dashed #94a3b8; width: 180px; margin: 6px 0 4px 0;"></div>`
+        }
+        <strong>${escapeHtml(savedSignatoryName || 'Authorized Signatory')}</strong><br>
+        ${escapeHtml(savedSignatoryTitle || 'Taxation, Accounts Payable & Regulatory Affairs')}
       </div>
       <div class="seal-box">
+        ${
+          savedSeal
+            ? `<img src="${savedSeal}" alt="Seal" style="max-height: 70px; max-width: 70px; object-fit: contain; margin: 0 auto 6px auto; display: block;">`
+            : ''
+        }
         <strong>GST Copilot 2.0</strong><br>
         Digitally Generated &amp; Verified<br>
         Ref: ${escapeHtml(notice.notice_reference || 'VERIFIED')}<br>
@@ -1416,12 +1433,74 @@ if (btnVendorNotices) {
         return;
       }
 
+      const curSig = localStorage.getItem('gst_signatory_signature') || '';
+      const curSeal = localStorage.getItem('gst_company_seal') || '';
+      const curName = localStorage.getItem('gst_signatory_name') || '';
+      const curTitle = localStorage.getItem('gst_signatory_title') || '';
+      const curCompany = localStorage.getItem('gst_company_name') || '';
+
       const noticesHtml = `
         <div class="vendor-notices-container" style="display: flex; flex-direction: column; gap: 16px;">
-          <div style="background: var(--bg-hover); padding: 12px; border-radius: 6px; border: 1px solid var(--border);">
+          <!-- Statutory Summary -->
+          <div style="background: var(--bg-muted); padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border);">
             <strong>Statutory Summary:</strong> Generated <strong>${data.total_notices_generated}</strong> notices
             covering <strong>${data.total_invoices_at_risk}</strong> invoices with
             <strong style="color: #dc2626;">&#8377; ${formatRupees(data.total_tax_at_risk)}</strong> ITC at risk.
+          </div>
+
+          <!-- Document Letterhead, Signature & Seal Configuration -->
+          <div class="letterhead-settings-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; box-shadow: var(--shadow-sm);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="badge badge-success">Document Authentication</span>
+                <strong style="font-size: 0.825rem; color: var(--text-main);">Signature &amp; Official Seal Settings</strong>
+              </div>
+              <span style="font-size: 0.725rem; color: var(--text-dim);">Auto-embeds on PDF/Print</span>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+              <!-- Signature Upload Box -->
+              <div style="border: 1px dashed var(--border); border-radius: 6px; padding: 10px; text-align: center; background: var(--bg-muted);">
+                <span style="display: block; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Authorized Signature</span>
+                <div id="sig-preview-slot" style="min-height: 44px; display: flex; align-items: center; justify-content: center; margin-bottom: 6px;">
+                  ${curSig ? `<img src="${curSig}" style="max-height: 42px; max-width: 140px; object-fit: contain;">` : `<span style="font-size: 0.725rem; color: var(--text-dim);">No signature uploaded</span>`}
+                </div>
+                <input type="file" id="input-upload-sig" accept="image/png,image/jpeg,image/webp" style="display: none;">
+                <div style="display: flex; gap: 6px;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-pick-sig" style="flex: 1; font-size: 0.725rem; padding: 4px 6px;">
+                    Upload Signature
+                  </button>
+                  ${curSig ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-clear-sig" style="color: #dc2626; font-size: 0.725rem; padding: 4px 6px;">Clear</button>` : ''}
+                </div>
+              </div>
+
+              <!-- Seal Upload Box -->
+              <div style="border: 1px dashed var(--border); border-radius: 6px; padding: 10px; text-align: center; background: var(--bg-muted);">
+                <span style="display: block; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Company Stamp / Seal</span>
+                <div id="seal-preview-slot" style="min-height: 44px; display: flex; align-items: center; justify-content: center; margin-bottom: 6px;">
+                  ${curSeal ? `<img src="${curSeal}" style="max-height: 42px; max-width: 140px; object-fit: contain;">` : `<span style="font-size: 0.725rem; color: var(--text-dim);">No stamp uploaded</span>`}
+                </div>
+                <input type="file" id="input-upload-seal" accept="image/png,image/jpeg,image/webp" style="display: none;">
+                <div style="display: flex; gap: 6px;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-pick-seal" style="flex: 1; font-size: 0.725rem; padding: 4px 6px;">
+                    Upload Stamp
+                  </button>
+                  ${curSeal ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-clear-seal" style="color: #dc2626; font-size: 0.725rem; padding: 4px 6px;">Clear</button>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <!-- Signatory details -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+              <div>
+                <label style="display: block; font-size: 0.7rem; font-weight: 600; color: var(--text-muted); margin-bottom: 2px;">Signatory Name</label>
+                <input type="text" id="cfg-signatory-name" value="${escapeHtml(curName)}" placeholder="e.g. Authorized Signatory" style="width: 100%; padding: 5px 8px; font-size: 0.775rem; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-card); color: var(--text-main);">
+              </div>
+              <div>
+                <label style="display: block; font-size: 0.7rem; font-weight: 600; color: var(--text-muted); margin-bottom: 2px;">Designation</label>
+                <input type="text" id="cfg-signatory-title" value="${escapeHtml(curTitle)}" placeholder="e.g. Head of Tax & Accounts" style="width: 100%; padding: 5px 8px; font-size: 0.775rem; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-card); color: var(--text-main);">
+              </div>
+            </div>
           </div>
           <div class="notices-list" style="display: flex; flex-direction: column; gap: 12px;">
             ${data.notices
@@ -1459,6 +1538,81 @@ if (btnVendorNotices) {
       `;
 
       openDrawer('STATUTORY VENDOR NOTICES', 'SECTION 16(4) ENFORCEMENT', noticesHtml);
+
+      // Wire Letterhead & Signature Settings Handlers
+      const btnPickSig = document.getElementById('btn-pick-sig');
+      const inputUploadSig = document.getElementById('input-upload-sig');
+      const btnClearSig = document.getElementById('btn-clear-sig');
+      const btnPickSeal = document.getElementById('btn-pick-seal');
+      const inputUploadSeal = document.getElementById('input-upload-seal');
+      const btnClearSeal = document.getElementById('btn-clear-seal');
+      const cfgSigName = document.getElementById('cfg-signatory-name');
+      const cfgSigTitle = document.getElementById('cfg-signatory-title');
+
+      if (btnPickSig && inputUploadSig) {
+        btnPickSig.addEventListener('click', () => inputUploadSig.click());
+        inputUploadSig.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+              localStorage.setItem('gst_signatory_signature', evt.target.result);
+              showToast('Authorized signature uploaded and saved.');
+              const slot = document.getElementById('sig-preview-slot');
+              if (slot) slot.innerHTML = `<img src="${evt.target.result}" style="max-height: 42px; max-width: 140px; object-fit: contain;">`;
+            };
+            reader.readAsDataURL(file);
+          }
+        });
+      }
+
+      if (btnClearSig) {
+        btnClearSig.addEventListener('click', () => {
+          localStorage.removeItem('gst_signatory_signature');
+          showToast('Signature removed.');
+          const slot = document.getElementById('sig-preview-slot');
+          if (slot) slot.innerHTML = `<span style="font-size: 0.725rem; color: var(--text-dim);">No signature uploaded</span>`;
+        });
+      }
+
+      if (btnPickSeal && inputUploadSeal) {
+        btnPickSeal.addEventListener('click', () => inputUploadSeal.click());
+        inputUploadSeal.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+              localStorage.setItem('gst_company_seal', evt.target.result);
+              showToast('Company stamp / seal uploaded and saved.');
+              const slot = document.getElementById('seal-preview-slot');
+              if (slot) slot.innerHTML = `<img src="${evt.target.result}" style="max-height: 42px; max-width: 140px; object-fit: contain;">`;
+            };
+            reader.readAsDataURL(file);
+          }
+        });
+      }
+
+      if (btnClearSeal) {
+        btnClearSeal.addEventListener('click', () => {
+          localStorage.removeItem('gst_company_seal');
+          showToast('Company seal removed.');
+          const slot = document.getElementById('seal-preview-slot');
+          if (slot) slot.innerHTML = `<span style="font-size: 0.725rem; color: var(--text-dim);">No stamp uploaded</span>`;
+        });
+      }
+
+      if (cfgSigName) {
+        cfgSigName.addEventListener('input', () => {
+          localStorage.setItem('gst_signatory_name', cfgSigName.value.trim());
+        });
+      }
+
+      if (cfgSigTitle) {
+        cfgSigTitle.addEventListener('input', () => {
+          localStorage.setItem('gst_signatory_title', cfgSigTitle.value.trim());
+        });
+      }
+
 
       document.querySelectorAll('.view-notice-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
