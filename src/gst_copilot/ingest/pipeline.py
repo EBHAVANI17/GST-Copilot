@@ -105,7 +105,10 @@ def chunk_document(text: str, doc_type: str) -> list[Piece]:
     s = get_settings()
     if s.chunking_strategy == "fixed":
         return [Piece(t, None) for t in chunk_text(text, s.chunk_size_chars, s.chunk_overlap_chars)]
-    return structured_chunks(text, s.chunk_size_chars, s.chunk_overlap_chars, doc_type)
+    pieces = structured_chunks(text, s.chunk_size_chars, s.chunk_overlap_chars, doc_type)
+    if s.skip_front_chunks:
+        pieces = [p for p in pieces if p.section != "FRONT"]
+    return pieces
 
 
 def _copy_metadata(doc: Document, entry: ManifestEntry) -> None:

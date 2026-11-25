@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     chunking_strategy: Literal["section", "fixed"] = "section"
     chunk_size_chars: int = 1200
     chunk_overlap_chars: int = 200
+    skip_front_chunks: bool = False
     retrieval_top_k: int = 5
     # "vector": embeddings only (default). "hybrid": vector + keyword (full-text) search
     # merged with Reciprocal Rank Fusion. Hybrid lowered section_hit@5 (0.875 -> 0.75) on
@@ -137,8 +138,10 @@ class Settings(BaseSettings):
         from gst_copilot.ingest.structure import STRUCTURE_VERSION
 
         version = STRUCTURE_VERSION if self.chunking_strategy == "section" else "v1"
+        suffix = "-nofront" if self.skip_front_chunks else ""
         return (
-            f"{self.chunking_strategy}-{version}-{self.chunk_size_chars}-{self.chunk_overlap_chars}"
+            f"{self.chunking_strategy}-{version}-"
+            f"{self.chunk_size_chars}-{self.chunk_overlap_chars}{suffix}"
         )
 
 

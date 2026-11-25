@@ -34,7 +34,7 @@ from gst_copilot.ingest.repair import repair_text
 
 # Bumped whenever the output of this module changes, so the pipeline re-chunks
 # documents that were indexed with an older version.
-STRUCTURE_VERSION = "v3"  # v2: numbers in digits; v3: repair broken PDF words
+STRUCTURE_VERSION = "v4"  # v4: label FRONT, Schedules, and Removal of Difficulties Orders
 
 
 @dataclass(frozen=True)
@@ -74,8 +74,13 @@ def strip_noise(text: str, min_repeats: int = 4) -> str:
 
     kept: list[str] = []
     wrapped = 0  # how many more wrapped footnote lines may follow
+    seen_schedules: set[str] = set()
+    has_174 = bool(re.search(r"^174\.\s+", text, re.MULTILINE))
+    past_174 = not has_174
     for line in lines:
         s = line.strip()
+        if has_174 and re.match(r"^174\.\s+", s):
+            past_174 = True
         if _FOOTNOTE_START.match(s):
             wrapped = 2
             continue
@@ -84,7 +89,13 @@ def strip_noise(text: str, min_repeats: int = 4) -> str:
             continue
         wrapped = 0
         if s in repeated:
-            continue
+            # Keep the first occurrence of a Schedule heading (e.g. SCHEDULE II)
+            # after s.174 even if it repeats across pages as a running header;
+            # drop TOC/earlier occurrences and subsequent running-header repeats.
+            if past_174 and re.match(r"^SCHEDULE\s+[IVX]+$", s) and s not in seen_schedules:
+                seen_schedules.add(s)
+            else:
+                continue
         kept.append(line)
 
     out = "\n".join(kept)
@@ -112,6 +123,38 @@ _HEADING = re.compile(
     re.MULTILINE,
 )
 
+# Tail headings in the CGST Act (only scanned after section 174):
+_TAIL_HEADING = re.compile(
+    r"^(?:"
+    r"SCHEDULE\s+(?P<sched>[IVX]+)\b"
+    r"|Order\s+No\.\s*(?P<ord_num>\d{1,2})\s*/\s*(?P<ord_yr>\d{4})\s*-\s*(?P<ord_tax>Central\s+Tax|GST)\b"
+    r")",
+    re.MULTILINE,
+)
+
+
+def _split_tail(tail_text: str) -> list[Section]:
+    """Split appended Schedules and Removal of Difficulties Orders after s.174."""
+    matches = list(_TAIL_HEADING.finditer(tail_text))
+    if not matches:
+        return []
+    out: list[Section] = []
+    for m, nxt in zip(matches, [*matches[1:], None], strict=True):
+        end = nxt.start() if nxt else len(tail_text)
+        body = tail_text[m.end() : end].strip()
+        if m.group("sched"):
+            roman = m.group("sched")
+            out.append(Section(f"SCHEDULE-{roman}", f"Schedule {roman}", body))
+        else:
+            num = m.group("ord_num")
+            yr = m.group("ord_yr")
+            tax = " ".join(m.group("ord_tax").split())
+            tax_code = "GST" if tax.upper() == "GST" else "CT"
+            sec_id = f"ORDER-{int(num):02d}-{yr}-{tax_code}"
+            heading = f"Removal of Difficulties Order No. {num}/{yr}-{tax}"
+            out.append(Section(sec_id, heading, body))
+    return out
+
 
 def split_sections(text: str) -> list[Section]:
     matches = list(_HEADING.finditer(text))
@@ -122,11 +165,26 @@ def split_sections(text: str) -> list[Section]:
     preamble = text[: matches[0].start()].strip()
     if preamble:
         sections.append(Section(None, None, preamble))
-    for m, nxt in zip(matches, [*matches[1:], None], strict=True):
+
+    # Act-specific: anchor tail detection strictly after section 174 (last CGST Act section).
+    tail_idx = next((i for i, m in enumerate(matches) if m.group("num") == "174"), None)
+    main_matches = matches[: tail_idx + 1] if tail_idx is not None else matches
+
+    for i, m in enumerate(main_matches):
+        nxt = main_matches[i + 1] if i + 1 < len(main_matches) else None
         end = nxt.start() if nxt else len(text)
         heading = " ".join(m.group("head").split())
-        body = text[m.end() : end].strip()
-        sections.append(Section(m.group("num"), heading, body))
+        raw_slice = text[m.end() : end]
+
+        if tail_idx is not None and i == tail_idx:
+            tail_matches = list(_TAIL_HEADING.finditer(raw_slice))
+            if tail_matches:
+                body = raw_slice[: tail_matches[0].start()].strip()
+                sections.append(Section(m.group("num"), heading, body))
+                sections.extend(_split_tail(raw_slice))
+                break
+
+        sections.append(Section(m.group("num"), heading, raw_slice.strip()))
     return sections
 
 
@@ -141,12 +199,17 @@ def chunk_sections(
     sections: list[Section], size: int, overlap: int, doc_type: str = "act"
 ) -> list[Piece]:
     label = _LABEL.get(doc_type, "Para")
+    has_headings = any(s.number is not None for s in sections)
     pieces: list[Piece] = []
     for sec in sections:
         if sec.number is None:
-            pieces.extend(Piece(t, None) for t in chunk_text(sec.body, size, overlap))
+            front_label = "FRONT" if (has_headings and doc_type in ("act", "rule")) else None
+            pieces.extend(Piece(t, front_label) for t in chunk_text(sec.body, size, overlap))
             continue
-        header = f"{label} {sec.number}. {sec.heading}"
+        if sec.number.startswith(("SCHEDULE-", "ORDER-")):
+            header = sec.heading or sec.number
+        else:
+            header = f"{label} {sec.number}. {sec.heading}"
         budget = max(size - len(header) - 1, size // 2)
         for part in _pack(sec.body, budget, overlap):
             pieces.append(Piece(f"{header}\n{part}", sec.number))
