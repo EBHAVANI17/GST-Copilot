@@ -1,0 +1,150 @@
+question_id,citation,normalized_id,doc_id,in_manifest,chunk_count,section_present,temporal_status,reason
+q-0001,CGST Act s.16(4),CGST-ACT-2017-s16(4),CGST-ACT-2017,True,6,True,NEEDS_POST_2020_TEXT,Answer expects amended 30th Nov cutoff (Finance Act 2022); corpus contains Sept return due date
+q-0002,CGST Act s.16(2)(aa),CGST-ACT-2017-s16(2)(aa),CGST-ACT-2017,True,6,True,NEEDS_POST_2020_TEXT,Section 16(2)(aa) GSTR-2B reflection condition enacted by Finance Act 2021; absent in 2020/2021-08 text
+q-0003,CGST Act s.17(5)(a),CGST-ACT-2017-s17(5)(a),CGST-ACT-2017,True,9,True,VALID_AS_ON_2021_08_31,Section 17 present in CGST Act corpus (9 chunks)
+q-0004,CGST Act s.17(5)(h),CGST-ACT-2017-s17(5)(h),CGST-ACT-2017,True,9,True,VALID_AS_ON_2021_08_31,Section 17 present in CGST Act corpus (9 chunks)
+q-0005,Income Tax Act s.194Q,INCOME-TAX-ACT-1961-s194Q,NONE,False,0,False,NOT_IN_CORPUS,"Income Tax Act, 1961 is non-GST direct tax statute; absent from corpus"
+q-0006,CGST Act s.50(1),CGST-ACT-2017-s50(1),CGST-ACT-2017,True,2,True,VALID_AS_ON_2021_08_31,Section 50 present in CGST Act corpus (2 chunks)
+q-0007,CGST Act s.50(3),CGST-ACT-2017-s50(3),CGST-ACT-2017,True,2,True,NEEDS_POST_2020_TEXT,Answer expects 'availed AND utilised' retrospective amendment & Rule 88B; corpus contains s.42/43 excess claim text
+q-0008,CGST Act s.16(2),CGST-ACT-2017-s16(2),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 16 present in CGST Act corpus (6 chunks)
+q-0009,CGST Act s.17(5)(b),CGST-ACT-2017-s17(5)(b),CGST-ACT-2017,True,9,True,VALID_AS_ON_2021_08_31,Section 17 present in CGST Act corpus (9 chunks)
+q-0010,CGST Act s.16(3),CGST-ACT-2017-s16(3),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 16 present in CGST Act corpus (6 chunks)
+q-0026,CGST Act s.16(2),CGST-ACT-2017-s16(2),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 16 present in CGST Act corpus (6 chunks)
+q-0027,CGST Act s.22,CGST-ACT-2017-s22,CGST-ACT-2017,True,5,True,VALID_AS_ON_2021_08_31,Section 22 present in CGST Act corpus (5 chunks)
+q-0028,CGST Act s.24,CGST-ACT-2017-s24,CGST-ACT-2017,True,2,True,VALID_AS_ON_2021_08_31,Section 24 present in CGST Act corpus (2 chunks)
+q-0029,CGST Act s.34(2),CGST-ACT-2017-s34(2),CGST-ACT-2017,True,3,True,VALID_AS_ON_2021_08_31,Section 34 present in CGST Act corpus (3 chunks)
+q-0030,CGST Act s.122(1),CGST-ACT-2017-s122(1),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 122 present in CGST Act corpus (6 chunks)
+q-0031,CGST Rules r.86B,CGST-RULES-2017-r86B,CGST-RULES-2017,True,2,True,VALID_AS_ON_2021_08_31,Rule 86B present in CGST Rules corpus (2 chunks)
+q-0032,CGST Rules r.86A,CGST-RULES-2017-r86A,CGST-RULES-2017,True,3,True,VALID_AS_ON_2021_08_31,Rule 86A present in CGST Rules corpus (3 chunks)
+q-0033,CGST Rules r.37A,CGST-RULES-2017-r37A,CGST-RULES-2017,True,0,False,NEEDS_POST_2020_TEXT,Rule 37A inserted by Notif. 26/2022-CT (26.12.2022); 0 chunks in 2021-09-24 snapshot
+q-0034,CGST Act s.17(5)(c),CGST-ACT-2017-s17(5)(c),CGST-ACT-2017,True,9,True,VALID_AS_ON_2021_08_31,Section 17 present in CGST Act corpus (9 chunks)
+q-0035,CGST Act s.17,CGST-ACT-2017-s17,CGST-ACT-2017,True,9,True,VALID_AS_ON_2021_08_31,Section 17 present in CGST Act corpus (9 chunks)
+q-0036,Income Tax Act s.206C(1H),INCOME-TAX-ACT-1961-s206C(1H),NONE,False,0,False,NOT_IN_CORPUS,"Income Tax Act, 1961 is non-GST direct tax statute; absent from corpus"
+q-0037,CGST Act s.17(5)(g),CGST-ACT-2017-s17(5)(g),CGST-ACT-2017,True,9,True,VALID_AS_ON_2021_08_31,Section 17 present in CGST Act corpus (9 chunks)
+q-0038,CGST Act s.31(2),CGST-ACT-2017-s31(2),CGST-ACT-2017,True,7,True,VALID_AS_ON_2021_08_31,Section 31 present in CGST Act corpus (7 chunks)
+q-0038,CGST Rules r.47,CGST-RULES-2017-r47,CGST-RULES-2017,True,1,True,VALID_AS_ON_2021_08_31,Rule 47 present in CGST Rules corpus (1 chunks)
+q-0039,CGST Act s.20,CGST-ACT-2017-s20,CGST-ACT-2017,True,4,True,VALID_AS_ON_2021_08_31,Section 20 present in CGST Act corpus (4 chunks)
+q-0040,CBIC Circular No. 170/02/2022-GST,CIRC-170-2022,CIRC-170-2022,True,14,True,VALID_AS_ON_2021_08_31,Circular 170/02/2022-GST present in manifest and index (14 chunks)
+q-0041,CGST Act s.129(1)(a),CGST-ACT-2017-s129(1)(a),CGST-ACT-2017,True,4,True,VALID_AS_ON_2021_08_31,Section 129 present in CGST Act corpus (4 chunks)
+q-0042,CGST Act s.49(5),CGST-ACT-2017-s49(5),CGST-ACT-2017,True,7,True,VALID_AS_ON_2021_08_31,Section 49 present in CGST Act corpus (7 chunks)
+q-0042,CGST Act s.49A,CGST-ACT-2017-s49A,CGST-ACT-2017,True,1,True,VALID_AS_ON_2021_08_31,Section 49A present in CGST Act corpus (1 chunks)
+q-0043,CGST Act s.18(1)(a),CGST-ACT-2017-s18(1)(a),CGST-ACT-2017,True,5,True,VALID_AS_ON_2021_08_31,Section 18 present in CGST Act corpus (5 chunks)
+q-0044,CGST Rules r.44(1)(b),CGST-RULES-2017-r44(1)(b),CGST-RULES-2017,True,3,True,VALID_AS_ON_2021_08_31,Rule 44 present in CGST Rules corpus (3 chunks)
+q-0045,CGST Act s.37(3),CGST-ACT-2017-s37(3),CGST-ACT-2017,True,4,True,VALID_AS_ON_2021_08_31,Section 37 present in CGST Act corpus (4 chunks)
+q-0046,CGST Act s.54(1),CGST-ACT-2017-s54(1),CGST-ACT-2017,True,10,True,VALID_AS_ON_2021_08_31,Section 54 present in CGST Act corpus (10 chunks)
+q-0047,CGST Act s.2(47),CGST-ACT-2017-s2(47),CGST-ACT-2017,True,32,True,VALID_AS_ON_2021_08_31,Section 2 present in CGST Act corpus (32 chunks)
+q-0048,CGST Act s.54(3)(ii),CGST-ACT-2017-s54(3)(ii),CGST-ACT-2017,True,10,True,VALID_AS_ON_2021_08_31,Section 54 present in CGST Act corpus (10 chunks)
+q-0049,CGST Act s.17(4),CGST-ACT-2017-s17(4),CGST-ACT-2017,True,9,True,VALID_AS_ON_2021_08_31,Section 17 present in CGST Act corpus (9 chunks)
+q-0050,CGST Act s.122(1)(i),CGST-ACT-2017-s122(1)(i),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 122 present in CGST Act corpus (6 chunks)
+q-0050,CGST Rules r.48(5),CGST-RULES-2017-r48(5),CGST-RULES-2017,True,2,True,VALID_AS_ON_2021_08_31,Rule 48 present in CGST Rules corpus (2 chunks)
+q-0051,CGST Act s.132(5),CGST-ACT-2017-s132(5),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 132 present in CGST Act corpus (6 chunks)
+q-0052,CGST Act s.36,CGST-ACT-2017-s36,CGST-ACT-2017,True,2,True,VALID_AS_ON_2021_08_31,Section 36 present in CGST Act corpus (2 chunks)
+q-0053,CGST Act s.10(4),CGST-ACT-2017-s10(4),CGST-ACT-2017,True,10,True,VALID_AS_ON_2021_08_31,Section 10 present in CGST Act corpus (10 chunks)
+q-0054,CGST Act s.107(6),CGST-ACT-2017-s107(6),CGST-ACT-2017,True,7,True,VALID_AS_ON_2021_08_31,Section 107 present in CGST Act corpus (7 chunks)
+q-0055,CGST Rules r.138E,CGST-RULES-2017-r138E,CGST-RULES-2017,True,2,True,VALID_AS_ON_2021_08_31,Rule 138E present in CGST Rules corpus (2 chunks)
+q-0056,CGST Act s.56,CGST-ACT-2017-s56,CGST-ACT-2017,True,2,True,VALID_AS_ON_2021_08_31,Section 56 present in CGST Act corpus (2 chunks)
+q-0057,CGST Act s.17(5)(b)(ii),CGST-ACT-2017-s17(5)(b)(ii),CGST-ACT-2017,True,9,True,VALID_AS_ON_2021_08_31,Section 17 present in CGST Act corpus (9 chunks)
+q-0058,CGST Act s.20(2),CGST-ACT-2017-s20(2),CGST-ACT-2017,True,4,True,VALID_AS_ON_2021_08_31,Section 20 present in CGST Act corpus (4 chunks)
+q-0058,CGST Rules r.39,CGST-RULES-2017-r39,CGST-RULES-2017,True,6,True,VALID_AS_ON_2021_08_31,Rule 39 present in CGST Rules corpus (6 chunks)
+q-0059,Notification No. 78/2020-Central Tax,Notification No. 78/2020-Central Tax,NONE,False,0,False,NOT_IN_CORPUS,Statutory instrument 'Notification No. 78/2020-Central Tax' not present in corpus manifest
+q-0060,CGST Act s.16(2)(b),CGST-ACT-2017-s16(2)(b),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 16 present in CGST Act corpus (6 chunks)
+q-0060,Customs Act s.14,CUSTOMS-ACT-1962-s14,NONE,False,0,False,NOT_IN_CORPUS,"Customs Act, 1962 absent from corpus/manifest.csv"
+q-0011,CGST Act s.16(2)(aa),CGST-ACT-2017-s16(2)(aa),CGST-ACT-2017,True,6,True,NEEDS_POST_2020_TEXT,Section 16(2)(aa) GSTR-2B reflection condition enacted by Finance Act 2021; absent in 2020/2021-08 text
+q-0011,CGST Act s.16(4),CGST-ACT-2017-s16(4),CGST-ACT-2017,True,6,True,NEEDS_POST_2020_TEXT,Answer expects amended 30th Nov cutoff (Finance Act 2022); corpus contains Sept return due date
+q-0012,CGST Act s.16(1),CGST-ACT-2017-s16(1),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 16 present in CGST Act corpus (6 chunks)
+q-0012,CGST Act s.17(5)(a)(B),CGST-ACT-2017-s17(5)(a)(B),CGST-ACT-2017,True,9,True,VALID_AS_ON_2021_08_31,Section 17 present in CGST Act corpus (9 chunks)
+q-0013,CGST Act s.16(2),CGST-ACT-2017-s16(2),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 16 present in CGST Act corpus (6 chunks)
+q-0013,CGST Rules r.37,CGST-RULES-2017-r37,CGST-RULES-2017,True,2,True,VALID_AS_ON_2021_08_31,Rule 37 present in CGST Rules corpus (2 chunks)
+q-0013,CGST Act s.16(4),CGST-ACT-2017-s16(4),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,"Section 16(4) present (6 chunks), answer tests baseline time limit"
+q-0014,Income Tax Act s.194Q(5),INCOME-TAX-ACT-1961-s194Q(5),NONE,False,0,False,NOT_IN_CORPUS,"Income Tax Act, 1961 is non-GST direct tax statute; absent from corpus"
+q-0014,Income Tax Act s.206C(1H),INCOME-TAX-ACT-1961-s206C(1H),NONE,False,0,False,NOT_IN_CORPUS,"Income Tax Act, 1961 is non-GST direct tax statute; absent from corpus"
+q-0015,CGST Act s.50(3),CGST-ACT-2017-s50(3),CGST-ACT-2017,True,2,True,NEEDS_POST_2020_TEXT,Answer expects 'availed AND utilised' retrospective amendment & Rule 88B; corpus contains s.42/43 excess claim text
+q-0015,CGST Rules r.88B,CGST-RULES-2017-r88B,CGST-RULES-2017,True,0,False,NEEDS_POST_2020_TEXT,Rule 88B inserted by Notif. 14/2022-CT (05.07.2022); 0 chunks in 2021-09-24 snapshot
+q-0061,CGST Act s.10,CGST-ACT-2017-s10,CGST-ACT-2017,True,10,True,VALID_AS_ON_2021_08_31,Section 10 present in CGST Act corpus (10 chunks)
+q-0061,CGST Act s.18(1)(c),CGST-ACT-2017-s18(1)(c),CGST-ACT-2017,True,5,True,VALID_AS_ON_2021_08_31,Section 18 present in CGST Act corpus (5 chunks)
+q-0061,CGST Rules r.40,CGST-RULES-2017-r40,CGST-RULES-2017,True,5,True,VALID_AS_ON_2021_08_31,Rule 40 present in CGST Rules corpus (5 chunks)
+q-0062,CGST Act s.17(2),CGST-ACT-2017-s17(2),CGST-ACT-2017,True,9,True,VALID_AS_ON_2021_08_31,Section 17 present in CGST Act corpus (9 chunks)
+q-0062,CGST Rules r.42,CGST-RULES-2017-r42,CGST-RULES-2017,True,19,True,VALID_AS_ON_2021_08_31,Rule 42 present in CGST Rules corpus (19 chunks)
+q-0062,CGST Rules r.43,CGST-RULES-2017-r43,CGST-RULES-2017,True,21,True,VALID_AS_ON_2021_08_31,Rule 43 present in CGST Rules corpus (21 chunks)
+q-0063,CGST Act s.34,CGST-ACT-2017-s34,CGST-ACT-2017,True,3,True,VALID_AS_ON_2021_08_31,Section 34 present in CGST Act corpus (3 chunks)
+q-0063,CGST Act s.16(2)(aa),CGST-ACT-2017-s16(2)(aa),CGST-ACT-2017,True,6,True,NEEDS_POST_2020_TEXT,Section 16(2)(aa) GSTR-2B reflection condition enacted by Finance Act 2021; absent in 2020/2021-08 text
+q-0063,CGST Act s.16(4),CGST-ACT-2017-s16(4),CGST-ACT-2017,True,6,True,NEEDS_POST_2020_TEXT,Answer expects amended 30th Nov cutoff (Finance Act 2022); corpus contains Sept return due date
+q-0064,CBIC Circular No. 183/15/2022-GST,CIRC-183-2022,NONE,False,0,False,NOT_IN_CORPUS,Circular 183/15/2022-GST not registered in corpus/manifest.csv
+q-0064,CGST Act s.16(2)(c),CGST-ACT-2017-s16(2)(c),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 16 present in CGST Act corpus (6 chunks)
+q-0065,CGST Act s.73(5),CGST-ACT-2017-s73(5),CGST-ACT-2017,True,5,True,VALID_AS_ON_2021_08_31,Section 73 present in CGST Act corpus (5 chunks)
+q-0065,CGST Act s.73(8),CGST-ACT-2017-s73(8),CGST-ACT-2017,True,5,True,VALID_AS_ON_2021_08_31,Section 73 present in CGST Act corpus (5 chunks)
+q-0066,CGST Act s.54(3),CGST-ACT-2017-s54(3),CGST-ACT-2017,True,10,True,VALID_AS_ON_2021_08_31,Section 54 present in CGST Act corpus (10 chunks)
+q-0066,CGST Rules r.89(4),CGST-RULES-2017-r89(4),CGST-RULES-2017,True,21,True,VALID_AS_ON_2021_08_31,Rule 89 present in CGST Rules corpus (21 chunks)
+q-0066,IGST Act s.16,IGST-ACT-2017-s16,NONE,False,0,False,NOT_IN_CORPUS,"Integrated Goods and Services Tax Act, 2017 not in corpus/manifest.csv"
+q-0067,CGST Act s.30,CGST-ACT-2017-s30,CGST-ACT-2017,True,2,True,VALID_AS_ON_2021_08_31,Section 30 present in CGST Act corpus (2 chunks)
+q-0067,CGST Rules r.23,CGST-RULES-2017-r23,CGST-RULES-2017,True,17,True,VALID_AS_ON_2021_08_31,Rule 23 present in CGST Rules corpus (17 chunks)
+q-0068,CGST Rules r.89(5),CGST-RULES-2017-r89(5),CGST-RULES-2017,True,21,True,VALID_AS_ON_2021_08_31,Rule 89 present in CGST Rules corpus (21 chunks)
+q-0068,CGST Act s.54(3)(ii),CGST-ACT-2017-s54(3)(ii),CGST-ACT-2017,True,10,True,VALID_AS_ON_2021_08_31,Section 54 present in CGST Act corpus (10 chunks)
+q-0069,CGST Act s.52(3),CGST-ACT-2017-s52(3),CGST-ACT-2017,True,8,True,VALID_AS_ON_2021_08_31,Section 52 present in CGST Act corpus (8 chunks)
+q-0069,CGST Act s.52(7),CGST-ACT-2017-s52(7),CGST-ACT-2017,True,8,True,VALID_AS_ON_2021_08_31,Section 52 present in CGST Act corpus (8 chunks)
+q-0070,CGST Rules r.28(2),CGST-RULES-2017-r28(2),CGST-RULES-2017,True,1,True,VALID_AS_ON_2021_08_31,Rule 28 present in CGST Rules corpus (1 chunks)
+q-0070,CBIC Circular No. 204/16/2023-GST,CBIC Circular No. 204/16/2023-GST,NONE,False,0,False,NOT_IN_CORPUS,Statutory instrument 'CBIC Circular No. 204/16/2023-GST' not present in corpus manifest
+q-0071,CGST Act s.31(7),CGST-ACT-2017-s31(7),CGST-ACT-2017,True,7,True,VALID_AS_ON_2021_08_31,Section 31 present in CGST Act corpus (7 chunks)
+q-0071,CGST Act s.12(2),CGST-ACT-2017-s12(2),CGST-ACT-2017,True,4,True,VALID_AS_ON_2021_08_31,Section 12 present in CGST Act corpus (4 chunks)
+q-0072,CGST Act s.9(3),CGST-ACT-2017-s9(3),CGST-ACT-2017,True,3,True,VALID_AS_ON_2021_08_31,Section 9 present in CGST Act corpus (3 chunks)
+q-0072,CGST Act s.31(3)(f),CGST-ACT-2017-s31(3)(f),CGST-ACT-2017,True,7,True,VALID_AS_ON_2021_08_31,Section 31 present in CGST Act corpus (7 chunks)
+q-0072,CGST Rules r.46,CGST-RULES-2017-r46,CGST-RULES-2017,True,6,True,VALID_AS_ON_2021_08_31,Rule 46 present in CGST Rules corpus (6 chunks)
+q-0073,CGST Act s.16(1),CGST-ACT-2017-s16(1),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 16 present in CGST Act corpus (6 chunks)
+q-0073,CGST Act s.17(5)(ab),CGST-ACT-2017-s17(5)(ab),CGST-ACT-2017,True,9,True,VALID_AS_ON_2021_08_31,Section 17 present in CGST Act corpus (9 chunks)
+q-0074,CGST Act s.112(1),CGST-ACT-2017-s112(1),CGST-ACT-2017,True,5,True,VALID_AS_ON_2021_08_31,Section 112 present in CGST Act corpus (5 chunks)
+q-0074,CGST Act s.112(8),CGST-ACT-2017-s112(8),CGST-ACT-2017,True,5,True,VALID_AS_ON_2021_08_31,Section 112 present in CGST Act corpus (5 chunks)
+q-0075,CGST Act s.20,CGST-ACT-2017-s20,CGST-ACT-2017,True,4,True,VALID_AS_ON_2021_08_31,Section 20 present in CGST Act corpus (4 chunks)
+q-0075,CGST Act s.25(4),CGST-ACT-2017-s25(4),CGST-ACT-2017,True,8,True,VALID_AS_ON_2021_08_31,Section 25 present in CGST Act corpus (8 chunks)
+q-0075,CBIC Circular No. 199/11/2023-GST,CBIC Circular No. 199/11/2023-GST,NONE,False,0,False,NOT_IN_CORPUS,Statutory instrument 'CBIC Circular No. 199/11/2023-GST' not present in corpus manifest
+q-0076,CGST Act s.16(3),CGST-ACT-2017-s16(3),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 16 present in CGST Act corpus (6 chunks)
+q-0076,CGST Act s.39(9),CGST-ACT-2017-s39(9),CGST-ACT-2017,True,8,True,VALID_AS_ON_2021_08_31,Section 39 present in CGST Act corpus (8 chunks)
+q-0077,CGST Act s.161,CGST-ACT-2017-s161,CGST-ACT-2017,True,2,True,VALID_AS_ON_2021_08_31,Section 161 present in CGST Act corpus (2 chunks)
+q-0078,CGST Act s.18(3),CGST-ACT-2017-s18(3),CGST-ACT-2017,True,5,True,VALID_AS_ON_2021_08_31,Section 18 present in CGST Act corpus (5 chunks)
+q-0078,CGST Rules r.41,CGST-RULES-2017-r41,CGST-RULES-2017,True,5,True,VALID_AS_ON_2021_08_31,Rule 41 present in CGST Rules corpus (5 chunks)
+q-0079,CGST Act s.16(2)(a),CGST-ACT-2017-s16(2)(a),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 16 present in CGST Act corpus (6 chunks)
+q-0079,CGST Act s.34,CGST-ACT-2017-s34,CGST-ACT-2017,True,3,True,VALID_AS_ON_2021_08_31,Section 34 present in CGST Act corpus (3 chunks)
+q-0079,CBIC Circular No. 183/15/2022-GST,CIRC-183-2022,NONE,False,0,False,NOT_IN_CORPUS,Circular 183/15/2022-GST not registered in corpus/manifest.csv
+q-0080,IGST Act s.16(1),IGST-ACT-2017-s16(1),NONE,False,0,False,NOT_IN_CORPUS,"Integrated Goods and Services Tax Act, 2017 not in corpus/manifest.csv"
+q-0080,IGST Act s.16(3),IGST-ACT-2017-s16(3),NONE,False,0,False,NOT_IN_CORPUS,"Integrated Goods and Services Tax Act, 2017 not in corpus/manifest.csv"
+q-0016,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0017,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0018,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0019,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0020,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0081,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0082,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0083,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0084,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0085,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0086,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0087,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0088,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0089,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0090,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0021,CGST Act s.16,CGST-ACT-2017-s16,CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 16 present in CGST Act corpus (6 chunks)
+q-0022,CGST Act s.17(5)(b),CGST-ACT-2017-s17(5)(b),CGST-ACT-2017,True,9,True,VALID_AS_ON_2021_08_31,Section 17 present in CGST Act corpus (9 chunks)
+q-0023,CGST Act s.16(2),CGST-ACT-2017-s16(2),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 16 present in CGST Act corpus (6 chunks)
+q-0091,CGST Act s.174,CGST-ACT-2017-s174,CGST-ACT-2017,True,5,True,VALID_AS_ON_2021_08_31,Section 174 present in CGST Act corpus (24 chunks)
+q-0092,CGST Act s.16(1),CGST-ACT-2017-s16(1),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 16 present in CGST Act corpus (6 chunks)
+q-0092,CGST Act s.17(5)(g),CGST-ACT-2017-s17(5)(g),CGST-ACT-2017,True,9,True,VALID_AS_ON_2021_08_31,Section 17 present in CGST Act corpus (9 chunks)
+q-0093,CGST Act s.16(4),CGST-ACT-2017-s16(4),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,"Section 16(4) present (6 chunks), answer tests baseline time limit"
+q-0094,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0095,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0096,CGST Act s.122(1),CGST-ACT-2017-s122(1),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 122 present in CGST Act corpus (6 chunks)
+q-0097,NONE,NONE,NONE,False,0,False,NOT_IN_CORPUS,Abstention control query with no valid statutory GST source
+q-0024,CGST Act s.16(1),CGST-ACT-2017-s16(1),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 16 present in CGST Act corpus (6 chunks)
+q-0024,CGST Act s.17(5)(g),CGST-ACT-2017-s17(5)(g),CGST-ACT-2017,True,9,True,VALID_AS_ON_2021_08_31,Section 17 present in CGST Act corpus (9 chunks)
+q-0025,CGST Act s.47,CGST-ACT-2017-s47,CGST-ACT-2017,True,4,True,VALID_AS_ON_2021_08_31,Section 47 present in CGST Act corpus (4 chunks)
+q-0098,CGST Act s.22,CGST-ACT-2017-s22,CGST-ACT-2017,True,5,True,VALID_AS_ON_2021_08_31,Section 22 present in CGST Act corpus (5 chunks)
+q-0098,CGST Act s.24,CGST-ACT-2017-s24,CGST-ACT-2017,True,2,True,VALID_AS_ON_2021_08_31,Section 24 present in CGST Act corpus (2 chunks)
+q-0099,CGST Act s.17(5)(b)(i),CGST-ACT-2017-s17(5)(b)(i),CGST-ACT-2017,True,9,True,VALID_AS_ON_2021_08_31,Section 17 present in CGST Act corpus (9 chunks)
+q-0100,CGST Act s.9,CGST-ACT-2017-s9,CGST-ACT-2017,True,3,True,VALID_AS_ON_2021_08_31,Section 9 present in CGST Act corpus (3 chunks)
+q-0100,Schedule II para 5(d),CGST-ACT-2017-SCHEDULE-II,CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Schedule II present in v4 CGST Act index (6 chunks)
+q-0101,CGST Act s.16(1),CGST-ACT-2017-s16(1),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 16 present in CGST Act corpus (6 chunks)
+q-0101,CGST Act s.2(93),CGST-ACT-2017-s2(93),CGST-ACT-2017,True,32,True,VALID_AS_ON_2021_08_31,Section 2 present in CGST Act corpus (32 chunks)
+q-0102,CGST Act s.37,CGST-ACT-2017-s37,CGST-ACT-2017,True,4,True,VALID_AS_ON_2021_08_31,Section 37 present in CGST Act corpus (4 chunks)
+q-0102,CGST Act s.39,CGST-ACT-2017-s39,CGST-ACT-2017,True,8,True,VALID_AS_ON_2021_08_31,Section 39 present in CGST Act corpus (8 chunks)
+q-0103,CGST Act s.34(1),CGST-ACT-2017-s34(1),CGST-ACT-2017,True,3,True,VALID_AS_ON_2021_08_31,Section 34 present in CGST Act corpus (3 chunks)
+q-0104,CGST Act s.9,CGST-ACT-2017-s9,CGST-ACT-2017,True,3,True,VALID_AS_ON_2021_08_31,Section 9 present in CGST Act corpus (3 chunks)
+q-0104,Notification No. 12/2017-Central Tax (Rate),Notification No. 12/2017-Central Tax (Rate),NONE,False,0,False,NOT_IN_CORPUS,Statutory instrument 'Notification No. 12/2017-Central Tax (Rate)' not present in corpus manifest
+q-0105,CGST Act s.15(2)(d),CGST-ACT-2017-s15(2)(d),CGST-ACT-2017,True,6,True,VALID_AS_ON_2021_08_31,Section 15 present in CGST Act corpus (6 chunks)

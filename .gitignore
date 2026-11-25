@@ -16,8 +16,11 @@ dist/
 .env
 corpus/raw/*
 !corpus/raw/.gitkeep
-reports/
+/reports/
 *.pdf
+
+# Eval scratch (latency scripts, temp outputs)
+eval/scratch/
 
 # Editors
 .vscode/
