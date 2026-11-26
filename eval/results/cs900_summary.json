@@ -1,0 +1,1500 @@
+{
+  "label": "cs900",
+  "chunk_size": 900,
+  "chunk_count": 1576,
+  "configs": {
+    "A": {
+      "hit_5": {
+        "count": 44,
+        "n": 52,
+        "mean": 0.8462
+      },
+      "hit_10": {
+        "count": 47,
+        "n": 52,
+        "mean": 0.9038
+      },
+      "all_gold_10": {
+        "count": 5,
+        "n": 14,
+        "mean": 0.3571
+      },
+      "gold_in_context": {
+        "count": 44,
+        "n": 52,
+        "mean": 0.8462
+      },
+      "per_question": {
+        "q-0040": {
+          "id": "q-0040",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CIRC-170-2022#1",
+          "top_section": null
+        },
+        "q-0076": {
+          "id": "q-0076",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": false,
+          "gold_in_context": false,
+          "top_ref": "CGST-RULES-2017#443",
+          "top_section": "86"
+        },
+        "q-0004": {
+          "id": "q-0004",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CIRC-170-2022#1",
+          "top_section": null
+        },
+        "q-0008": {
+          "id": "q-0008",
+          "hit_5": 0,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-RULES-2017#162",
+          "top_section": "37"
+        },
+        "q-0034": {
+          "id": "q-0034",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#113",
+          "top_section": "17"
+        },
+        "q-0051": {
+          "id": "q-0051",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#521",
+          "top_section": "132"
+        },
+        "q-0012": {
+          "id": "q-0012",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#108",
+          "top_section": "17"
+        },
+        "q-0044": {
+          "id": "q-0044",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#69",
+          "top_section": "10"
+        },
+        "q-0069": {
+          "id": "q-0069",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": true,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#256",
+          "top_section": "52"
+        },
+        "q-0074": {
+          "id": "q-0074",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": true,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#597",
+          "top_section": "110"
+        },
+        "q-0009": {
+          "id": "q-0009",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#110",
+          "top_section": "17"
+        },
+        "q-0053": {
+          "id": "q-0053",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#70",
+          "top_section": "10"
+        },
+        "q-0057": {
+          "id": "q-0057",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CIRC-170-2022#12",
+          "top_section": null
+        },
+        "q-0073": {
+          "id": "q-0073",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#109",
+          "top_section": "17"
+        },
+        "q-0026": {
+          "id": "q-0026",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CIRC-170-2022#11",
+          "top_section": null
+        },
+        "q-0048": {
+          "id": "q-0048",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#491",
+          "top_section": "89"
+        },
+        "q-0045": {
+          "id": "q-0045",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-RULES-2017#351",
+          "top_section": "61"
+        },
+        "q-0054": {
+          "id": "q-0054",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#418",
+          "top_section": "107"
+        },
+        "q-0072": {
+          "id": "q-0072",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#40",
+          "top_section": "2"
+        },
+        "q-0071": {
+          "id": "q-0071",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#579",
+          "top_section": "142"
+        },
+        "q-0041": {
+          "id": "q-0041",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#505",
+          "top_section": "129"
+        },
+        "q-0042": {
+          "id": "q-0042",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#245",
+          "top_section": "49B"
+        },
+        "q-0049": {
+          "id": "q-0049",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CIRC-170-2022#12",
+          "top_section": null
+        },
+        "q-0050": {
+          "id": "q-0050",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#266",
+          "top_section": "48"
+        },
+        "q-0061": {
+          "id": "q-0061",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": true,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#68",
+          "top_section": "10"
+        },
+        "q-0078": {
+          "id": "q-0078",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#120",
+          "top_section": "18"
+        },
+        "q-0077": {
+          "id": "q-0077",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#621",
+          "top_section": "161"
+        },
+        "q-0028": {
+          "id": "q-0028",
+          "hit_5": 0,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-ACT-2017#689",
+          "top_section": "ORDER-05-2019-GST"
+        },
+        "q-0046": {
+          "id": "q-0046",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#291",
+          "top_section": "56"
+        },
+        "q-0067": {
+          "id": "q-0067",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": true,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#167",
+          "top_section": "30"
+        },
+        "q-0013": {
+          "id": "q-0013",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": false,
+          "gold_in_context": false,
+          "top_ref": "CIRC-170-2022#11",
+          "top_section": null
+        },
+        "q-0055": {
+          "id": "q-0055",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-RULES-2017#727",
+          "top_section": "138"
+        },
+        "q-0043": {
+          "id": "q-0043",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#439",
+          "top_section": "85"
+        },
+        "q-0029": {
+          "id": "q-0029",
+          "hit_5": 0,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CIRC-193-2023#2",
+          "top_section": null
+        },
+        "q-0037": {
+          "id": "q-0037",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#62",
+          "top_section": "9"
+        },
+        "q-0052": {
+          "id": "q-0052",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#188",
+          "top_section": "36"
+        },
+        "q-0062": {
+          "id": "q-0062",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#211",
+          "top_section": "43"
+        },
+        "q-0010": {
+          "id": "q-0010",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#102",
+          "top_section": "16"
+        },
+        "q-0058": {
+          "id": "q-0058",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#128",
+          "top_section": "20"
+        },
+        "q-0030": {
+          "id": "q-0030",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#487",
+          "top_section": "122"
+        },
+        "q-0065": {
+          "id": "q-0065",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": true,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#337",
+          "top_section": "73"
+        },
+        "q-0006": {
+          "id": "q-0006",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#249",
+          "top_section": "50"
+        },
+        "q-0027": {
+          "id": "q-0027",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#133",
+          "top_section": "22"
+        },
+        "q-0035": {
+          "id": "q-0035",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#115",
+          "top_section": "17"
+        },
+        "q-0039": {
+          "id": "q-0039",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#128",
+          "top_section": "20"
+        },
+        "q-0032": {
+          "id": "q-0032",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#448",
+          "top_section": "86A"
+        },
+        "q-0031": {
+          "id": "q-0031",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#451",
+          "top_section": "86B"
+        },
+        "q-0068": {
+          "id": "q-0068",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#491",
+          "top_section": "89"
+        },
+        "q-0003": {
+          "id": "q-0003",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#108",
+          "top_section": "17"
+        },
+        "q-0047": {
+          "id": "q-0047",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#21",
+          "top_section": "2"
+        },
+        "q-0056": {
+          "id": "q-0056",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#291",
+          "top_section": "56"
+        },
+        "q-0038": {
+          "id": "q-0038",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#171",
+          "top_section": "31"
+        }
+      }
+    },
+    "D": {
+      "hit_5": {
+        "count": 43,
+        "n": 52,
+        "mean": 0.8269
+      },
+      "hit_10": {
+        "count": 45,
+        "n": 52,
+        "mean": 0.8654
+      },
+      "all_gold_10": {
+        "count": 5,
+        "n": 14,
+        "mean": 0.3571
+      },
+      "gold_in_context": {
+        "count": 41,
+        "n": 52,
+        "mean": 0.7885
+      },
+      "per_question": {
+        "q-0040": {
+          "id": "q-0040",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-RULES-2017#492",
+          "top_section": "90"
+        },
+        "q-0076": {
+          "id": "q-0076",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": false,
+          "gold_in_context": false,
+          "top_ref": "CGST-RULES-2017#443",
+          "top_section": "86"
+        },
+        "q-0004": {
+          "id": "q-0004",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-RULES-2017#300",
+          "top_section": "56"
+        },
+        "q-0008": {
+          "id": "q-0008",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-RULES-2017#162",
+          "top_section": "37"
+        },
+        "q-0034": {
+          "id": "q-0034",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#113",
+          "top_section": "17"
+        },
+        "q-0051": {
+          "id": "q-0051",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#521",
+          "top_section": "132"
+        },
+        "q-0012": {
+          "id": "q-0012",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#108",
+          "top_section": "17"
+        },
+        "q-0044": {
+          "id": "q-0044",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#69",
+          "top_section": "10"
+        },
+        "q-0069": {
+          "id": "q-0069",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": true,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#264",
+          "top_section": "52"
+        },
+        "q-0074": {
+          "id": "q-0074",
+          "hit_5": 0,
+          "hit_10": 1,
+          "all_gold_10": true,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#597",
+          "top_section": "110"
+        },
+        "q-0009": {
+          "id": "q-0009",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#110",
+          "top_section": "17"
+        },
+        "q-0053": {
+          "id": "q-0053",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#197",
+          "top_section": "38"
+        },
+        "q-0057": {
+          "id": "q-0057",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CIRC-170-2022#11",
+          "top_section": null
+        },
+        "q-0073": {
+          "id": "q-0073",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#109",
+          "top_section": "17"
+        },
+        "q-0026": {
+          "id": "q-0026",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CIRC-170-2022#11",
+          "top_section": null
+        },
+        "q-0048": {
+          "id": "q-0048",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#491",
+          "top_section": "89"
+        },
+        "q-0045": {
+          "id": "q-0045",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-RULES-2017#351",
+          "top_section": "61"
+        },
+        "q-0054": {
+          "id": "q-0054",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#417",
+          "top_section": "107"
+        },
+        "q-0072": {
+          "id": "q-0072",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#197",
+          "top_section": "38"
+        },
+        "q-0071": {
+          "id": "q-0071",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#579",
+          "top_section": "142"
+        },
+        "q-0041": {
+          "id": "q-0041",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#504",
+          "top_section": "129"
+        },
+        "q-0042": {
+          "id": "q-0042",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-ACT-2017#222",
+          "top_section": "43"
+        },
+        "q-0049": {
+          "id": "q-0049",
+          "hit_5": 0,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-RULES-2017#165",
+          "top_section": "38"
+        },
+        "q-0050": {
+          "id": "q-0050",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#293",
+          "top_section": "54"
+        },
+        "q-0061": {
+          "id": "q-0061",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": true,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#68",
+          "top_section": "10"
+        },
+        "q-0078": {
+          "id": "q-0078",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#120",
+          "top_section": "18"
+        },
+        "q-0077": {
+          "id": "q-0077",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#621",
+          "top_section": "161"
+        },
+        "q-0028": {
+          "id": "q-0028",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#140",
+          "top_section": "24"
+        },
+        "q-0046": {
+          "id": "q-0046",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#291",
+          "top_section": "56"
+        },
+        "q-0067": {
+          "id": "q-0067",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": true,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#167",
+          "top_section": "30"
+        },
+        "q-0013": {
+          "id": "q-0013",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": false,
+          "gold_in_context": false,
+          "top_ref": "CIRC-170-2022#11",
+          "top_section": null
+        },
+        "q-0055": {
+          "id": "q-0055",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-RULES-2017#673",
+          "top_section": "138"
+        },
+        "q-0043": {
+          "id": "q-0043",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-ACT-2017#142",
+          "top_section": "25"
+        },
+        "q-0029": {
+          "id": "q-0029",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CIRC-193-2023#2",
+          "top_section": null
+        },
+        "q-0037": {
+          "id": "q-0037",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#62",
+          "top_section": "9"
+        },
+        "q-0052": {
+          "id": "q-0052",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#188",
+          "top_section": "36"
+        },
+        "q-0062": {
+          "id": "q-0062",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#211",
+          "top_section": "43"
+        },
+        "q-0010": {
+          "id": "q-0010",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#102",
+          "top_section": "16"
+        },
+        "q-0058": {
+          "id": "q-0058",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#128",
+          "top_section": "20"
+        },
+        "q-0030": {
+          "id": "q-0030",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#487",
+          "top_section": "122"
+        },
+        "q-0065": {
+          "id": "q-0065",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": true,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#338",
+          "top_section": "73"
+        },
+        "q-0006": {
+          "id": "q-0006",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#249",
+          "top_section": "50"
+        },
+        "q-0027": {
+          "id": "q-0027",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#134",
+          "top_section": "22"
+        },
+        "q-0035": {
+          "id": "q-0035",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#115",
+          "top_section": "17"
+        },
+        "q-0039": {
+          "id": "q-0039",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#128",
+          "top_section": "20"
+        },
+        "q-0032": {
+          "id": "q-0032",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#446",
+          "top_section": "86A"
+        },
+        "q-0031": {
+          "id": "q-0031",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#443",
+          "top_section": "86"
+        },
+        "q-0068": {
+          "id": "q-0068",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#491",
+          "top_section": "89"
+        },
+        "q-0003": {
+          "id": "q-0003",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#108",
+          "top_section": "17"
+        },
+        "q-0047": {
+          "id": "q-0047",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#21",
+          "top_section": "2"
+        },
+        "q-0056": {
+          "id": "q-0056",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#291",
+          "top_section": "56"
+        },
+        "q-0038": {
+          "id": "q-0038",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#171",
+          "top_section": "31"
+        }
+      }
+    },
+    "P": {
+      "hit_5": {
+        "count": 45,
+        "n": 52,
+        "mean": 0.8654
+      },
+      "hit_10": {
+        "count": 45,
+        "n": 52,
+        "mean": 0.8654
+      },
+      "all_gold_10": {
+        "count": 5,
+        "n": 14,
+        "mean": 0.3571
+      },
+      "gold_in_context": {
+        "count": 43,
+        "n": 52,
+        "mean": 0.8269
+      },
+      "per_question": {
+        "q-0040": {
+          "id": "q-0040",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-RULES-2017#492",
+          "top_section": "90"
+        },
+        "q-0076": {
+          "id": "q-0076",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": false,
+          "gold_in_context": false,
+          "top_ref": "CIRC-170-2022#7",
+          "top_section": null
+        },
+        "q-0004": {
+          "id": "q-0004",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-RULES-2017#300",
+          "top_section": "56"
+        },
+        "q-0008": {
+          "id": "q-0008",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-RULES-2017#161",
+          "top_section": "37"
+        },
+        "q-0034": {
+          "id": "q-0034",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#113",
+          "top_section": "17"
+        },
+        "q-0051": {
+          "id": "q-0051",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#521",
+          "top_section": "132"
+        },
+        "q-0012": {
+          "id": "q-0012",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#108",
+          "top_section": "17"
+        },
+        "q-0044": {
+          "id": "q-0044",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-ACT-2017#69",
+          "top_section": "10"
+        },
+        "q-0069": {
+          "id": "q-0069",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": true,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#402",
+          "top_section": "79"
+        },
+        "q-0074": {
+          "id": "q-0074",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": true,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#601",
+          "top_section": "111"
+        },
+        "q-0009": {
+          "id": "q-0009",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#110",
+          "top_section": "17"
+        },
+        "q-0053": {
+          "id": "q-0053",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#196",
+          "top_section": "38"
+        },
+        "q-0057": {
+          "id": "q-0057",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#111",
+          "top_section": "17"
+        },
+        "q-0073": {
+          "id": "q-0073",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#110",
+          "top_section": "17"
+        },
+        "q-0026": {
+          "id": "q-0026",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CIRC-170-2022#11",
+          "top_section": null
+        },
+        "q-0048": {
+          "id": "q-0048",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#491",
+          "top_section": "89"
+        },
+        "q-0045": {
+          "id": "q-0045",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-ACT-2017#622",
+          "top_section": "161"
+        },
+        "q-0054": {
+          "id": "q-0054",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#417",
+          "top_section": "107"
+        },
+        "q-0072": {
+          "id": "q-0072",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#197",
+          "top_section": "38"
+        },
+        "q-0071": {
+          "id": "q-0071",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#579",
+          "top_section": "142"
+        },
+        "q-0041": {
+          "id": "q-0041",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#504",
+          "top_section": "129"
+        },
+        "q-0042": {
+          "id": "q-0042",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#245",
+          "top_section": "49B"
+        },
+        "q-0049": {
+          "id": "q-0049",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#165",
+          "top_section": "38"
+        },
+        "q-0050": {
+          "id": "q-0050",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#266",
+          "top_section": "48"
+        },
+        "q-0061": {
+          "id": "q-0061",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": true,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#68",
+          "top_section": "10"
+        },
+        "q-0078": {
+          "id": "q-0078",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#120",
+          "top_section": "18"
+        },
+        "q-0077": {
+          "id": "q-0077",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#621",
+          "top_section": "161"
+        },
+        "q-0028": {
+          "id": "q-0028",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#133",
+          "top_section": "22"
+        },
+        "q-0046": {
+          "id": "q-0046",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#289",
+          "top_section": "54"
+        },
+        "q-0067": {
+          "id": "q-0067",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": true,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#105",
+          "top_section": "23"
+        },
+        "q-0013": {
+          "id": "q-0013",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": false,
+          "gold_in_context": false,
+          "top_ref": "CIRC-170-2022#11",
+          "top_section": null
+        },
+        "q-0055": {
+          "id": "q-0055",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CGST-RULES-2017#673",
+          "top_section": "138"
+        },
+        "q-0043": {
+          "id": "q-0043",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#117",
+          "top_section": "18"
+        },
+        "q-0029": {
+          "id": "q-0029",
+          "hit_5": 0,
+          "hit_10": 0,
+          "all_gold_10": null,
+          "gold_in_context": false,
+          "top_ref": "CIRC-193-2023#2",
+          "top_section": null
+        },
+        "q-0037": {
+          "id": "q-0037",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#112",
+          "top_section": "17"
+        },
+        "q-0052": {
+          "id": "q-0052",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#188",
+          "top_section": "36"
+        },
+        "q-0062": {
+          "id": "q-0062",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#211",
+          "top_section": "43"
+        },
+        "q-0010": {
+          "id": "q-0010",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#102",
+          "top_section": "16"
+        },
+        "q-0058": {
+          "id": "q-0058",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#170",
+          "top_section": "39"
+        },
+        "q-0030": {
+          "id": "q-0030",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#487",
+          "top_section": "122"
+        },
+        "q-0065": {
+          "id": "q-0065",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": true,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#337",
+          "top_section": "73"
+        },
+        "q-0006": {
+          "id": "q-0006",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#249",
+          "top_section": "50"
+        },
+        "q-0027": {
+          "id": "q-0027",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#134",
+          "top_section": "22"
+        },
+        "q-0035": {
+          "id": "q-0035",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#115",
+          "top_section": "17"
+        },
+        "q-0039": {
+          "id": "q-0039",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#128",
+          "top_section": "20"
+        },
+        "q-0032": {
+          "id": "q-0032",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#448",
+          "top_section": "86A"
+        },
+        "q-0031": {
+          "id": "q-0031",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#451",
+          "top_section": "86B"
+        },
+        "q-0068": {
+          "id": "q-0068",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": false,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#491",
+          "top_section": "89"
+        },
+        "q-0003": {
+          "id": "q-0003",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#108",
+          "top_section": "17"
+        },
+        "q-0047": {
+          "id": "q-0047",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#21",
+          "top_section": "2"
+        },
+        "q-0056": {
+          "id": "q-0056",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-ACT-2017#291",
+          "top_section": "56"
+        },
+        "q-0038": {
+          "id": "q-0038",
+          "hit_5": 1,
+          "hit_10": 1,
+          "all_gold_10": null,
+          "gold_in_context": true,
+          "top_ref": "CGST-RULES-2017#262",
+          "top_section": "47"
+        }
+      }
+    }
+  },
+  "fate_of_q0004": {
+    "hit_5": false,
+    "hit_10": false,
+    "gold_in_context": false,
+    "top_section": "56"
+  },
+  "flips_vs_v4_baseline": {
+    "improved_questions": [
+      "q-0040"
+    ],
+    "degraded_questions": [
+      "q-0008",
+      "q-0013",
+      "q-0029"
+    ],
+    "net_change": -2
+  }
+}
