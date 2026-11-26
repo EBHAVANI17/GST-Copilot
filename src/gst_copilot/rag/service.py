@@ -20,10 +20,12 @@ from gst_copilot.rag.citations import audit_citations
 from gst_copilot.rag.expand import expand
 from gst_copilot.rag.glossary import expand_query
 from gst_copilot.rag.llm import Completion, LLMClient, LLMError, StreamingLLMClient
-from gst_copilot.rag.multihop import decompose_query, fuse_multihop_candidates
+from gst_copilot.rag.multihop import decompose_query as decompose_query
+from gst_copilot.rag.multihop import fuse_multihop_candidates
 from gst_copilot.rag.prompt import build_messages, is_partial, is_refusal
 from gst_copilot.rag.rerank import Reranker, rerank
 from gst_copilot.rag.retriever import RetrievedChunk, candidate_pool, search
+from gst_copilot.rag.stale_law import check_stale_law
 
 log = logging.getLogger("gst_copilot.rag")
 
@@ -50,6 +52,9 @@ class AskResult:
     sub_queries: list[str] = field(default_factory=list)
     citation_completeness: float = 1.0
     uncited_claims: list[str] = field(default_factory=list)
+    corpus_as_of: str = "2026-11-26"
+    stale_law_warning: str | None = None
+    amended_register_matches: list[str] = field(default_factory=list)
 
 
 async def _retrieve(
@@ -144,6 +149,7 @@ def _without_llm(
     as_of: date | None = None,
     sub_queries: list[str] | None = None,
 ) -> AskResult:
+    audit_stale = check_stale_law(chunks)
     if not chunks:
         return AskResult(
             mode="no_results",
@@ -152,6 +158,9 @@ def _without_llm(
             search_query=query,
             timings_ms=timings,
             as_of=as_of,
+            corpus_as_of=audit_stale.corpus_as_of,
+            stale_law_warning=None,
+            amended_register_matches=[],
             sub_queries=sub_queries or [],
         )
     return AskResult(
@@ -162,6 +171,9 @@ def _without_llm(
         context=context,
         timings_ms=timings,
         as_of=as_of,
+        corpus_as_of=audit_stale.corpus_as_of,
+        stale_law_warning=audit_stale.warning_banner,
+        amended_register_matches=audit_stale.matched_sections,
         sub_queries=sub_queries or [],
     )
 
@@ -179,9 +191,15 @@ def _answered(
 ) -> AskResult:
     with trace_stage("rag.audit_citations", {"context.chunks": len(context)}):
         audit = audit_citations(completion.text, context)
+
+    audit_stale = check_stale_law(context or chunks)
+    final_answer = completion.text
+    if audit_stale.warning_banner and final_answer and not is_refusal(final_answer):
+        final_answer = f"{final_answer}{audit_stale.warning_banner}"
+
     result = AskResult(
         mode="generated",
-        answer=completion.text,
+        answer=final_answer,
         retrieved=chunks,
         search_query=query,
         context=context,
@@ -200,6 +218,9 @@ def _answered(
         completion_tokens=completion.completion_tokens,
         streamed=streamed,
         as_of=as_of,
+        corpus_as_of=audit_stale.corpus_as_of,
+        stale_law_warning=audit_stale.warning_banner,
+        amended_register_matches=audit_stale.matched_sections,
         sub_queries=sub_queries or [],
     )
     log.info(

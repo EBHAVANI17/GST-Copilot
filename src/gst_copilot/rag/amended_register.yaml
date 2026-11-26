@@ -1,0 +1,68 @@
+# Registry of statutory provisions with critical retrospective or prospective amendments.
+# If retrieved chunks reference these sections/rules, a deterministic stale-law warning
+# is generated to notify the user of statutory changes ONLY IF status is 'verified'.
+# Entries with status 'unverified' are strictly non-warning.
+
+register_version: "2021-08-31"
+default_corpus_as_of: "2021-08-31"
+
+amendments:
+  - doc_id: "CGST-ACT-2017"
+    section: "16"
+    sub_clause: "(4)"
+    title: "Cutoff date for availing input tax credit"
+    amended_by: "Finance Act, 2022 (effective 01-10-2022)"
+    source_url: "https://taxinformation.cbic.gov.in/content-page/explore-act"
+    status: "unverified"
+    summary: "Replaced 'due date of furnishing return for month of September' with 'thirtieth day of November following end of financial year'."
+    warning: "STATUTORY AMENDMENT NOTICE: Section 16(4) of the CGST Act was amended by the Finance Act, 2022 (w.e.f. 01-10-2022). The cutoff date for claiming ITC was extended from the due date of the September return to 30th November following the end of the relevant financial year."
+
+  - doc_id: "CGST-ACT-2017"
+    section: "17"
+    sub_clause: "(5)(a)"
+    title: "Blocked credits on motor vehicles"
+    amended_by: "CGST (Amendment) Act, 2018 (effective 01-02-2019)"
+    source_url: "https://taxinformation.cbic.gov.in/content-page/explore-act"
+    status: "unverified"
+    summary: "Restricted blocked credit to motor vehicles for transportation of persons having approved seating capacity of <= 13 persons."
+    warning: "STATUTORY AMENDMENT NOTICE: Section 17(5)(a) of the CGST Act was substituted by the CGST (Amendment) Act, 2018 (w.e.f. 01-02-2019) to restrict ITC blockage to motor vehicles having approved seating capacity of not more than 13 persons, subject to statutory exceptions."
+
+  - doc_id: "CGST-ACT-2017"
+    section: "37"
+    sub_clause: "(3)"
+    title: "Rectification of error/omission in GSTR-1"
+    amended_by: "Finance Act, 2022 (effective 01-10-2022)"
+    source_url: "https://taxinformation.cbic.gov.in/content-page/explore-act"
+    status: "unverified"
+    summary: "Extended rectification deadline to 30th November following end of financial year."
+    warning: "STATUTORY AMENDMENT NOTICE: Section 37(3) of the CGST Act was amended by the Finance Act, 2022 to extend the maximum period for rectifying details of outward supplies to 30th November."
+
+  - doc_id: "CGST-ACT-2017"
+    section: "39"
+    sub_clause: "(9)"
+    title: "Rectification of errors in periodic returns"
+    amended_by: "Finance Act, 2022 (effective 01-10-2022)"
+    source_url: "https://taxinformation.cbic.gov.in/content-page/explore-act"
+    status: "unverified"
+    summary: "Aligned return rectification cutoff to 30th November following financial year end."
+    warning: "STATUTORY AMENDMENT NOTICE: Section 39(9) of the CGST Act was amended by the Finance Act, 2022 to extend return rectification deadline to 30th November."
+
+  - doc_id: "CGST-RULES-2017"
+    section: "86B"
+    sub_clause: ""
+    title: "Restrictions on use of amount available in electronic credit ledger"
+    amended_by: "Notification No. 94/2020-Central Tax (effective 01-01-2021)"
+    source_url: "https://taxinformation.cbic.gov.in/content-page/explore-notification"
+    status: "unverified"
+    summary: "Limits ITC discharge to 99% of output tax liability where monthly taxable turnover exceeds INR 50 Lakhs, subject to statutory exemptions."
+    warning: "STATUTORY AMENDMENT NOTICE: Rule 86B was inserted via Notification No. 94/2020-CT to mandate a minimum 1% cash payment of output tax liability when monthly taxable supplies exceed INR 50 Lakhs."
+
+  - doc_id: "CGST-RULES-2017"
+    section: "86A"
+    sub_clause: ""
+    title: "Blocking of input tax credit in electronic credit ledger"
+    amended_by: "Notification No. 75/2019-Central Tax (effective 26-12-2019)"
+    source_url: "https://taxinformation.cbic.gov.in/content-page/explore-notification"
+    status: "unverified"
+    summary: "Authorizes Commissioner/authorized officer to disallow debit from credit ledger on grounds of fraudulent credit."
+    warning: "STATUTORY AMENDMENT NOTICE: Rule 86A authorizes temporary blocking of the electronic credit ledger where there are reasons to believe ITC was availed fraudulently or ineligible."
