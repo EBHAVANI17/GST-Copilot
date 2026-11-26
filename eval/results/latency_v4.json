@@ -1,0 +1,133 @@
+{
+  "metadata": {
+    "label": "indicative, laptop CPU, retrieval only",
+    "timestamp": "2026-11-26T14:28:55.384468+00:00",
+    "cpu_model": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+    "physical_cores": 8,
+    "logical_cores": 12,
+    "total_ram_gb": 15.65,
+    "available_ram_gb": 1.23,
+    "docker_memory_limit": "7.58 GiB (WSL host allocation)",
+    "python_version": "3.13.5",
+    "database_target": "localhost:5434 (gst_copilot_eval_db)"
+  },
+  "cohort_size": 52,
+  "passes": 2,
+  "samples_per_config": 104,
+  "configurations": {
+    "A": {
+      "embed": {
+        "p50_ms": 17.43,
+        "p95_ms": 26.83,
+        "mean_ms": 18.83,
+        "samples": 104
+      },
+      "vector": {
+        "p50_ms": 5.41,
+        "p95_ms": 24.11,
+        "mean_ms": 10.55,
+        "samples": 104
+      },
+      "expand": {
+        "p50_ms": 6.04,
+        "p95_ms": 14.84,
+        "mean_ms": 12.87,
+        "samples": 104
+      },
+      "total": {
+        "p50_ms": 29.01,
+        "p95_ms": 63.51,
+        "mean_ms": 42.26,
+        "samples": 104
+      }
+    },
+    "D": {
+      "embed": {
+        "p50_ms": 28.32,
+        "p95_ms": 87.47,
+        "mean_ms": 38.22,
+        "samples": 104
+      },
+      "vector": {
+        "p50_ms": 5.46,
+        "p95_ms": 20.87,
+        "mean_ms": 14.75,
+        "samples": 104
+      },
+      "fts": {
+        "p50_ms": 176.04,
+        "p95_ms": 323.54,
+        "mean_ms": 196.05,
+        "samples": 104
+      },
+      "rrf": {
+        "p50_ms": 0.17,
+        "p95_ms": 0.27,
+        "mean_ms": 0.19,
+        "samples": 104
+      },
+      "rerank": {
+        "p50_ms": 2631.71,
+        "p95_ms": 3614.68,
+        "mean_ms": 2630.12,
+        "samples": 104
+      },
+      "expand": {
+        "p50_ms": 8.57,
+        "p95_ms": 17.17,
+        "mean_ms": 9.88,
+        "samples": 104
+      },
+      "total": {
+        "p50_ms": 2820.26,
+        "p95_ms": 3942.71,
+        "mean_ms": 2889.22,
+        "samples": 104
+      }
+    },
+    "P": {
+      "embed": {
+        "p50_ms": 17.4,
+        "p95_ms": 29.84,
+        "mean_ms": 18.7,
+        "samples": 104
+      },
+      "vector": {
+        "p50_ms": 5.05,
+        "p95_ms": 18.41,
+        "mean_ms": 7.11,
+        "samples": 104
+      },
+      "fts": {
+        "p50_ms": 169.51,
+        "p95_ms": 298.22,
+        "mean_ms": 183.83,
+        "samples": 104
+      },
+      "rrf": {
+        "p50_ms": 0.12,
+        "p95_ms": 0.19,
+        "mean_ms": 0.13,
+        "samples": 104
+      },
+      "rerank": {
+        "p50_ms": 1493.53,
+        "p95_ms": 2062.43,
+        "mean_ms": 1536.8,
+        "samples": 104
+      },
+      "expand": {
+        "p50_ms": 10.02,
+        "p95_ms": 21.32,
+        "mean_ms": 11.75,
+        "samples": 104
+      },
+      "total": {
+        "p50_ms": 1723.76,
+        "p95_ms": 2325.63,
+        "mean_ms": 1758.32,
+        "samples": 104
+      }
+    }
+  }
+}
