@@ -85,6 +85,23 @@ CREATE TABLE period_finalization_locks (
 CREATE INDEX idx_period_lock_lookup ON period_finalization_locks (
     tenant_id, recipient_gstin, return_period
 );
+
+-- RLS Enablement, Forcing & Tenant Isolation Policies
+ALTER TABLE reconciliation_review_actions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reconciliation_review_actions FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_reconciliation_review_actions_policy ON reconciliation_review_actions
+    FOR ALL TO gst_app_user
+    USING (tenant_id = current_setting('app.current_tenant_id', true))
+    WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE period_finalization_locks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE period_finalization_locks FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_period_finalization_locks_policy ON period_finalization_locks
+    FOR ALL TO gst_app_user
+    USING (tenant_id = current_setting('app.current_tenant_id', true))
+    WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true));
+
+GRANT SELECT, INSERT, UPDATE ON reconciliation_review_actions, period_finalization_locks TO gst_app_user;
 """)
 
 

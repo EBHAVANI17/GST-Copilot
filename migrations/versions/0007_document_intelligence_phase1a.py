@@ -49,7 +49,7 @@ CREATE TABLE duty_head_registry (
     legacy_alias VARCHAR(30),
     duty_class VARCHAR(30) NOT NULL CHECK (duty_class IN ('GST', 'GST_CESS', 'CUSTOMS_DUTY', 'CUSTOMS_SURCHARGE', 'CUSTOMS_CESS', 'TRADE_REMEDY', 'RESIDUAL')),
     statutory_instrument TEXT NOT NULL,
-    is_supported_phase_1a BOOLEAN NOT NULL,
+    is_supported_phase_1a BOOLEAN NOT NULL DEFAULT FALSE,
     legal_verification_state VARCHAR(30) NOT NULL CHECK (legal_verification_state IN (
         'DESIGNED', 'SPECIFIED', 'STATICALLY_REVIEWED', 'LEGAL_VERIFICATION_PENDING', 'UNRESOLVED',
         'VERIFIED_APPLICABLE'
@@ -411,7 +411,7 @@ CREATE TABLE document_records (
     boe_total_candidate_id UUID,                        -- Procedural link to document_field_candidates(id) (circular FK avoidance)
     boe_total_source_page INTEGER,                      -- 1-based page number on source document
     boe_total_bounding_box JSONB,                       -- Bounding box coordinates [ymin, xmin, ymax, xmax]
-    boe_total_verified_by UUID,                         -- User ID who verified provenance (composite FK below)
+    boe_total_verified_by VARCHAR(64),                  -- User ID who verified provenance (composite FK below)
     boe_total_verified_at TIMESTAMPTZ,                  -- Timestamp of provenance verification
     boe_total_verification_decision VARCHAR(20) CHECK (
         boe_total_verification_decision IS NULL OR boe_total_verification_decision IN ('ACCEPTED', 'CORRECTED', 'REJECTED')
@@ -1849,7 +1849,7 @@ BEGIN
         RETURN NEW;
     END IF;
 END;
-$$ LANGUAGE plpgsql;""")
+$$;""")
 
     # 7. Candidate Evidence & Structured Tax Components
     op.execute(r"""-- ============================================================================
@@ -3255,34 +3255,6 @@ ALTER TABLE unit_of_measure ENABLE ROW LEVEL SECURITY;
 ALTER TABLE unit_of_measure FORCE ROW LEVEL SECURITY;
 
 -- 2. Define Tenant Isolation Policies
--- Global Tenant/User Tables: Read restricted to authenticated session tenant & its roster (SEC-002)
-    USING (id = current_setting('app.current_tenant_id', true));
-
-    USING (id IN (
-        SELECT tm.user_id FROM tenant_memberships tm
-        WHERE tm.tenant_id = current_setting('app.current_tenant_id', true)
-    ));
-
--- Tenant Memberships: SELECT only for gst_app_user; mutations handled via sp_admin_update_membership_role
-    USING (tenant_id = current_setting('app.current_tenant_id', true));
-
--- Schema Owner Administrative Policies (SEC-005 / SEC-010 Hardened: Resolves FORCE RLS Lockout with Tenant Scoping)
--- Since gst_schema_owner is NOLOGIN, no direct logins can occur.
--- Only SECURITY DEFINER procedures owned by gst_schema_owner execute under this context.
--- Tenant-scoped policies prevent cross-tenant leakage during administrative procedures.
-    FOR ALL TO gst_schema_owner
-    USING (tenant_id = current_setting('app.current_tenant_id', true))
-    WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true));
-
-    FOR ALL TO gst_schema_owner
-    USING (tenant_id = current_setting('app.current_tenant_id', true))
-    WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true));
-
--- Global users identity policy for gst_schema_owner (allows sp_admin_invite_member to check/insert global user records)
-    FOR ALL TO gst_schema_owner
-    USING (true)
-    WITH CHECK (true);
-
 -- AUD-15-007: SECURITY DEFINER procedures owned by gst_schema_owner write these
 -- tables. FORCE RLS applies to the owner too, so the definer path needs its own
 -- tenant-scoped policy; without it the promotion/duplicate-review procedures
@@ -3416,19 +3388,6 @@ CREATE POLICY ledger_writer_legal_state_select_policy ON duty_head_tenant_legal_
     FOR SELECT TO gst_ledger_writer
     USING (tenant_id = current_setting('app.current_tenant_id', true));
 
--- Identity tables: owner/migrator administer keys; the verifier role reads keys
--- and consumes nonces. There is deliberately no policy for gst_app_user or
--- gst_ledger_writer, so FORCE RLS denies them even if a grant is added later.
-    FOR ALL TO gst_schema_owner, gst_migrator
-    USING (TRUE) WITH CHECK (TRUE);
-    FOR SELECT TO gst_identity_verifier
-    USING (TRUE);
-
-    FOR ALL TO gst_schema_owner, gst_migrator
-    USING (TRUE) WITH CHECK (TRUE);
-    FOR ALL TO gst_identity_verifier
-    USING (TRUE) WITH CHECK (TRUE);
-
 CREATE POLICY reference_uom_select_policy ON unit_of_measure
     FOR SELECT TO gst_app_user
     USING (TRUE);
@@ -3453,60 +3412,40 @@ CREATE POLICY tenant_auditlog_policy ON document_audit_log FOR ALL TO gst_app_us
     USING (tenant_id = current_setting('app.current_tenant_id', true))
     WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true));
 
-    USING (tenant_id = current_setting('app.current_tenant_id', true))
-    WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true));
-
-    USING (tenant_id = current_setting('app.current_tenant_id', true))
-    WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true));
-
-    USING (tenant_id = current_setting('app.current_tenant_id', true))
-    WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true));
-
-    USING (tenant_id = current_setting('app.current_tenant_id', true))
-    WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true));
-
-    USING (tenant_id = current_setting('app.current_tenant_id', true))
-    WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true));
-
-    USING (tenant_id = current_setting('app.current_tenant_id', true))
-    WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true));
-
 CREATE POLICY tenant_annual_returns_policy ON tenant_gstin_annual_returns FOR ALL TO gst_app_user
     USING (tenant_id = current_setting('app.current_tenant_id', true))
     WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true));
-
-    USING (tenant_id = current_setting('app.current_tenant_id', true));
 
 -- 3. Granular Least-Privilege Grants (SEC-002 / SEC-010 / AUD-14-003 Hardened)""")
 
     # 11. Reference Seed Data (duty_head_registry, unit_of_measure)
     op.execute(r"""-- Seed standard duty head registry
 INSERT INTO duty_head_registry (
-    duty_code, legacy_alias, duty_class, statutory_instrument, legal_verification_state
+    duty_code, legacy_alias, duty_class, statutory_instrument, is_supported_phase_1a, legal_verification_state
 )
 VALUES
-    ('CGST', NULL, 'GST', 'CGST Act 2017 s.9', 'LEGAL_VERIFICATION_PENDING'),
-    ('SGST', NULL, 'GST', 'State SGST Acts s.9', 'LEGAL_VERIFICATION_PENDING'),
-    ('UTGST', NULL, 'GST', 'UTGST Act 2017 s.7', 'LEGAL_VERIFICATION_PENDING'),
-    ('IGST', NULL, 'GST', 'IGST Act 2017 s.5; CTA 1975 s.3(7)', 'LEGAL_VERIFICATION_PENDING'),
+    ('CGST', NULL, 'GST', 'CGST Act 2017 s.9', TRUE, 'LEGAL_VERIFICATION_PENDING'),
+    ('SGST', NULL, 'GST', 'State SGST Acts s.9', TRUE, 'LEGAL_VERIFICATION_PENDING'),
+    ('UTGST', NULL, 'GST', 'UTGST Act 2017 s.7', TRUE, 'LEGAL_VERIFICATION_PENDING'),
+    ('IGST', NULL, 'GST', 'IGST Act 2017 s.5; CTA 1975 s.3(7)', TRUE, 'LEGAL_VERIFICATION_PENDING'),
     ('GST_COMPENSATION_CESS', 'COMPENSATION_CESS', 'GST_CESS',
-     'GST (Compensation to States) Act 2017', 'LEGAL_VERIFICATION_PENDING'),
+     'GST (Compensation to States) Act 2017', TRUE, 'LEGAL_VERIFICATION_PENDING'),
     ('BASIC_CUSTOMS_DUTY', 'BCD', 'CUSTOMS_DUTY',
-     'Customs Act 1962 s.12; CTA 1975 First Schedule', 'LEGAL_VERIFICATION_PENDING'),
+     'Customs Act 1962 s.12; CTA 1975 First Schedule', TRUE, 'LEGAL_VERIFICATION_PENDING'),
     ('SOCIAL_WELFARE_SURCHARGE', 'SWS', 'CUSTOMS_SURCHARGE',
-     'Finance Act 2018 s.110', 'LEGAL_VERIFICATION_PENDING'),
+     'Finance Act 2018 s.110', TRUE, 'LEGAL_VERIFICATION_PENDING'),
     ('AGRICULTURE_INFRA_CESS', 'AIDC', 'CUSTOMS_CESS',
-     'Finance Act 2021 s.124; Notification 11/2021-Customs', 'LEGAL_VERIFICATION_PENDING'),
+     'Finance Act 2021 s.124; Notification 11/2021-Customs', TRUE, 'LEGAL_VERIFICATION_PENDING'),
     ('ANTI_DUMPING_DUTY', 'ADD', 'TRADE_REMEDY',
-     'CTA 1975 s.9A', 'LEGAL_VERIFICATION_PENDING'),
+     'CTA 1975 s.9A', TRUE, 'LEGAL_VERIFICATION_PENDING'),
     ('SAFEGUARD_DUTY', 'SAFEGUARD', 'TRADE_REMEDY',
-     'CTA 1975 s.8B', 'LEGAL_VERIFICATION_PENDING'),
+     'CTA 1975 s.8B', TRUE, 'LEGAL_VERIFICATION_PENDING'),
     ('COUNTERVAILING_DUTY', 'CVD', 'TRADE_REMEDY',
-     'CTA 1975 s.9', 'LEGAL_VERIFICATION_PENDING'),
+     'CTA 1975 s.9', TRUE, 'LEGAL_VERIFICATION_PENDING'),
     ('NATIONAL_CALAMITY_CONTINGENT_DUTY', 'NCCD', 'CUSTOMS_CESS',
-     'Finance Act 2001 s.136', 'LEGAL_VERIFICATION_PENDING'),
+     'Finance Act 2001 s.136', TRUE, 'LEGAL_VERIFICATION_PENDING'),
     ('OTHER_STATUTORY_CUSTOMS_LEVY', NULL, 'RESIDUAL',
-     'Residual Statutory Levy', 'DESIGNED')
+     'Residual Statutory Levy', FALSE, 'DESIGNED')
 ON CONFLICT (duty_code) DO NOTHING;
 
 -- Seed standard Unit of Measure (UoM)

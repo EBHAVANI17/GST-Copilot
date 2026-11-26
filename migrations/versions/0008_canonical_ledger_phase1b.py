@@ -430,7 +430,7 @@ CREATE OR REPLACE PROCEDURE sp_promote_document_record_to_canonical(
     p_tenant_id VARCHAR(64),
     p_record_id UUID,
     p_promoted_by VARCHAR(64),
-    INOUT p_canonical_id UUID DEFAULT NULL,
+    INOUT p_canonical_id UUID,
     OUT p_promotion_status VARCHAR(30),
     OUT p_conflict_canonical_id UUID,
     OUT p_message TEXT

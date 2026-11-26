@@ -23,14 +23,14 @@ def upgrade() -> None:
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gst_app_user') THEN
-        CREATE ROLE gst_app_user WITH LOGIN NOSUPERUSER NOINHERIT NOCREATEDB NOCREATEROLE
+        CREATE ROLE gst_app_user WITH NOLOGIN NOSUPERUSER NOINHERIT NOCREATEDB NOCREATEROLE
             NOBYPASSRLS;
     END IF;
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gst_control_plane_user') THEN
-        CREATE ROLE gst_control_plane_user WITH LOGIN NOSUPERUSER NOINHERIT NOCREATEDB NOCREATEROLE;
+        CREATE ROLE gst_control_plane_user WITH NOLOGIN NOSUPERUSER NOINHERIT NOCREATEDB NOCREATEROLE;
     END IF;
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gst_migrator') THEN
-        CREATE ROLE gst_migrator WITH LOGIN NOSUPERUSER NOINHERIT NOCREATEDB NOCREATEROLE;
+        CREATE ROLE gst_migrator WITH NOLOGIN NOSUPERUSER NOINHERIT NOCREATEDB NOCREATEROLE;
     END IF;
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gst_schema_owner') THEN
         CREATE ROLE gst_schema_owner WITH NOLOGIN NOSUPERUSER NOINHERIT NOCREATEDB NOCREATEROLE;
@@ -216,7 +216,8 @@ BEGIN
         TG_TABLE_NAME;
 END;
 $$;
-
+    """)
+    op.execute("""
 CREATE OR REPLACE FUNCTION trg_prevent_delete_immutable()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -227,7 +228,8 @@ BEGIN
         TG_TABLE_NAME;
 END;
 $$;
-
+    """)
+    op.execute("""
 CREATE OR REPLACE FUNCTION trg_prevent_update_immutable()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -244,27 +246,44 @@ $$;
     op.execute("""
 CREATE TRIGGER trg_tenants_notruncate BEFORE TRUNCATE ON tenants
     FOR EACH STATEMENT EXECUTE FUNCTION trg_prevent_truncate_immutable();
+    """)
+    op.execute("""
 CREATE TRIGGER trg_users_notruncate BEFORE TRUNCATE ON users
     FOR EACH STATEMENT EXECUTE FUNCTION trg_prevent_truncate_immutable();
+    """)
+    op.execute("""
 CREATE TRIGGER trg_tenant_memberships_notruncate BEFORE TRUNCATE ON tenant_memberships
     FOR EACH STATEMENT EXECUTE FUNCTION trg_prevent_truncate_immutable();
+    """)
+    op.execute("""
 CREATE TRIGGER trg_tenant_membership_audit_notruncate BEFORE TRUNCATE ON tenant_membership_audit_log
     FOR EACH STATEMENT EXECUTE FUNCTION trg_prevent_truncate_immutable();
-
-ALTER TABLE tenants ENABLE ALWAYS TRIGGER trg_tenants_notruncate;
-ALTER TABLE users ENABLE ALWAYS TRIGGER trg_users_notruncate;
-ALTER TABLE tenant_memberships ENABLE ALWAYS TRIGGER trg_tenant_memberships_notruncate;
-ALTER TABLE tenant_membership_audit_log ENABLE ALWAYS TRIGGER
-    trg_tenant_membership_audit_notruncate;
-
+    """)
+    op.execute("ALTER TABLE tenants ENABLE ALWAYS TRIGGER trg_tenants_notruncate;")
+    op.execute("ALTER TABLE users ENABLE ALWAYS TRIGGER trg_users_notruncate;")
+    op.execute(
+        "ALTER TABLE tenant_memberships ENABLE ALWAYS TRIGGER trg_tenant_memberships_notruncate;"
+    )
+    op.execute(
+        "ALTER TABLE tenant_membership_audit_log ENABLE ALWAYS TRIGGER"
+        " trg_tenant_membership_audit_notruncate;"
+    )
+    op.execute("""
 CREATE TRIGGER trg_tenant_membership_audit_nodelete BEFORE DELETE ON tenant_membership_audit_log
     FOR EACH ROW EXECUTE FUNCTION trg_prevent_delete_immutable();
+    """)
+    op.execute("""
 CREATE TRIGGER trg_tenant_membership_audit_noupdate BEFORE UPDATE ON tenant_membership_audit_log
     FOR EACH ROW EXECUTE FUNCTION trg_prevent_update_immutable();
-
-ALTER TABLE tenant_membership_audit_log ENABLE ALWAYS TRIGGER trg_tenant_membership_audit_nodelete;
-ALTER TABLE tenant_membership_audit_log ENABLE ALWAYS TRIGGER trg_tenant_membership_audit_noupdate;
     """)
+    op.execute(
+        "ALTER TABLE tenant_membership_audit_log ENABLE ALWAYS TRIGGER"
+        " trg_tenant_membership_audit_nodelete;"
+    )
+    op.execute(
+        "ALTER TABLE tenant_membership_audit_log ENABLE ALWAYS TRIGGER"
+        " trg_tenant_membership_audit_noupdate;"
+    )
 
     # 6. HMAC Assertion Functions
     op.execute("""
@@ -330,7 +349,7 @@ BEGIN
     END IF;
 
     -- Maximum assertion lifetime is 300 seconds; 60 seconds of clock skew is tolerated on
-        issued_at only.
+    -- issued_at only.
     IF v_exp <= v_iat OR v_exp - v_iat > 300
        OR to_timestamp(v_iat) < NOW() - INTERVAL '60 seconds'
        OR to_timestamp(v_exp) < NOW() THEN
@@ -366,7 +385,8 @@ BEGIN
     RETURN v_key_id;
 END;
 $$;
-
+    """)
+    op.execute("""
 CREATE OR REPLACE FUNCTION fn_assert_actor(
     p_tenant_id VARCHAR(64),
     p_user_id VARCHAR(64),
@@ -379,7 +399,8 @@ BEGIN
     PERFORM fn_verify_identity_assertion(p_tenant_id, p_user_id, p_assertion);
 END;
 $$;
-
+    """)
+    op.execute("""
 CREATE OR REPLACE FUNCTION fn_transaction_identity_assertion()
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -481,7 +502,8 @@ BEGIN
     );
 END;
 $$;
-
+    """)
+    op.execute("""
 CREATE OR REPLACE PROCEDURE sp_admin_accept_invitation(
     p_tenant_id VARCHAR(64),
     p_user_id VARCHAR(64),
@@ -537,7 +559,8 @@ BEGIN
     );
 END;
 $$;
-
+    """)
+    op.execute("""
 CREATE OR REPLACE PROCEDURE sp_admin_update_membership_role(
     p_tenant_id VARCHAR(64),
     p_target_user_id VARCHAR(64),
@@ -609,7 +632,8 @@ BEGIN
     );
 END;
 $$;
-
+    """)
+    op.execute("""
 CREATE OR REPLACE PROCEDURE sp_admin_revoke_or_suspend_membership(
     p_tenant_id VARCHAR(64),
     p_target_user_id VARCHAR(64),
@@ -694,154 +718,187 @@ $$;
     """)
 
     # 8. Ownership Assignment
-    op.execute("""
-ALTER TABLE tenants OWNER TO gst_schema_owner;
-ALTER TABLE users OWNER TO gst_schema_owner;
-ALTER TABLE tenant_memberships OWNER TO gst_schema_owner;
-ALTER TABLE tenant_membership_audit_log OWNER TO gst_schema_owner;
-ALTER TABLE identity_signing_keys OWNER TO gst_schema_owner;
-ALTER TABLE identity_assertion_nonces OWNER TO gst_schema_owner;
+    op.execute("ALTER TABLE tenants OWNER TO gst_schema_owner;")
+    op.execute("ALTER TABLE users OWNER TO gst_schema_owner;")
+    op.execute("ALTER TABLE tenant_memberships OWNER TO gst_schema_owner;")
+    op.execute("ALTER TABLE tenant_membership_audit_log OWNER TO gst_schema_owner;")
+    op.execute("ALTER TABLE identity_signing_keys OWNER TO gst_schema_owner;")
+    op.execute("ALTER TABLE identity_assertion_nonces OWNER TO gst_schema_owner;")
 
-ALTER FUNCTION fn_verify_identity_assertion(VARCHAR, VARCHAR, JSONB) OWNER TO gst_identity_verifier;
-ALTER FUNCTION fn_assert_actor(VARCHAR, VARCHAR, JSONB) OWNER TO gst_schema_owner;
-ALTER FUNCTION fn_transaction_identity_assertion() OWNER TO gst_schema_owner;
+    op.execute(
+        "ALTER FUNCTION fn_verify_identity_assertion(VARCHAR, VARCHAR, JSONB)"
+        " OWNER TO gst_identity_verifier;"
+    )
+    op.execute("ALTER FUNCTION fn_assert_actor(VARCHAR, VARCHAR, JSONB) OWNER TO gst_schema_owner;")
+    op.execute("ALTER FUNCTION fn_transaction_identity_assertion() OWNER TO gst_schema_owner;")
 
-ALTER PROCEDURE sp_admin_invite_member OWNER TO gst_schema_owner;
-ALTER PROCEDURE sp_admin_accept_invitation OWNER TO gst_schema_owner;
-ALTER PROCEDURE sp_admin_update_membership_role OWNER TO gst_schema_owner;
-ALTER PROCEDURE sp_admin_revoke_or_suspend_membership OWNER TO gst_schema_owner;
+    op.execute("ALTER PROCEDURE sp_admin_invite_member OWNER TO gst_schema_owner;")
+    op.execute("ALTER PROCEDURE sp_admin_accept_invitation OWNER TO gst_schema_owner;")
+    op.execute("ALTER PROCEDURE sp_admin_update_membership_role OWNER TO gst_schema_owner;")
+    op.execute("ALTER PROCEDURE sp_admin_revoke_or_suspend_membership OWNER TO gst_schema_owner;")
 
-ALTER FUNCTION trg_prevent_truncate_immutable OWNER TO gst_schema_owner;
-ALTER FUNCTION trg_prevent_delete_immutable OWNER TO gst_schema_owner;
-ALTER FUNCTION trg_prevent_update_immutable OWNER TO gst_schema_owner;
-    """)
+    op.execute("ALTER FUNCTION trg_prevent_truncate_immutable OWNER TO gst_schema_owner;")
+    op.execute("ALTER FUNCTION trg_prevent_delete_immutable OWNER TO gst_schema_owner;")
+    op.execute("ALTER FUNCTION trg_prevent_update_immutable OWNER TO gst_schema_owner;")
 
     # 9. Row Level Security Enablement
-    op.execute("""
-ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
-ALTER TABLE tenants FORCE ROW LEVEL SECURITY;
+    op.execute("ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;")
+    op.execute("ALTER TABLE tenants FORCE ROW LEVEL SECURITY;")
 
-ALTER TABLE users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE users FORCE ROW LEVEL SECURITY;
+    op.execute("ALTER TABLE users ENABLE ROW LEVEL SECURITY;")
+    op.execute("ALTER TABLE users FORCE ROW LEVEL SECURITY;")
 
-ALTER TABLE tenant_memberships ENABLE ROW LEVEL SECURITY;
-ALTER TABLE tenant_memberships FORCE ROW LEVEL SECURITY;
+    op.execute("ALTER TABLE tenant_memberships ENABLE ROW LEVEL SECURITY;")
+    op.execute("ALTER TABLE tenant_memberships FORCE ROW LEVEL SECURITY;")
 
-ALTER TABLE tenant_membership_audit_log ENABLE ROW LEVEL SECURITY;
-ALTER TABLE tenant_membership_audit_log FORCE ROW LEVEL SECURITY;
+    op.execute("ALTER TABLE tenant_membership_audit_log ENABLE ROW LEVEL SECURITY;")
+    op.execute("ALTER TABLE tenant_membership_audit_log FORCE ROW LEVEL SECURITY;")
 
-ALTER TABLE identity_signing_keys ENABLE ROW LEVEL SECURITY;
-ALTER TABLE identity_signing_keys FORCE ROW LEVEL SECURITY;
+    op.execute("ALTER TABLE identity_signing_keys ENABLE ROW LEVEL SECURITY;")
+    op.execute("ALTER TABLE identity_signing_keys FORCE ROW LEVEL SECURITY;")
 
-ALTER TABLE identity_assertion_nonces ENABLE ROW LEVEL SECURITY;
-ALTER TABLE identity_assertion_nonces FORCE ROW LEVEL SECURITY;
-    """)
+    op.execute("ALTER TABLE identity_assertion_nonces ENABLE ROW LEVEL SECURITY;")
+    op.execute("ALTER TABLE identity_assertion_nonces FORCE ROW LEVEL SECURITY;")
 
     # 10. RLS Policies
     op.execute("""
 CREATE POLICY tenants_isolation_policy ON tenants FOR SELECT TO gst_app_user
     USING (id = current_setting('app.current_tenant_id', true));
-
+    """)
+    op.execute("""
 CREATE POLICY users_shared_tenant_policy ON users FOR SELECT TO gst_app_user
     USING (id IN (
         SELECT tm.user_id FROM tenant_memberships tm
         WHERE tm.tenant_id = current_setting('app.current_tenant_id', true)
     ));
-
+    """)
+    op.execute("""
 CREATE POLICY tenant_memberships_select_policy ON tenant_memberships FOR SELECT TO gst_app_user
     USING (tenant_id = current_setting('app.current_tenant_id', true));
-
+    """)
+    op.execute("""
 CREATE POLICY admin_schema_owner_memberships_policy ON tenant_memberships
     FOR ALL TO gst_schema_owner
     USING (tenant_id = current_setting('app.current_tenant_id', true))
     WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true));
-
+    """)
+    op.execute("""
 CREATE POLICY admin_schema_owner_membership_audit_policy ON tenant_membership_audit_log
     FOR ALL TO gst_schema_owner
     USING (tenant_id = current_setting('app.current_tenant_id', true))
     WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true));
-
+    """)
+    op.execute("""
 CREATE POLICY admin_schema_owner_users_policy ON users
     FOR ALL TO gst_schema_owner
     USING (true)
     WITH CHECK (true);
-
+    """)
+    op.execute("""
 CREATE POLICY tenant_membership_audit_policy ON tenant_membership_audit_log FOR SELECT TO
     gst_app_user
     USING (tenant_id = current_setting('app.current_tenant_id', true));
-
+    """)
+    op.execute("""
 CREATE POLICY owner_identity_keys_policy ON identity_signing_keys
     FOR ALL TO gst_schema_owner, gst_migrator
     USING (TRUE) WITH CHECK (TRUE);
-
+    """)
+    op.execute("""
 CREATE POLICY identity_verifier_keys_policy ON identity_signing_keys
     FOR SELECT TO gst_identity_verifier
     USING (TRUE);
-
+    """)
+    op.execute("""
 CREATE POLICY owner_identity_nonces_policy ON identity_assertion_nonces
     FOR ALL TO gst_schema_owner, gst_migrator
     USING (TRUE) WITH CHECK (TRUE);
-
+    """)
+    op.execute("""
 CREATE POLICY identity_verifier_nonces_policy ON identity_assertion_nonces
     FOR ALL TO gst_identity_verifier
     USING (TRUE) WITH CHECK (TRUE);
     """)
 
     # 11. Role Privileges and Least-Privilege Grants
-    op.execute("""
-GRANT USAGE ON SCHEMA public TO gst_migrator, gst_control_plane_user, gst_app_user,
-    gst_identity_verifier;
+    op.execute(
+        "GRANT USAGE ON SCHEMA public TO gst_migrator, gst_control_plane_user, gst_app_user,"
+        " gst_identity_verifier;"
+    )
+    op.execute(
+        "GRANT SELECT ON tenants, users, tenant_memberships, tenant_membership_audit_log"
+        " TO gst_app_user;"
+    )
+    op.execute("GRANT SELECT ON identity_signing_keys TO gst_identity_verifier;")
+    op.execute("GRANT SELECT, INSERT ON identity_assertion_nonces TO gst_identity_verifier;")
 
-GRANT SELECT ON tenants, users, tenant_memberships, tenant_membership_audit_log TO gst_app_user;
+    op.execute(
+        "REVOKE ALL ON FUNCTION fn_verify_identity_assertion(VARCHAR, VARCHAR, JSONB) FROM PUBLIC;"
+    )
+    op.execute("REVOKE ALL ON FUNCTION fn_assert_actor(VARCHAR, VARCHAR, JSONB) FROM PUBLIC;")
+    op.execute("REVOKE ALL ON FUNCTION fn_transaction_identity_assertion() FROM PUBLIC;")
 
-GRANT SELECT ON identity_signing_keys TO gst_identity_verifier;
-GRANT SELECT, INSERT ON identity_assertion_nonces TO gst_identity_verifier;
+    op.execute(
+        "GRANT EXECUTE ON FUNCTION fn_verify_identity_assertion(VARCHAR, VARCHAR, JSONB)"
+        " TO gst_app_user, gst_ledger_writer;"
+    )
+    op.execute(
+        "GRANT EXECUTE ON FUNCTION fn_assert_actor(VARCHAR, VARCHAR, JSONB)"
+        " TO gst_app_user, gst_ledger_writer;"
+    )
+    op.execute(
+        "GRANT EXECUTE ON FUNCTION fn_transaction_identity_assertion()"
+        " TO gst_app_user, gst_ledger_writer;"
+    )
 
-REVOKE ALL ON FUNCTION fn_verify_identity_assertion(VARCHAR, VARCHAR, JSONB) FROM PUBLIC;
-REVOKE ALL ON FUNCTION fn_assert_actor(VARCHAR, VARCHAR, JSONB) FROM PUBLIC;
-REVOKE ALL ON FUNCTION fn_transaction_identity_assertion() FROM PUBLIC;
+    op.execute("REVOKE ALL ON PROCEDURE sp_admin_invite_member FROM PUBLIC, gst_app_user;")
+    op.execute("REVOKE ALL ON PROCEDURE sp_admin_accept_invitation FROM PUBLIC, gst_app_user;")
+    op.execute("REVOKE ALL ON PROCEDURE sp_admin_update_membership_role FROM PUBLIC, gst_app_user;")
+    op.execute(
+        "REVOKE ALL ON PROCEDURE sp_admin_revoke_or_suspend_membership FROM PUBLIC, gst_app_user;"
+    )
 
-GRANT EXECUTE ON FUNCTION fn_verify_identity_assertion(VARCHAR, VARCHAR, JSONB) TO gst_app_user,
-    gst_ledger_writer;
-GRANT EXECUTE ON FUNCTION fn_assert_actor(VARCHAR, VARCHAR, JSONB) TO gst_app_user,
-    gst_ledger_writer;
-GRANT EXECUTE ON FUNCTION fn_transaction_identity_assertion() TO gst_app_user, gst_ledger_writer;
-
-REVOKE ALL ON PROCEDURE sp_admin_invite_member FROM PUBLIC, gst_app_user;
-REVOKE ALL ON PROCEDURE sp_admin_accept_invitation FROM PUBLIC, gst_app_user;
-REVOKE ALL ON PROCEDURE sp_admin_update_membership_role FROM PUBLIC, gst_app_user;
-REVOKE ALL ON PROCEDURE sp_admin_revoke_or_suspend_membership FROM PUBLIC, gst_app_user;
-
-GRANT EXECUTE ON PROCEDURE sp_admin_invite_member TO gst_control_plane_user;
-GRANT EXECUTE ON PROCEDURE sp_admin_accept_invitation TO gst_control_plane_user;
-GRANT EXECUTE ON PROCEDURE sp_admin_update_membership_role TO gst_control_plane_user;
-GRANT EXECUTE ON PROCEDURE sp_admin_revoke_or_suspend_membership TO gst_control_plane_user;
-    """)
+    op.execute("GRANT EXECUTE ON PROCEDURE sp_admin_invite_member TO gst_control_plane_user;")
+    op.execute("GRANT EXECUTE ON PROCEDURE sp_admin_accept_invitation TO gst_control_plane_user;")
+    op.execute(
+        "GRANT EXECUTE ON PROCEDURE sp_admin_update_membership_role TO gst_control_plane_user;"
+    )
+    op.execute(
+        "GRANT EXECUTE ON PROCEDURE sp_admin_revoke_or_suspend_membership"
+        " TO gst_control_plane_user;"
+    )
 
 
 def downgrade() -> None:
     # 1. Drop Procedures
-    op.execute("""
-DROP PROCEDURE IF EXISTS sp_admin_revoke_or_suspend_membership(VARCHAR, VARCHAR, VARCHAR, VARCHAR,
-    TEXT, VARCHAR, VARCHAR);
-DROP PROCEDURE IF EXISTS sp_admin_update_membership_role(VARCHAR, VARCHAR, VARCHAR, VARCHAR, TEXT,
-    VARCHAR, VARCHAR);
-DROP PROCEDURE IF EXISTS sp_admin_accept_invitation(VARCHAR, VARCHAR, VARCHAR, VARCHAR);
-DROP PROCEDURE IF EXISTS sp_admin_invite_member(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, TEXT,
-    VARCHAR, VARCHAR);
-    """)
+    op.execute(
+        "DROP PROCEDURE IF EXISTS sp_admin_revoke_or_suspend_membership("
+        "VARCHAR, VARCHAR, VARCHAR, VARCHAR, TEXT, VARCHAR, VARCHAR);"
+    )
+    op.execute(
+        "DROP PROCEDURE IF EXISTS sp_admin_update_membership_role("
+        "VARCHAR, VARCHAR, VARCHAR, VARCHAR, TEXT, VARCHAR, VARCHAR);"
+    )
+    op.execute(
+        "DROP PROCEDURE IF EXISTS sp_admin_accept_invitation(VARCHAR, VARCHAR, VARCHAR, VARCHAR);"
+    )
+    op.execute(
+        "DROP PROCEDURE IF EXISTS sp_admin_invite_member("
+        "VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, TEXT, VARCHAR, VARCHAR);"
+    )
 
     # 2. Drop Functions
-    op.execute("""
-DROP FUNCTION IF EXISTS fn_transaction_identity_assertion();
-DROP FUNCTION IF EXISTS fn_assert_actor(VARCHAR, VARCHAR, JSONB);
-DROP FUNCTION IF EXISTS fn_verify_identity_assertion(VARCHAR, VARCHAR, JSONB);
-DROP FUNCTION IF EXISTS trg_prevent_update_immutable();
-DROP FUNCTION IF EXISTS trg_prevent_delete_immutable();
-DROP FUNCTION IF EXISTS trg_prevent_truncate_immutable();
-    """)
+    op.execute("DROP FUNCTION IF EXISTS fn_transaction_identity_assertion();")
+    op.execute("DROP FUNCTION IF EXISTS fn_assert_actor(VARCHAR, VARCHAR, JSONB);")
+    op.execute("DROP FUNCTION IF EXISTS fn_verify_identity_assertion(VARCHAR, VARCHAR, JSONB);")
+    op.execute("DROP FUNCTION IF EXISTS trg_prevent_update_immutable() CASCADE;")
+    op.execute("DROP FUNCTION IF EXISTS trg_prevent_delete_immutable() CASCADE;")
+    op.execute("DROP FUNCTION IF EXISTS trg_prevent_truncate_immutable() CASCADE;")
 
-    # 3. Drop Tables (in reverse dependency order)
+    # 3. Drop Policies with cross-table dependencies
+    op.execute("DROP POLICY IF EXISTS users_shared_tenant_policy ON users;")
+
+    # 4. Drop Tables (in reverse dependency order)
     op.drop_table("tenant_membership_audit_log")
     op.drop_table("identity_assertion_nonces")
     op.drop_table("identity_signing_keys")
