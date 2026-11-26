@@ -4,6 +4,9 @@
 #   docker compose down              stop (add -v to also delete the database)
 
 services:
+  # Local development database. NOTE: Superuser 'gst' is intentionally configured
+  # strictly for local containerized development and test environments. Production
+  # deployments must use least-privileged roles ('gst_app_user' / 'gst_migrator').
   db:
     image: pgvector/pgvector:pg16
     environment:
@@ -11,7 +14,9 @@ services:
       POSTGRES_PASSWORD: gst
       POSTGRES_DB: gst_copilot
     ports: ["5432:5432"]
-    volumes: [pgdata:/var/lib/postgresql/data]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/dev_roles.sql:/docker-entrypoint-initdb.d/02_roles.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U gst -d gst_copilot"]
       interval: 5s

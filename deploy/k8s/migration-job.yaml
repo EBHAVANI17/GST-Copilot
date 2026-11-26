@@ -28,8 +28,12 @@ spec:
           envFrom:
             - configMapRef:
                 name: gst-copilot-config
-            - secretRef:
-                name: gst-copilot-secrets
+          env:
+            - name: MIGRATION_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gst-copilot-migrator-secrets
+                  key: MIGRATION_DATABASE_URL
           resources:
             requests:
               cpu: "250m"
