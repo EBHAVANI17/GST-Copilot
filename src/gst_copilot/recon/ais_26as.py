@@ -282,6 +282,7 @@ def reconcile_gst_with_ais(
             cust_name = f"Customer PAN {pan}"
 
         # Classify variance
+        risk: Literal["SAFE", "LOW_INFORMATIVE", "HIGH_NOTICE_RISK"]
         if abs(diff) <= tolerance:
             status: AisDiscrepancyLabel = "REVENUE_MATCHED"
             risk = "SAFE"

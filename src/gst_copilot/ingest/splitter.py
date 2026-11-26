@@ -21,7 +21,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
-import defusedxml.ElementTree as ET  # type: ignore[missing-source-for-stubs]
+import defusedxml.ElementTree as ET
 from pypdf import PdfReader, PdfWriter
 
 from gst_copilot.ingest.sniffer import SnifferResult, sniff_bytes

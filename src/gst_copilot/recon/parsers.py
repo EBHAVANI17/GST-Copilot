@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-import defusedxml.ElementTree as ET  # type: ignore[missing-source-for-stubs]
+import defusedxml.ElementTree as ET
 
 from gst_copilot.recon.csvio import parse_invoices, unknown_columns
 from gst_copilot.recon.models import Invoice, Source

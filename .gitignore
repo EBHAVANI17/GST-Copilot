@@ -21,6 +21,7 @@ corpus/raw/*
 
 # Eval scratch (latency scripts, temp outputs)
 eval/scratch/
+eval/logs/
 
 # Editors
 .vscode/

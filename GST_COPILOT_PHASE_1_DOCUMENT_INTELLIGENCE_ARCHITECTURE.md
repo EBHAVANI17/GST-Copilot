@@ -1,7 +1,7 @@
 # GST Copilot 2.0 — Phase 1A: Document Intelligence Architecture & Design Specification (Hardened Baseline)
 
-> **Foundational Architectural Principles:**  
-> 1. **An AI-extracted value is a candidate, a validated value is a verified record, and an approved value is an auditable financial decision.** These states are strictly segregated across domain models, database tables, API states, and user interactions.  
+> **Foundational Architectural Principles:**
+> 1. **An AI-extracted value is a candidate, a validated value is a verified record, and an approved value is an auditable financial decision.** These states are strictly segregated across domain models, database tables, API states, and user interactions.
 > 2. **A technically valid invoice is not automatically an Input Tax Credit (ITC) eligible invoice.** Document verification, statutory GST classification, ITC eligibility determination, and canonical financial approval remain distinct, auditable decisions.
 
 ---
@@ -59,40 +59,57 @@ Rather than collapsing distinct legal concepts into a single overloaded enum, th
 ```python
 class Taxability(str, Enum):
     """Taxability of the underlying supply under GST law."""
-    TAXABLE = "TAXABLE"                    # Standard rated supply
-    ZERO_RATED = "ZERO_RATED"              # Section 16 IGST Act (Exports / SEZ)
-    EXEMPT = "EXEMPT"                      # Section 11 CGST / Section 6 IGST notification
-    NIL_RATED = "NIL_RATED"                # Tariff schedule specifies 0% rate
-    NON_GST = "NON_GST"                    # Schedule III / Section 9(2) (Alcohol, 5 petroleum items)
-    UNRESOLVED = "UNRESOLVED"              # Missing document evidence; requires reviewer determination
+
+    TAXABLE = "TAXABLE"  # Standard rated supply
+    ZERO_RATED = "ZERO_RATED"  # Section 16 IGST Act (Exports / SEZ)
+    EXEMPT = "EXEMPT"  # Section 11 CGST / Section 6 IGST notification
+    NIL_RATED = "NIL_RATED"  # Tariff schedule specifies 0% rate
+    NON_GST = "NON_GST"  # Schedule III / Section 9(2) (Alcohol, 5 petroleum items)
+    UNRESOLVED = "UNRESOLVED"  # Missing document evidence; requires reviewer determination
+
 
 class LiabilityMechanism(str, Enum):
     """Who is statutorily liable to remit tax to the Government."""
-    FORWARD_CHARGE = "FORWARD_CHARGE"      # Supplier collects and pays (Section 9(1) CGST)
-    REVERSE_CHARGE = "REVERSE_CHARGE"      # Recipient liable to pay (Section 9(3)/9(4) CGST, 5(3)/5(4) IGST)
+
+    FORWARD_CHARGE = "FORWARD_CHARGE"  # Supplier collects and pays (Section 9(1) CGST)
+    REVERSE_CHARGE = (
+        "REVERSE_CHARGE"  # Recipient liable to pay (Section 9(3)/9(4) CGST, 5(3)/5(4) IGST)
+    )
     UNRESOLVED = "UNRESOLVED"
+
 
 class SupplierStatus(str, Enum):
     """Registration and tax collection status of the supplier."""
-    REGULAR_REGISTERED = "REGULAR_REGISTERED" # Normal registered taxable person
-    COMPOSITION_SCHEME = "COMPOSITION_SCHEME" # Section 10 CGST Act (cannot collect tax; Bill of Supply)
-    UNREGISTERED = "UNREGISTERED"             # Unregistered supplier
-    OVERSEAS = "OVERSEAS"                     # Non-resident / foreign supplier
+
+    REGULAR_REGISTERED = "REGULAR_REGISTERED"  # Normal registered taxable person
+    COMPOSITION_SCHEME = (
+        "COMPOSITION_SCHEME"  # Section 10 CGST Act (cannot collect tax; Bill of Supply)
+    )
+    UNREGISTERED = "UNREGISTERED"  # Unregistered supplier
+    OVERSEAS = "OVERSEAS"  # Non-resident / foreign supplier
     UNRESOLVED = "UNRESOLVED"
+
 
 class SupplyContext(str, Enum):
     """Geographic and jurisdictional transaction context."""
-    DOMESTIC = "DOMESTIC"                  # Standard inter-state or intra-state
-    EXPORT = "EXPORT"                      # Outward supply outside India (Sec 2(6) IGST)
-    SUPPLY_TO_SEZ = "SUPPLY_TO_SEZ"        # Supply to SEZ Unit/Developer (requires proof of authorized operations)
-    SUPPLY_FROM_SEZ = "SUPPLY_FROM_SEZ"    # DTA procurement from SEZ (treated as import of goods/services)
+
+    DOMESTIC = "DOMESTIC"  # Standard inter-state or intra-state
+    EXPORT = "EXPORT"  # Outward supply outside India (Sec 2(6) IGST)
+    SUPPLY_TO_SEZ = (
+        "SUPPLY_TO_SEZ"  # Supply to SEZ Unit/Developer (requires proof of authorized operations)
+    )
+    SUPPLY_FROM_SEZ = (
+        "SUPPLY_FROM_SEZ"  # DTA procurement from SEZ (treated as import of goods/services)
+    )
     UNRESOLVED = "UNRESOLVED"
+
 
 class TaxPaymentRoute(str, Enum):
     """Tax payment method for zero-rated supplies."""
-    WITH_PAYMENT_OF_TAX = "WITH_PAYMENT_OF_TAX"       # IGST paid; refund claimed later
-    WITHOUT_PAYMENT_UNDER_LUT = "WITHOUT_PAYMENT_LUT" # LUT / Bond under Section 16(3) IGST
-    NOT_APPLICABLE = "NOT_APPLICABLE"                 # Domestic or non-zero-rated supplies
+
+    WITH_PAYMENT_OF_TAX = "WITH_PAYMENT_OF_TAX"  # IGST paid; refund claimed later
+    WITHOUT_PAYMENT_UNDER_LUT = "WITHOUT_PAYMENT_LUT"  # LUT / Bond under Section 16(3) IGST
+    NOT_APPLICABLE = "NOT_APPLICABLE"  # Domestic or non-zero-rated supplies
     UNRESOLVED = "UNRESOLVED"
 ```
 
@@ -114,22 +131,29 @@ The tax-head tracking model explicitly distinguishes between an invoice that pri
 
 ```python
 class TaxComponentStatus(str, Enum):
-    EXTRACTED_NON_ZERO = "EXTRACTED_NON_ZERO"          # Explicit positive number parsed from document
-    EXTRACTED_ZERO = "EXTRACTED_ZERO"                  # Explicitly printed as ₹0.00, 0%, or "NIL"
-    LEGALLY_ZERO = "LEGALLY_ZERO"                      # Proven zero by validated tax structure (e.g. IGST on intra-state)
-    ROUNDED_TO_ZERO = "ROUNDED_TO_ZERO"                # Applicable tax calculation rounds to < ₹0.005
-    MISSING_OR_UNREADABLE = "MISSING_OR_UNREADABLE"    # Tax expected or unparseable; not found in text
-    NOT_APPLICABLE = "NOT_APPLICABLE"                  # Statutorily excluded (e.g. UTGST in a State)
-    UNRESOLVED = "UNRESOLVED"                          # Inconsistent or contradictory data
+    EXTRACTED_NON_ZERO = "EXTRACTED_NON_ZERO"  # Explicit positive number parsed from document
+    EXTRACTED_ZERO = "EXTRACTED_ZERO"  # Explicitly printed as ₹0.00, 0%, or "NIL"
+    LEGALLY_ZERO = (
+        "LEGALLY_ZERO"  # Proven zero by validated tax structure (e.g. IGST on intra-state)
+    )
+    ROUNDED_TO_ZERO = "ROUNDED_TO_ZERO"  # Applicable tax calculation rounds to < ₹0.005
+    MISSING_OR_UNREADABLE = (
+        "MISSING_OR_UNREADABLE"  # Tax expected or unparseable; not found in text
+    )
+    NOT_APPLICABLE = "NOT_APPLICABLE"  # Statutorily excluded (e.g. UTGST in a State)
+    UNRESOLVED = "UNRESOLVED"  # Inconsistent or contradictory data
+
 
 class TaxComponentDetail(BaseModel):
     component_type: Literal["CGST", "SGST", "UTGST", "IGST", "CESS"]
-    printed_amount_raw: str | None = None              # Literal text read from document (e.g. "0.00", "NIL", "1,800.50")
-    normalized_amount: Decimal | None = None           # Quantized Decimal representation
-    confirmed_amount: Decimal | None = None            # Human-reviewed / validated figure
+    printed_amount_raw: str | None = (
+        None  # Literal text read from document (e.g. "0.00", "NIL", "1,800.50")
+    )
+    normalized_amount: Decimal | None = None  # Quantized Decimal representation
+    confirmed_amount: Decimal | None = None  # Human-reviewed / validated figure
     status: TaxComponentStatus
     rate_percent: Decimal | None = None
-    evidence_reference: str | None = None              # OCR bounding box or Excel cell coordinate
+    evidence_reference: str | None = None  # OCR bounding box or Excel cell coordinate
     is_inferred: bool = False
     inference_provenance: str | None = None
 ```
@@ -215,7 +239,7 @@ erDiagram
     USERS ||--o{ TENANT_MEMBERSHIPS : belongs_to
     TENANTS ||--o{ DOCUMENTS : owns
     TENANTS ||--o{ CANONICAL_INVOICES : ledgers
-    
+
     DOCUMENTS ||--o{ DOCUMENT_RECORDS : contains
     DOCUMENTS ||--o{ DOCUMENT_AUDIT_LOG : logs
 
@@ -314,14 +338,14 @@ CREATE TABLE document_records (
     processing_status VARCHAR(30) NOT NULL DEFAULT 'EXTRACTED',
     -- EXTRACTED, VALIDATING, VALIDATED, NEEDS_REVIEW, SIGNED_OFF, APPROVED, REJECTED
     overall_confidence NUMERIC(5, 4),
-    
+
     -- Candidate Financial & Identification Identifiers (Nullable until confirmed)
     supplier_gstin CHAR(15),
     recipient_gstin CHAR(15), -- Nullable for unregistered B2C recipients
     invoice_number VARCHAR(50),
     invoice_date DATE,
     place_of_supply CHAR(2),  -- Nullable for unresolved POS
-    
+
     -- GSTR-2B Portal-Specific Attributes
     gstr2b_itc_available VARCHAR(5),       -- 'YES' | 'NO'
     gstr2b_ineligibility_reason TEXT,     -- e.g. 'SECTION_17_5_BLOCKED', 'SUPPLIER_GSTR1_FILED_AFTER_CUTOFF'
@@ -329,14 +353,14 @@ CREATE TABLE document_records (
     gstr1_filing_period CHAR(7),           -- 'MM-YYYY'
     original_invoice_number VARCHAR(50),   -- for B2BA / CDNRA amendments
     original_invoice_date DATE,
-    
+
     -- 5-Dimension Tax Structure (NO SILENT DEFAULTS; NULL if unverified)
     taxability VARCHAR(30),
     liability_mechanism VARCHAR(30),
     supplier_status VARCHAR(30),
     supply_context VARCHAR(30),
     tax_payment_route VARCHAR(30),
-    
+
     -- Verified Financial Totals (NO DEFAULT ZERO; NULL until confirmed)
     taxable_value NUMERIC(15, 2),
     cgst NUMERIC(15, 2),
@@ -345,10 +369,10 @@ CREATE TABLE document_records (
     igst NUMERIC(15, 2),
     cess NUMERIC(15, 2),
     invoice_total NUMERIC(15, 2),
-    
+
     -- Frozen Snapshot upon Approval
     approved_snapshot JSONB,
-    
+
     -- Four-Eyes Review & Approval Audit
     reviewed_by VARCHAR(64),
     reviewed_at TIMESTAMPTZ,
@@ -357,12 +381,12 @@ CREATE TABLE document_records (
     approved_by VARCHAR(64),
     approved_at TIMESTAMPTZ,
     approval_reason TEXT,
-    
+
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_tenant_record_id UNIQUE (tenant_id, id),
     CONSTRAINT uq_doc_record UNIQUE (document_id, record_index),
-    CONSTRAINT fk_record_document_composite FOREIGN KEY (tenant_id, document_id) 
+    CONSTRAINT fk_record_document_composite FOREIGN KEY (tenant_id, document_id)
         REFERENCES documents(tenant_id, id) ON DELETE CASCADE,
     CONSTRAINT fk_record_reviewer_tenant FOREIGN KEY (tenant_id, reviewed_by)
         REFERENCES tenant_memberships(tenant_id, user_id) ON DELETE RESTRICT,
@@ -370,7 +394,7 @@ CREATE TABLE document_records (
         REFERENCES tenant_memberships(tenant_id, user_id) ON DELETE RESTRICT,
     CONSTRAINT fk_record_approver_tenant FOREIGN KEY (tenant_id, approved_by)
         REFERENCES tenant_memberships(tenant_id, user_id) ON DELETE RESTRICT,
-        
+
     -- Database Constraints for Four-Eyes Separation and Approval Completeness
     CONSTRAINT chk_four_eyes_distinct CHECK (
         signed_off_by IS NULL OR approved_by IS NULL OR signed_off_by != approved_by
@@ -382,10 +406,10 @@ CREATE TABLE document_records (
     ),
     CONSTRAINT chk_approval_state_completeness CHECK (
         processing_status != 'APPROVED' OR (
-            signed_off_by IS NOT NULL AND 
+            signed_off_by IS NOT NULL AND
             signed_off_at IS NOT NULL AND
-            approved_by IS NOT NULL AND 
-            approved_at IS NOT NULL AND 
+            approved_by IS NOT NULL AND
+            approved_at IS NOT NULL AND
             approval_reason IS NOT NULL AND
             approved_snapshot IS NOT NULL
         )
@@ -629,16 +653,16 @@ BEGIN
             RAISE EXCEPTION 'Supersession requires a valid distinct successor record ID.';
         END IF;
 
-        IF ROW(OLD.tenant_id, OLD.source_record_id, OLD.supplier_gstin, OLD.invoice_number, OLD.invoice_date, 
-               OLD.place_of_supply, OLD.taxable_value, OLD.cgst, OLD.sgst, OLD.utgst, 
-               OLD.igst, OLD.cess, OLD.invoice_total, OLD.recipient_gstin, OLD.doc_type, 
-               OLD.taxability, OLD.liability_mechanism, OLD.promoted_by, OLD.promoted_at, 
-               OLD.version_number) 
-           IS NOT DISTINCT FROM 
-           ROW(NEW.tenant_id, NEW.source_record_id, NEW.supplier_gstin, NEW.invoice_number, NEW.invoice_date, 
-               NEW.place_of_supply, NEW.taxable_value, NEW.cgst, NEW.sgst, NEW.utgst, 
-               NEW.igst, NEW.cess, NEW.invoice_total, NEW.recipient_gstin, NEW.doc_type, 
-               NEW.taxability, NEW.liability_mechanism, NEW.promoted_by, NEW.promoted_at, 
+        IF ROW(OLD.tenant_id, OLD.source_record_id, OLD.supplier_gstin, OLD.invoice_number, OLD.invoice_date,
+               OLD.place_of_supply, OLD.taxable_value, OLD.cgst, OLD.sgst, OLD.utgst,
+               OLD.igst, OLD.cess, OLD.invoice_total, OLD.recipient_gstin, OLD.doc_type,
+               OLD.taxability, OLD.liability_mechanism, OLD.promoted_by, OLD.promoted_at,
+               OLD.version_number)
+           IS NOT DISTINCT FROM
+           ROW(NEW.tenant_id, NEW.source_record_id, NEW.supplier_gstin, NEW.invoice_number, NEW.invoice_date,
+               NEW.place_of_supply, NEW.taxable_value, NEW.cgst, NEW.sgst, NEW.utgst,
+               NEW.igst, NEW.cess, NEW.invoice_total, NEW.recipient_gstin, NEW.doc_type,
+               NEW.taxability, NEW.liability_mechanism, NEW.promoted_by, NEW.promoted_at,
                NEW.version_number) THEN
             RETURN NEW;
         ELSE
@@ -875,7 +899,7 @@ async with session_factory() as session:
         # Parameterized set_config call with is_local=True (transaction-scoped)
         await session.execute(
             text("SELECT set_config('app.current_tenant_id', :tenant_id, true)"),
-            {"tenant_id": authenticated_user.tenant_id}
+            {"tenant_id": authenticated_user.tenant_id},
         )
         # All queries within this transaction block are strictly bounded by RLS
         result = await session.execute(...)
@@ -895,15 +919,15 @@ GSTR-2B is a static monthly auto-drafted Input Tax Credit (ITC) statement genera
 
 ```python
 class GSTR2BSection(str, Enum):
-    B2B = "B2B"          # Inward supplies from registered persons (Table 3 Part A I)
-    B2BA = "B2BA"        # Amendments to B2B supplies (Table 3 Part A II)
-    CDNR = "CDNR"        # Credit/debit notes from registered persons (Table 3 Part A III)
-    CDNRA = "CDNRA"      # Amendments to credit/debit notes (Table 3 Part A IV)
-    ISD = "ISD"          # Input Service Distributor credit (Table 3 Part A V)
-    ISDA = "ISDA"        # Amendments to ISD credit (Table 3 Part A VI)
-    IMPG = "IMPG"        # Import of goods from overseas via ICEGATE (Table 3 Part A VII)
+    B2B = "B2B"  # Inward supplies from registered persons (Table 3 Part A I)
+    B2BA = "B2BA"  # Amendments to B2B supplies (Table 3 Part A II)
+    CDNR = "CDNR"  # Credit/debit notes from registered persons (Table 3 Part A III)
+    CDNRA = "CDNRA"  # Amendments to credit/debit notes (Table 3 Part A IV)
+    ISD = "ISD"  # Input Service Distributor credit (Table 3 Part A V)
+    ISDA = "ISDA"  # Amendments to ISD credit (Table 3 Part A VI)
+    IMPG = "IMPG"  # Import of goods from overseas via ICEGATE (Table 3 Part A VII)
     IMPGSEZ = "IMPGSEZ"  # Import of goods from SEZ units/developers (Table 3 Part A VIII)
-    ECO = "ECO"          # Supplies under Section 9(5) (Electronic Commerce Operator)
+    ECO = "ECO"  # Supplies under Section 9(5) (Electronic Commerce Operator)
 ```
 
 ### Portal ITC Flags & Ineligibility Governance
@@ -924,20 +948,20 @@ Each GSTR-2B record contains portal-level flags:
 stateDiagram-v2
     [*] --> UPLOADED: Authenticated Upload (JWT)
     UPLOADED --> EXTRACTION_COMPLETE: Asynchronous Parser Worker
-    
+
     EXTRACTION_COMPLETE --> VALIDATING: Automated Rules Engine
-    
+
     VALIDATING --> VALIDATED: Zero Errors & Zero Warnings
     VALIDATING --> NEEDS_REVIEW: Incomplete Tax / Inferred POS / Math Discrepancy / Sec 16(4) Flag
-    
+
     NEEDS_REVIEW --> VALIDATING: Reviewer Overrides Field
     NEEDS_REVIEW --> SIGNED_OFF: Reviewer Certifies Extraction
-    
+
     VALIDATED --> SIGNED_OFF: Reviewer Signs Off Evidence
-    
+
     SIGNED_OFF --> APPROVED: Authorized Accountant Approval
     NEEDS_REVIEW --> REJECTED: User Marks Void / Duplicate
-    
+
     APPROVED --> [*]: Ready for Phase 1B Canonical Promotion
     REJECTED --> [*]
 ```

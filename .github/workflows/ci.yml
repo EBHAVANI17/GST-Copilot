@@ -85,7 +85,7 @@ jobs:
       - name: Start API and check readiness
         run: |
           uvicorn gst_copilot.api.main:app --port 8000 &
-          for i in $(seq 1 20); do curl -sf localhost:8000/ready && exit 0; sleep 1; done
+          for _ in $(seq 1 20); do curl -sf localhost:8000/ready && exit 0; sleep 1; done
           echo "API never became ready" && exit 1
 
   # 3. Distribution Packaging (Wheel & sdist)
@@ -124,7 +124,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push
         run: |
-          IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}
-          docker build -t $IMAGE:${GITHUB_SHA::7} -t $IMAGE:latest .
-          docker push $IMAGE:${GITHUB_SHA::7}
-          docker push $IMAGE:latest
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker build -t "$IMAGE:${GITHUB_SHA::7}" -t "$IMAGE:latest" .
+          docker push "$IMAGE:${GITHUB_SHA::7}"
+          docker push "$IMAGE:latest"

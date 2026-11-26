@@ -36,7 +36,7 @@ from gst_copilot.db.document_models import (
     DocumentRecordLine,
     DocumentValidationIssue,
 )
-from gst_copilot.service.review_service import FourEyesViolationError
+from gst_copilot.service.review_service import FourEyesViolationError as FourEyesViolationError
 
 
 class CanonicalPromotionError(ValueError):

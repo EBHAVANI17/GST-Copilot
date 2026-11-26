@@ -152,6 +152,7 @@ def analyze_section_194q_compliance(
         pan_ok = is_valid_pan(pan)
 
         breached = agg_taxable > THRESHOLD_50_LAKHS
+        status: Literal["EXEMPT_BELOW_50L", "THRESHOLD_BREACHED_TDS_MANDATORY"]
 
         if breached:
             breached_count += 1

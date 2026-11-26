@@ -160,18 +160,18 @@ def sniff_bytes(content: bytes, filename: str | None = None) -> SnifferResult:
     ):
         try:
             parsed = json.loads(content.decode("utf-8-sig"))
-            guess = None
+            json_guess: str | None = None
             if isinstance(parsed, dict):
                 # Official GST Portal GSTR-2B JSON indicators
                 data_block = parsed.get("data", parsed)
                 if isinstance(data_block, dict) and any(
                     key in data_block for key in ("docdata", "b2b", "b2ba", "cdnr", "cdnra", "isd")
                 ):
-                    guess = "GSTR2B"
+                    json_guess = "GSTR2B"
             return SnifferResult(
                 mime_type="application/json",
                 file_format="JSON",
-                doc_category_guess=guess,
+                doc_category_guess=json_guess,
                 is_valid=True,
                 is_archive=False,
             )

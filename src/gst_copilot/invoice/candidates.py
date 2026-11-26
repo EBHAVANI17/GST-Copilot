@@ -219,8 +219,8 @@ def extract_pdf_candidates(pdf_bytes: bytes) -> list[CandidateExtraction]:
         # 3. Invoice Date
         m_iso = _DATE_ISO_PATTERN.search(text)
         if m_iso:
-            y, m, d = int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3))
-            norm_dt = f"{y:04d}-{m:02d}-{d:02d}"
+            y, mo, d = int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3))
+            norm_dt = f"{y:04d}-{mo:02d}-{d:02d}"
             bbox = _format_bounding_box(m_iso.start(), m_iso.end(), total_len, page_num)
             candidates.append(
                 CandidateExtraction(
@@ -237,8 +237,8 @@ def extract_pdf_candidates(pdf_bytes: bytes) -> list[CandidateExtraction]:
         else:
             m_dmy = _DATE_DMY_PATTERN.search(text)
             if m_dmy:
-                d, m, y = int(m_dmy.group(1)), int(m_dmy.group(2)), int(m_dmy.group(3))
-                norm_dt = f"{y:04d}-{m:02d}-{d:02d}"
+                d, mo, y = int(m_dmy.group(1)), int(m_dmy.group(2)), int(m_dmy.group(3))
+                norm_dt = f"{y:04d}-{mo:02d}-{d:02d}"
                 bbox = _format_bounding_box(m_dmy.start(), m_dmy.end(), total_len, page_num)
                 candidates.append(
                     CandidateExtraction(

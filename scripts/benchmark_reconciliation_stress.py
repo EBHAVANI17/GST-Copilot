@@ -117,14 +117,16 @@ def run_benchmark_suite(
     print("\n### Enterprise SLA Verification\n")
     max_10k = next((r for r in rows if r["invoice_target"] == 10000), None)
     if max_10k:
-        sla_pass = max_10k["recon_time_s"] < 2.5 and max_10k["peak_mem_mb"] < 64.0
+        recon_time_s = float(max_10k["recon_time_s"])
+        peak_mem_mb = float(max_10k["peak_mem_mb"])
+        sla_pass = recon_time_s < 2.5 and peak_mem_mb < 64.0
         print(
             f"- 10,000 Invoices Latency: {max_10k['recon_time_ms']} ms (SLA Target: < 2,500 ms) "
-            f"[{'PASS' if max_10k['recon_time_s'] < 2.5 else 'FAIL'}]"
+            f"[{'PASS' if recon_time_s < 2.5 else 'FAIL'}]"
         )
         print(
             f"- 10,000 Invoices Peak RAM: {max_10k['peak_mem_mb']} MB (SLA Target: < 64 MB) "
-            f"[{'PASS' if max_10k['peak_mem_mb'] < 64.0 else 'FAIL'}]"
+            f"[{'PASS' if peak_mem_mb < 64.0 else 'FAIL'}]"
         )
         print(
             f"- Statutory Accuracy: {max_10k['precision'] * 100:.1f}% Precision, "

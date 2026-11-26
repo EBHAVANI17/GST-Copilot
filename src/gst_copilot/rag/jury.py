@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from typing import Any
 
 from gst_copilot.rag.citations import audit_citations
 from gst_copilot.rag.llm import Completion, LLMClient
@@ -78,7 +79,7 @@ class JudicialEvaluatorVoting:
             )
 
         # Multi-model evaluation
-        scored_candidates: list[dict] = []
+        scored_candidates: list[dict[str, Any]] = []
         for name, comp in completions:
             audit = audit_citations(comp.text, context)
             refused = is_refusal(comp.text)

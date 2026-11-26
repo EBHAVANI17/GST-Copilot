@@ -11,7 +11,7 @@ Enforces:
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from sqlalchemy import select, text
@@ -162,7 +162,7 @@ def _apply_candidate_to_record(
     elif f_name == "invoice_number":
         rec.invoice_number = val
     elif f_name == "invoice_date":
-        rec.invoice_date = val
+        rec.invoice_date = date.fromisoformat(val) if val else None
     elif f_name == "taxable_value":
         rec.taxable_value = Decimal(val) if val else None
     elif f_name == "cgst":
