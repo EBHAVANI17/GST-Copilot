@@ -1,0 +1,1440 @@
+{
+  "timestamp": "2026-11-26T14:25:06.107872+00:00",
+  "pre_registered_protocol": "eval/experiments/multihop_method.md (commit dae9ce9)",
+  "m0_baseline": {
+    "method": "M0: Baseline (No Decomposition)",
+    "use_decomposition": false,
+    "multi_query_fired_count": 0,
+    "single_hop": {
+      "n": 38,
+      "hit_5": 34,
+      "hit_5_pct": 89.47,
+      "hit_10": 36,
+      "hit_10_pct": 94.74
+    },
+    "multi_hop": {
+      "n": 14,
+      "hit_5": 13,
+      "hit_5_pct": 92.86,
+      "hit_10": 13,
+      "hit_10_pct": 92.86,
+      "all_gold_10": 8,
+      "all_gold_10_pct": 57.14
+    },
+    "overall": {
+      "n": 52,
+      "hit_5": 47,
+      "hit_5_pct": 90.38,
+      "hit_10": 49,
+      "hit_10_pct": 94.23
+    },
+    "per_question": {
+      "q-0040": {
+        "id": "q-0040",
+        "category": "single_hop",
+        "sub_queries": [
+          "Can a taxpayer claim ITC on goods received where payment was made through book adjustment or netting off?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 0,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#132",
+        "top_section": "40"
+      },
+      "q-0076": {
+        "id": "q-0076",
+        "category": "multi_hop",
+        "sub_queries": [
+          "If an auditor discovers that a company capitalized the entire invoice value including GST in its fixed assets ledger, can the company subsequently file an amended return to claim ITC?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 0,
+        "hit_10": 0,
+        "all_gold_10": false,
+        "top_ref": "CGST-RULES-2017#132",
+        "top_section": "40"
+      },
+      "q-0004": {
+        "id": "q-0004",
+        "category": "single_hop",
+        "sub_queries": [
+          "Can a registered person claim ITC on goods that are lost, stolen, destroyed, or given away as free samples?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 0,
+        "hit_10": 0,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#118",
+        "top_section": "36"
+      },
+      "q-0008": {
+        "id": "q-0008",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the mandatory period within which a recipient must pay the supplier to avoid ITC reversal under the second proviso to Section 16(2)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#121",
+        "top_section": "37"
+      },
+      "q-0034": {
+        "id": "q-0034",
+        "category": "single_hop",
+        "sub_queries": [
+          "Is ITC admissible on works contract services supplied for construction of an immovable property under Section 17(5)(c)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#90",
+        "top_section": "17"
+      },
+      "q-0051": {
+        "id": "q-0051",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the monetary limit of tax evasion that makes an offence cognizable and non-bailable under Section 132(5)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#392",
+        "top_section": "132"
+      },
+      "q-0012": {
+        "id": "q-0012",
+        "category": "multi_hop",
+        "sub_queries": [
+          "Can a company running an authorized motor driving school claim ITC on motor cars purchased for training its students despite Section 17(5)(a)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-ACT-2017#86",
+        "top_section": "17"
+      },
+      "q-0044": {
+        "id": "q-0044",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the rate of reduction in capital goods ITC when reversing under Section 18(4) upon opting for composition levy?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#95",
+        "top_section": "18"
+      },
+      "q-0069": {
+        "id": "q-0069",
+        "category": "multi_hop",
+        "sub_queries": [
+          "If an e-commerce operator collects TCS under Section 52, when must it be deposited and how is it claimed by the actual supplier?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-RULES-2017#296",
+        "top_section": "79"
+      },
+      "q-0074": {
+        "id": "q-0074",
+        "category": "multi_hop",
+        "sub_queries": [
+          "When can an applicant file an appeal before the GST Appellate Tribunal (GSTAT) under Section 112, and what is the required pre-deposit?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-RULES-2017#452",
+        "top_section": "111"
+      },
+      "q-0009": {
+        "id": "q-0009",
+        "category": "single_hop",
+        "sub_queries": [
+          "Under what circumstances is ITC on food and beverages, outdoor catering, and health insurance blocked under Section 17(5)(b)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#87",
+        "top_section": "17"
+      },
+      "q-0053": {
+        "id": "q-0053",
+        "category": "single_hop",
+        "sub_queries": [
+          "Can a composition dealer under Section 10 collect tax from the recipient or claim ITC on inward supplies?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#153",
+        "top_section": "38"
+      },
+      "q-0057": {
+        "id": "q-0057",
+        "category": "single_hop",
+        "sub_queries": [
+          "Is ITC admissible on membership of a club, health, and fitness centre under Section 17(5)(b)(ii)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#88",
+        "top_section": "17"
+      },
+      "q-0073": {
+        "id": "q-0073",
+        "category": "multi_hop",
+        "sub_queries": [
+          "Can input tax credit be availed on transit insurance and warranty services purchased alongside a commercial truck?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-ACT-2017#80",
+        "top_section": "16"
+      },
+      "q-0026": {
+        "id": "q-0026",
+        "category": "single_hop",
+        "sub_queries": [
+          "What are the four fundamental conditions stipulated under Section 16(2) for claiming ITC?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#81",
+        "top_section": "16"
+      },
+      "q-0048": {
+        "id": "q-0048",
+        "category": "single_hop",
+        "sub_queries": [
+          "Under what section is a supplier entitled to claim refund on account of inverted duty structure?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#365",
+        "top_section": "89"
+      },
+      "q-0045": {
+        "id": "q-0045",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the statutory time limit for rectification of errors in GSTR-1 under the proviso to Section 37(3)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 0,
+        "hit_10": 0,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#257",
+        "top_section": "61"
+      },
+      "q-0054": {
+        "id": "q-0054",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the time limit for payment of pre-deposit for filing an appeal before the Appellate Authority under Section 107(6)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#315",
+        "top_section": "107"
+      },
+      "q-0072": {
+        "id": "q-0072",
+        "category": "multi_hop",
+        "sub_queries": [
+          "What is the procedure for self-assessing tax liability on inward supplies subject to Reverse Charge Mechanism (RCM) under Section 9(3)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": false,
+        "top_ref": "CGST-ACT-2017#154",
+        "top_section": "38"
+      },
+      "q-0071": {
+        "id": "q-0071",
+        "category": "multi_hop",
+        "sub_queries": [
+          "If goods sent on approval for sale or return are neither approved nor returned within six months, what are the invoicing and tax liability consequences?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": false,
+        "top_ref": "CGST-ACT-2017#437",
+        "top_section": "142"
+      },
+      "q-0041": {
+        "id": "q-0041",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the penalty under Section 129 for transporting goods in contravention of GST provisions when the owner comes forward?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#380",
+        "top_section": "129"
+      },
+      "q-0042": {
+        "id": "q-0042",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the order of utilization of ITC against output tax liability under Section 49(5)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#192",
+        "top_section": "49B"
+      },
+      "q-0049": {
+        "id": "q-0049",
+        "category": "single_hop",
+        "sub_queries": [
+          "Can a banking company opt for an alternative method of claiming ITC under Section 17(4)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#85",
+        "top_section": "17"
+      },
+      "q-0050": {
+        "id": "q-0050",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the penalty for non-issuance of e-invoice by a taxpayer mandated under Rule 48(4)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#198",
+        "top_section": "48"
+      },
+      "q-0061": {
+        "id": "q-0061",
+        "category": "multi_hop",
+        "sub_queries": [
+          "Can a taxpayer who opted for the composition scheme under Section 10 claim ITC on inputs when switching back to regular tax under Section 18(1)(c)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-ACT-2017#405",
+        "top_section": "140"
+      },
+      "q-0078": {
+        "id": "q-0078",
+        "category": "multi_hop",
+        "sub_queries": [
+          "What is the consequence on input tax credit when a taxable person sells an entire business as a going concern (slump sale) under Section 18(3)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": false,
+        "top_ref": "CGST-ACT-2017#94",
+        "top_section": "18"
+      },
+      "q-0077": {
+        "id": "q-0077",
+        "category": "single_hop",
+        "sub_queries": [
+          "Under what statutory provisions can a registered person apply for rectification of an apparent mistake in an assessment order passed under Section 161?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#469",
+        "top_section": "161"
+      },
+      "q-0028": {
+        "id": "q-0028",
+        "category": "single_hop",
+        "sub_queries": [
+          "Under Section 24 of the CGST Act, who is required to register compulsorily irrespective of aggregate turnover?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#111",
+        "top_section": "24"
+      },
+      "q-0046": {
+        "id": "q-0046",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the statutory deadline for claiming refund of unutilized ITC under Section 54(1)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#210",
+        "top_section": "54"
+      },
+      "q-0067": {
+        "id": "q-0067",
+        "category": "multi_hop",
+        "sub_queries": [
+          "What happens if a registered person files an application for revocation of cancellation of registration under Section 30 after the 30-day period has expired?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-RULES-2017#79",
+        "top_section": "23"
+      },
+      "q-0013": {
+        "id": "q-0013",
+        "category": "multi_hop",
+        "sub_queries": [
+          "If a buyer fails to pay a supplier within 180 days, how is the ITC reversed, and can it be reclaimed upon later payment without time-limit restrictions under Section 16(4)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-ACT-2017#80",
+        "top_section": "16"
+      },
+      "q-0055": {
+        "id": "q-0055",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the consequence of non-filing of GSTR-1 on the e-way bill generation portal under Rule 138E?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 0,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#548",
+        "top_section": "138"
+      },
+      "q-0043": {
+        "id": "q-0043",
+        "category": "single_hop",
+        "sub_queries": [
+          "What does Section 18(1)(a) allow regarding ITC for a person who applies for GST registration within 30 days of becoming liable?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#92",
+        "top_section": "18"
+      },
+      "q-0029": {
+        "id": "q-0029",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the maximum time limit for issuing a credit note under Section 34(2) of the CGST Act?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#143",
+        "top_section": "34"
+      },
+      "q-0037": {
+        "id": "q-0037",
+        "category": "single_hop",
+        "sub_queries": [
+          "Can ITC be claimed on goods or services used for personal consumption under Section 17(5)(g)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#83",
+        "top_section": "17"
+      },
+      "q-0052": {
+        "id": "q-0052",
+        "category": "single_hop",
+        "sub_queries": [
+          "How long must books of account and tax records be preserved under Section 36 of the CGST Act?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#147",
+        "top_section": "36"
+      },
+      "q-0062": {
+        "id": "q-0062",
+        "category": "multi_hop",
+        "sub_queries": [
+          "How do Rule 42 and Rule 43 operate to apportion input tax credit between taxable supplies, exempt supplies, and personal use?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": false,
+        "top_ref": "CGST-RULES-2017#148",
+        "top_section": "42"
+      },
+      "q-0010": {
+        "id": "q-0010",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the consequence under Section 16(3) if a taxpayer claims depreciation on the GST component of capital goods under the Income Tax Act?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#81",
+        "top_section": "16"
+      },
+      "q-0058": {
+        "id": "q-0058",
+        "category": "single_hop",
+        "sub_queries": [
+          "Under what conditions can credit of central tax be distributed by an ISD located in one state to a recipient branch in another state?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#127",
+        "top_section": "39"
+      },
+      "q-0030": {
+        "id": "q-0030",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the penalty under Section 122(1) for collecting GST but failing to deposit it with the government beyond three months?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#367",
+        "top_section": "122"
+      },
+      "q-0065": {
+        "id": "q-0065",
+        "category": "multi_hop",
+        "sub_queries": [
+          "If a taxpayer receives a demand notice under Section 73, what are the reductions in penalty if tax and interest are paid within 30 days?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-RULES-2017#584",
+        "top_section": "142"
+      },
+      "q-0006": {
+        "id": "q-0006",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the statutory interest rate charged under Section 50(1) of the CGST Act for delayed payment of output tax?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#194",
+        "top_section": "50"
+      },
+      "q-0027": {
+        "id": "q-0027",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the threshold limit of aggregate turnover for mandatory registration for a supplier engaged exclusively in supply of goods under Section 22?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#106",
+        "top_section": "22"
+      },
+      "q-0035": {
+        "id": "q-0035",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the statutory definition of 'plant and machinery' in the Explanation to Section 17 of the CGST Act?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#91",
+        "top_section": "17"
+      },
+      "q-0039": {
+        "id": "q-0039",
+        "category": "single_hop",
+        "sub_queries": [
+          "What are the requirements for an Input Service Distributor (ISD) to distribute credit under Section 20?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#101",
+        "top_section": "20"
+      },
+      "q-0032": {
+        "id": "q-0032",
+        "category": "single_hop",
+        "sub_queries": [
+          "Under Rule 86A, under what conditions can a Commissioner or authorized officer block the Electronic Credit Ledger?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#333",
+        "top_section": "86A"
+      },
+      "q-0031": {
+        "id": "q-0031",
+        "category": "single_hop",
+        "sub_queries": [
+          "What does Rule 86B of the CGST Rules restrict regarding the use of Electronic Credit Ledger for tax discharge?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#334",
+        "top_section": "86B"
+      },
+      "q-0068": {
+        "id": "q-0068",
+        "category": "multi_hop",
+        "sub_queries": [
+          "How is the net ITC defined in the formula for calculating refund under the Inverted Duty Structure in Rule 89(5)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": false,
+        "top_ref": "CGST-RULES-2017#365",
+        "top_section": "89"
+      },
+      "q-0003": {
+        "id": "q-0003",
+        "category": "single_hop",
+        "sub_queries": [
+          "Is ITC available on motor vehicles used for transportation of persons having approved seating capacity of not more than 13 persons?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#86",
+        "top_section": "17"
+      },
+      "q-0047": {
+        "id": "q-0047",
+        "category": "single_hop",
+        "sub_queries": [
+          "What constitutes an exempt supply under Section 2(47) of the CGST Act?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#15",
+        "top_section": "2"
+      },
+      "q-0056": {
+        "id": "q-0056",
+        "category": "single_hop",
+        "sub_queries": [
+          "What rate of interest is payable by the Government on delayed refund payments under Section 56?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#220",
+        "top_section": "56"
+      },
+      "q-0038": {
+        "id": "q-0038",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the time limit for issuing a tax invoice for the supply of services under Section 31(2)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#196",
+        "top_section": "47"
+      }
+    }
+  },
+  "m1_rule_based": {
+    "method": "M1: Rule-Based Statutory Decomposition",
+    "use_decomposition": true,
+    "multi_query_fired_count": 0,
+    "single_hop": {
+      "n": 38,
+      "hit_5": 34,
+      "hit_5_pct": 89.47,
+      "hit_10": 36,
+      "hit_10_pct": 94.74
+    },
+    "multi_hop": {
+      "n": 14,
+      "hit_5": 13,
+      "hit_5_pct": 92.86,
+      "hit_10": 13,
+      "hit_10_pct": 92.86,
+      "all_gold_10": 8,
+      "all_gold_10_pct": 57.14
+    },
+    "overall": {
+      "n": 52,
+      "hit_5": 47,
+      "hit_5_pct": 90.38,
+      "hit_10": 49,
+      "hit_10_pct": 94.23
+    },
+    "per_question": {
+      "q-0040": {
+        "id": "q-0040",
+        "category": "single_hop",
+        "sub_queries": [
+          "Can a taxpayer claim ITC on goods received where payment was made through book adjustment or netting off?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 0,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#132",
+        "top_section": "40"
+      },
+      "q-0076": {
+        "id": "q-0076",
+        "category": "multi_hop",
+        "sub_queries": [
+          "If an auditor discovers that a company capitalized the entire invoice value including GST in its fixed assets ledger, can the company subsequently file an amended return to claim ITC?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 0,
+        "hit_10": 0,
+        "all_gold_10": false,
+        "top_ref": "CGST-RULES-2017#132",
+        "top_section": "40"
+      },
+      "q-0004": {
+        "id": "q-0004",
+        "category": "single_hop",
+        "sub_queries": [
+          "Can a registered person claim ITC on goods that are lost, stolen, destroyed, or given away as free samples?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 0,
+        "hit_10": 0,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#118",
+        "top_section": "36"
+      },
+      "q-0008": {
+        "id": "q-0008",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the mandatory period within which a recipient must pay the supplier to avoid ITC reversal under the second proviso to Section 16(2)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#121",
+        "top_section": "37"
+      },
+      "q-0034": {
+        "id": "q-0034",
+        "category": "single_hop",
+        "sub_queries": [
+          "Is ITC admissible on works contract services supplied for construction of an immovable property under Section 17(5)(c)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#90",
+        "top_section": "17"
+      },
+      "q-0051": {
+        "id": "q-0051",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the monetary limit of tax evasion that makes an offence cognizable and non-bailable under Section 132(5)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#392",
+        "top_section": "132"
+      },
+      "q-0012": {
+        "id": "q-0012",
+        "category": "multi_hop",
+        "sub_queries": [
+          "Can a company running an authorized motor driving school claim ITC on motor cars purchased for training its students despite Section 17(5)(a)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-ACT-2017#86",
+        "top_section": "17"
+      },
+      "q-0044": {
+        "id": "q-0044",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the rate of reduction in capital goods ITC when reversing under Section 18(4) upon opting for composition levy?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#95",
+        "top_section": "18"
+      },
+      "q-0069": {
+        "id": "q-0069",
+        "category": "multi_hop",
+        "sub_queries": [
+          "If an e-commerce operator collects TCS under Section 52, when must it be deposited and how is it claimed by the actual supplier?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-RULES-2017#296",
+        "top_section": "79"
+      },
+      "q-0074": {
+        "id": "q-0074",
+        "category": "multi_hop",
+        "sub_queries": [
+          "When can an applicant file an appeal before the GST Appellate Tribunal (GSTAT) under Section 112, and what is the required pre-deposit?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-RULES-2017#452",
+        "top_section": "111"
+      },
+      "q-0009": {
+        "id": "q-0009",
+        "category": "single_hop",
+        "sub_queries": [
+          "Under what circumstances is ITC on food and beverages, outdoor catering, and health insurance blocked under Section 17(5)(b)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#87",
+        "top_section": "17"
+      },
+      "q-0053": {
+        "id": "q-0053",
+        "category": "single_hop",
+        "sub_queries": [
+          "Can a composition dealer under Section 10 collect tax from the recipient or claim ITC on inward supplies?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#153",
+        "top_section": "38"
+      },
+      "q-0057": {
+        "id": "q-0057",
+        "category": "single_hop",
+        "sub_queries": [
+          "Is ITC admissible on membership of a club, health, and fitness centre under Section 17(5)(b)(ii)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#88",
+        "top_section": "17"
+      },
+      "q-0073": {
+        "id": "q-0073",
+        "category": "multi_hop",
+        "sub_queries": [
+          "Can input tax credit be availed on transit insurance and warranty services purchased alongside a commercial truck?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-ACT-2017#80",
+        "top_section": "16"
+      },
+      "q-0026": {
+        "id": "q-0026",
+        "category": "single_hop",
+        "sub_queries": [
+          "What are the four fundamental conditions stipulated under Section 16(2) for claiming ITC?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#81",
+        "top_section": "16"
+      },
+      "q-0048": {
+        "id": "q-0048",
+        "category": "single_hop",
+        "sub_queries": [
+          "Under what section is a supplier entitled to claim refund on account of inverted duty structure?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#365",
+        "top_section": "89"
+      },
+      "q-0045": {
+        "id": "q-0045",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the statutory time limit for rectification of errors in GSTR-1 under the proviso to Section 37(3)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 0,
+        "hit_10": 0,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#257",
+        "top_section": "61"
+      },
+      "q-0054": {
+        "id": "q-0054",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the time limit for payment of pre-deposit for filing an appeal before the Appellate Authority under Section 107(6)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#315",
+        "top_section": "107"
+      },
+      "q-0072": {
+        "id": "q-0072",
+        "category": "multi_hop",
+        "sub_queries": [
+          "What is the procedure for self-assessing tax liability on inward supplies subject to Reverse Charge Mechanism (RCM) under Section 9(3)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": false,
+        "top_ref": "CGST-ACT-2017#154",
+        "top_section": "38"
+      },
+      "q-0071": {
+        "id": "q-0071",
+        "category": "multi_hop",
+        "sub_queries": [
+          "If goods sent on approval for sale or return are neither approved nor returned within six months, what are the invoicing and tax liability consequences?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": false,
+        "top_ref": "CGST-ACT-2017#437",
+        "top_section": "142"
+      },
+      "q-0041": {
+        "id": "q-0041",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the penalty under Section 129 for transporting goods in contravention of GST provisions when the owner comes forward?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#380",
+        "top_section": "129"
+      },
+      "q-0042": {
+        "id": "q-0042",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the order of utilization of ITC against output tax liability under Section 49(5)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#192",
+        "top_section": "49B"
+      },
+      "q-0049": {
+        "id": "q-0049",
+        "category": "single_hop",
+        "sub_queries": [
+          "Can a banking company opt for an alternative method of claiming ITC under Section 17(4)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#85",
+        "top_section": "17"
+      },
+      "q-0050": {
+        "id": "q-0050",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the penalty for non-issuance of e-invoice by a taxpayer mandated under Rule 48(4)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#198",
+        "top_section": "48"
+      },
+      "q-0061": {
+        "id": "q-0061",
+        "category": "multi_hop",
+        "sub_queries": [
+          "Can a taxpayer who opted for the composition scheme under Section 10 claim ITC on inputs when switching back to regular tax under Section 18(1)(c)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-ACT-2017#405",
+        "top_section": "140"
+      },
+      "q-0078": {
+        "id": "q-0078",
+        "category": "multi_hop",
+        "sub_queries": [
+          "What is the consequence on input tax credit when a taxable person sells an entire business as a going concern (slump sale) under Section 18(3)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": false,
+        "top_ref": "CGST-ACT-2017#94",
+        "top_section": "18"
+      },
+      "q-0077": {
+        "id": "q-0077",
+        "category": "single_hop",
+        "sub_queries": [
+          "Under what statutory provisions can a registered person apply for rectification of an apparent mistake in an assessment order passed under Section 161?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#469",
+        "top_section": "161"
+      },
+      "q-0028": {
+        "id": "q-0028",
+        "category": "single_hop",
+        "sub_queries": [
+          "Under Section 24 of the CGST Act, who is required to register compulsorily irrespective of aggregate turnover?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#111",
+        "top_section": "24"
+      },
+      "q-0046": {
+        "id": "q-0046",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the statutory deadline for claiming refund of unutilized ITC under Section 54(1)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#210",
+        "top_section": "54"
+      },
+      "q-0067": {
+        "id": "q-0067",
+        "category": "multi_hop",
+        "sub_queries": [
+          "What happens if a registered person files an application for revocation of cancellation of registration under Section 30 after the 30-day period has expired?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-RULES-2017#79",
+        "top_section": "23"
+      },
+      "q-0013": {
+        "id": "q-0013",
+        "category": "multi_hop",
+        "sub_queries": [
+          "If a buyer fails to pay a supplier within 180 days, how is the ITC reversed, and can it be reclaimed upon later payment without time-limit restrictions under Section 16(4)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-ACT-2017#80",
+        "top_section": "16"
+      },
+      "q-0055": {
+        "id": "q-0055",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the consequence of non-filing of GSTR-1 on the e-way bill generation portal under Rule 138E?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 0,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#548",
+        "top_section": "138"
+      },
+      "q-0043": {
+        "id": "q-0043",
+        "category": "single_hop",
+        "sub_queries": [
+          "What does Section 18(1)(a) allow regarding ITC for a person who applies for GST registration within 30 days of becoming liable?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#92",
+        "top_section": "18"
+      },
+      "q-0029": {
+        "id": "q-0029",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the maximum time limit for issuing a credit note under Section 34(2) of the CGST Act?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#143",
+        "top_section": "34"
+      },
+      "q-0037": {
+        "id": "q-0037",
+        "category": "single_hop",
+        "sub_queries": [
+          "Can ITC be claimed on goods or services used for personal consumption under Section 17(5)(g)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#83",
+        "top_section": "17"
+      },
+      "q-0052": {
+        "id": "q-0052",
+        "category": "single_hop",
+        "sub_queries": [
+          "How long must books of account and tax records be preserved under Section 36 of the CGST Act?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#147",
+        "top_section": "36"
+      },
+      "q-0062": {
+        "id": "q-0062",
+        "category": "multi_hop",
+        "sub_queries": [
+          "How do Rule 42 and Rule 43 operate to apportion input tax credit between taxable supplies, exempt supplies, and personal use?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": false,
+        "top_ref": "CGST-RULES-2017#148",
+        "top_section": "42"
+      },
+      "q-0010": {
+        "id": "q-0010",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the consequence under Section 16(3) if a taxpayer claims depreciation on the GST component of capital goods under the Income Tax Act?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#81",
+        "top_section": "16"
+      },
+      "q-0058": {
+        "id": "q-0058",
+        "category": "single_hop",
+        "sub_queries": [
+          "Under what conditions can credit of central tax be distributed by an ISD located in one state to a recipient branch in another state?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#127",
+        "top_section": "39"
+      },
+      "q-0030": {
+        "id": "q-0030",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the penalty under Section 122(1) for collecting GST but failing to deposit it with the government beyond three months?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#367",
+        "top_section": "122"
+      },
+      "q-0065": {
+        "id": "q-0065",
+        "category": "multi_hop",
+        "sub_queries": [
+          "If a taxpayer receives a demand notice under Section 73, what are the reductions in penalty if tax and interest are paid within 30 days?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-RULES-2017#584",
+        "top_section": "142"
+      },
+      "q-0006": {
+        "id": "q-0006",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the statutory interest rate charged under Section 50(1) of the CGST Act for delayed payment of output tax?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#194",
+        "top_section": "50"
+      },
+      "q-0027": {
+        "id": "q-0027",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the threshold limit of aggregate turnover for mandatory registration for a supplier engaged exclusively in supply of goods under Section 22?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#106",
+        "top_section": "22"
+      },
+      "q-0035": {
+        "id": "q-0035",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the statutory definition of 'plant and machinery' in the Explanation to Section 17 of the CGST Act?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#91",
+        "top_section": "17"
+      },
+      "q-0039": {
+        "id": "q-0039",
+        "category": "single_hop",
+        "sub_queries": [
+          "What are the requirements for an Input Service Distributor (ISD) to distribute credit under Section 20?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#101",
+        "top_section": "20"
+      },
+      "q-0032": {
+        "id": "q-0032",
+        "category": "single_hop",
+        "sub_queries": [
+          "Under Rule 86A, under what conditions can a Commissioner or authorized officer block the Electronic Credit Ledger?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#333",
+        "top_section": "86A"
+      },
+      "q-0031": {
+        "id": "q-0031",
+        "category": "single_hop",
+        "sub_queries": [
+          "What does Rule 86B of the CGST Rules restrict regarding the use of Electronic Credit Ledger for tax discharge?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#334",
+        "top_section": "86B"
+      },
+      "q-0068": {
+        "id": "q-0068",
+        "category": "multi_hop",
+        "sub_queries": [
+          "How is the net ITC defined in the formula for calculating refund under the Inverted Duty Structure in Rule 89(5)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": false,
+        "top_ref": "CGST-RULES-2017#365",
+        "top_section": "89"
+      },
+      "q-0003": {
+        "id": "q-0003",
+        "category": "single_hop",
+        "sub_queries": [
+          "Is ITC available on motor vehicles used for transportation of persons having approved seating capacity of not more than 13 persons?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#86",
+        "top_section": "17"
+      },
+      "q-0047": {
+        "id": "q-0047",
+        "category": "single_hop",
+        "sub_queries": [
+          "What constitutes an exempt supply under Section 2(47) of the CGST Act?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#15",
+        "top_section": "2"
+      },
+      "q-0056": {
+        "id": "q-0056",
+        "category": "single_hop",
+        "sub_queries": [
+          "What rate of interest is payable by the Government on delayed refund payments under Section 56?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#220",
+        "top_section": "56"
+      },
+      "q-0038": {
+        "id": "q-0038",
+        "category": "single_hop",
+        "sub_queries": [
+          "What is the time limit for issuing a tax invoice for the supply of services under Section 31(2)?"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#196",
+        "top_section": "47"
+      }
+    }
+  },
+  "m2_llm_zero_shot": {
+    "method": "M2: LLM Zero-Shot Query Planning (qwen2.5:3b)",
+    "status": "untested (Ollama daemon offline)",
+    "description": "Pre-registered protocol requires local Ollama daemon at http://localhost:11434. Daemon was offline; M2 left untested per pre-registration rules."
+  },
+  "decision_rule_evaluation": {
+    "pre_registered_rule": "Delta(All-Gold@10_mh) >= +2 AND Delta(Hit@5_sh) >= -1",
+    "condition_1_multihop_all_gold_gain": {
+      "required": ">= +2 questions",
+      "m0_baseline": "8/14",
+      "m1_result": "8/14",
+      "delta": 0,
+      "status": "FAILED"
+    },
+    "condition_2_singlehop_precision_guardrail": {
+      "required": ">= -1 question drop",
+      "m0_baseline": "34/38",
+      "m1_result": "34/38",
+      "delta": 0,
+      "status": "PASSED"
+    },
+    "verdict": "Rule-based decomposition rejected (Condition 1 failed, Delta = +0); LLM-based decomposition untested (daemon offline). Decomposition is NOT enabled by default in production.",
+    "action_taken": "Decomposition remains disabled by default (decomposition_mode='none')."
+  }
+}
