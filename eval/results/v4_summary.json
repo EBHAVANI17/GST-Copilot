@@ -5116,5 +5116,7 @@
       }
     ]
   },
-  "abstain_scoring": {}
+  "abstain_scoring": {},
+  "cohort_size": 52,
+  "match_mode": "section"
 }

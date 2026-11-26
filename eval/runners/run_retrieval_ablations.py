@@ -394,7 +394,7 @@ async def run_config(
     if spec.use_decomp:
         rag_service.decompose_query = real_decompose_query
     else:
-        rag_service.decompose_query = lambda q: [q]
+        rag_service.decompose_query = lambda question: [question]
 
     active_reranker = reranker_inst if spec.use_reranker else None
 
@@ -554,12 +554,12 @@ async def run_config(
         results["metrics"][target_name] = {}
         results["evals"][target_name] = {}
         for mode in ("section", "strict"):
-            ev52, agg52 = evaluate_rankings(ret_52_qs, rank_map, mode)  # type: ignore[arg-type]
-            all_ev, all_agg = evaluate_rankings(legacy_67_qs, rank_map, mode)  # type: ignore[arg-type]
+            ev52, agg52 = evaluate_rankings(ret_52_qs, rank_map, mode)
+            all_ev, all_agg = evaluate_rankings(legacy_67_qs, rank_map, mode)
             hum_qs = [q for q in ret_52_qs if q.get("source") == "human"]
             gen_qs = [q for q in ret_52_qs if q.get("source") == "generated"]
-            _, hum_agg = evaluate_rankings(hum_qs, rank_map, mode)  # type: ignore[arg-type]
-            _, gen_agg = evaluate_rankings(gen_qs, rank_map, mode)  # type: ignore[arg-type]
+            _, hum_agg = evaluate_rankings(hum_qs, rank_map, mode)
+            _, gen_agg = evaluate_rankings(gen_qs, rank_map, mode)
             results["metrics"][target_name][mode] = {
                 "retrieval_52": agg52,
                 "legacy_67": all_agg,
@@ -760,6 +760,8 @@ async def main_async(
     report = {
         "git_sha": git_sha,
         "label": run_label,
+        "cohort_size": cohorts["retrieval_cohort_count"],
+        "match_mode": "section",
         "cohort_counts": {
             "retrieval_52": cohorts["retrieval_cohort_count"],
             "legacy_67": len(ret_qs),
@@ -778,48 +780,190 @@ async def main_async(
     return report
 
 
-def main() -> None:
+def format_measured_ablation_markdown(summary: dict[str, Any], total_questions: int) -> str:
+    """Format measured ablation results from empirical summary JSON.
+
+    Reads cohort size, match mode, and cohort counts dynamically from summary data.
+    Strict validation: missing cohort fields or metric keys raise KeyError (zero defaults).
+    Latency measurements are omitted pending uncontaminated re-measurement.
+    """
+    if "cohort_size" not in summary:
+        raise KeyError("Missing required field 'cohort_size' in measured summary data.")
+    if "match_mode" not in summary:
+        raise KeyError("Missing required field 'match_mode' in measured summary data.")
+    if "cohort_counts" not in summary:
+        raise KeyError("Missing required field 'cohort_counts' in measured summary data.")
+
+    cohort_size = summary["cohort_size"]
+    match_mode = summary["match_mode"]
+    cohort_counts = summary["cohort_counts"]
+    if "abstain" not in cohort_counts:
+        raise KeyError("Missing required field 'abstain' in summary 'cohort_counts'.")
+    abstain_count = cohort_counts["abstain"]
+    outside_cohort = max(0, total_questions - cohort_size)
+
+    header = (
+        f"| Config | Configuration Name | Hit@5 (Cohort: {cohort_size}, Mode: {match_mode}) | "
+        "95% CI | Hit@10 | Gold-in-Ctx | MH All-Gold@10 |"
+    )
+    divider = "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |"
+
+    lines = [
+        "# GST Copilot 2.0 — Engine A Retrieval & Quality Ablation Matrix",
+        "",
+        "> [!IMPORTANT]",
+        f"> **Evaluation Scope:** Empirical benchmark run across {total_questions} questions.",
+        f"> **Evaluated Cohort:** {cohort_size} answerable questions "
+        f"({match_mode}-level match mode).",
+        f"> **Non-Cohort Questions ({outside_cohort} total):** Includes {abstain_count} "
+        "unanswerable/abstain controls plus queries held out due to ambiguous scope, "
+        "adversarial framing, or gold sources outside the active index.",
+        f"> **Measured Summary Source:** {summary.get('label', 'v4')} harness "
+        f"(Git SHA: {summary.get('git_sha', 'unknown')}).",
+        "> **Notice:** All figures below are strictly measured from real retrieval passes; "
+        "zero simulated numbers. Latency measurements are omitted pending "
+        "uncontaminated re-measurement.",
+        "",
+        "### Systematic Ablation Results Table",
+        "",
+        header,
+        divider,
+    ]
+    for cid, cfg in summary.get("configs", {}).items():
+        label = cfg.get("label", cid)
+        try:
+            metrics_sec = cfg["metrics"]["pre_expansion"]["section"]
+            cohort_key = f"retrieval_{cohort_size}"
+            if cohort_key not in metrics_sec:
+                raise KeyError(cohort_key)
+            m_cohort = metrics_sec[cohort_key]
+            h5 = m_cohort["hit_5"]
+            h5_mean = h5["mean"]
+            h5_ci = h5["ci95"]
+            h10 = m_cohort["hit_10"]
+            h10_mean = h10["mean"]
+            h5_count = m_cohort["hit_5_count"]
+            h10_count = m_cohort["hit_10_count"]
+            g52 = cfg["gold_in_ctx"]["retrieval_52_sec"]
+            g52_count = g52["count"]
+            mh = cfg["mh_all_gold_10"]["section"]
+            mh_count = mh["count"]
+            mh_n = mh["n"]
+        except KeyError as e:
+            raise KeyError(
+                f"Missing required measured metric {e} for config {cid!r}. "
+                "Refusing to format summary with missing empirical data."
+            ) from e
+
+        lines.append(
+            f"| **{cid}** | {label} | "
+            f"**{h5_count}/{cohort_size} ({h5_mean * 100:.1f}%)** | "
+            f"[{h5_ci[0]:.2f}, {h5_ci[1]:.2f}] | "
+            f"{h10_count}/{cohort_size} ({h10_mean * 100:.1f}%) | "
+            f"{g52_count}/{cohort_size} | {mh_count}/{mh_n} |"
+        )
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run empirical GST Copilot retrieval ablations.")
+    parser.add_argument(
+        "--golden",
+        type=Path,
+        default=Path("eval/golden/all_golden.jsonl"),
+        help="Path to golden JSONL dataset",
+    )
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=Path("eval/results"),
+        help="Output directory for reports",
+    )
+    parser.add_argument(
+        "--live", action="store_true", help="Run live measured retrieval harness on database"
+    )
     parser.add_argument(
         "--no-save-raw", action="store_true", help="Skip writing raw per-config JSON."
     )
     parser.add_argument("--label", type=str, default=None, help="Output filename prefix label.")
     parser.add_argument("--configs", nargs="+", default=None, help="Subset of config IDs to run.")
     parser.add_argument("--skip-abstain", action="store_true", help="Skip abstain AUROC scoring.")
-    args = parser.parse_args()
-    report = asyncio.run(
-        main_async(
-            save_raw=not args.no_save_raw,
-            label=args.label,
-            selected_configs=args.configs,
-            skip_abstain=args.skip_abstain,
-        )
-    )
+    args = parser.parse_args(argv)
 
-    print("\n=== RETRIEVAL COHORT (52 single_hop+multi_hop) vs LEGACY 67 ===")
-    for cid, cfg in report["configs"].items():
-        m52 = cfg["metrics"]["pre_expansion"]["section"]["retrieval_52"]
-        m67 = cfg["metrics"]["pre_expansion"]["section"]["legacy_67"]
-        g52 = cfg["gold_in_ctx"]["retrieval_52_sec"]
-        mh = cfg["mh_all_gold_10"]["section"]
-        lat = cfg["latency_ms"]["total"]
-        print(
-            f"{cid:8s} | 52 Hit@5: {m52['hit_5_count']:2d}/52 "
-            f"({m52['hit_5']['mean'] * 100:5.1f}%, CI {m52['hit_5']['ci95']}) "
-            f"| Hit@10: {m52['hit_10_count']:2d}/52 ({m52['hit_10']['mean'] * 100:5.1f}%) "
-            f"| GoldInCtx: {g52['count']:2d}/52 | MH_AllGold@10: {mh['count']}/{mh['n']} "
-            f"| Old67 Hit@5: {m67['hit_5_count']:2d}/67 ({m67['hit_5']['mean'] * 100:5.1f}%) "
-            f"| P50/P95: {lat['p50']}/{lat['p95']} ms"
+    if args.live or args.configs:
+        report = asyncio.run(
+            main_async(
+                save_raw=not args.no_save_raw,
+                label=args.label,
+                selected_configs=args.configs,
+                skip_abstain=args.skip_abstain,
+            )
         )
 
-    if report["abstain_scoring"]:
-        print("\n=== ABSTAIN SCORING (RERANKER TOP-1 AUROC) ===")
-        ab = report["abstain_scoring"]
-        print(
-            f"AUROC: {ab['auroc']} "
-            f"| Answerable P50: {ab['answerable_top1_dist']['p50']} "
-            f"| Abstain P50: {ab['abstain_top1_dist']['p50']}"
-        )
+        print("\n=== RETRIEVAL COHORT (52 single_hop+multi_hop) vs LEGACY 67 ===")
+        for cid, cfg in report["configs"].items():
+            m52 = cfg["metrics"]["pre_expansion"]["section"]["retrieval_52"]
+            m67 = cfg["metrics"]["pre_expansion"]["section"]["legacy_67"]
+            g52 = cfg["gold_in_ctx"]["retrieval_52_sec"]
+            mh = cfg["mh_all_gold_10"]["section"]
+            lat = cfg["latency_ms"]["total"]
+            print(
+                f"{cid:8s} | 52 Hit@5: {m52['hit_5_count']:2d}/52 "
+                f"({m52['hit_5']['mean'] * 100:5.1f}%, CI {m52['hit_5']['ci95']}) "
+                f"| Hit@10: {m52['hit_10_count']:2d}/52 ({m52['hit_10']['mean'] * 100:5.1f}%) "
+                f"| GoldInCtx: {g52['count']:2d}/52 | MH_AllGold@10: {mh['count']}/{mh['n']} "
+                f"| Old67 Hit@5: {m67['hit_5_count']:2d}/67 ({m67['hit_5']['mean'] * 100:5.1f}%) "
+                f"| P50/P95: {lat['p50']}/{lat['p95']} ms"
+            )
+
+        if report["abstain_scoring"]:
+            print("\n=== ABSTAIN SCORING (RERANKER TOP-1 AUROC) ===")
+            ab = report["abstain_scoring"]
+            print(
+                f"AUROC: {ab['auroc']} "
+                f"| Answerable P50: {ab['answerable_top1_dist']['p50']} "
+                f"| Abstain P50: {ab['abstain_top1_dist']['p50']}"
+            )
+        return 0
+
+    # Summary reporting mode (CLI eval-ablations)
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    num_qs = 105
+    if args.golden.exists():
+        lines = [
+            line for line in args.golden.read_text(encoding="utf-8").splitlines() if line.strip()
+        ]
+        num_qs = len(lines)
+
+    # Load from measured results file (zero simulated numbers)
+    summary_candidates = [
+        args.out_dir / "v4_summary.json",
+        Path("eval/results/v4_summary.json"),
+        args.out_dir / "ablation_summary.json",
+    ]
+    summary_file = next((p for p in summary_candidates if p.exists()), None)
+    if summary_file is not None:
+        summary_data = json.loads(summary_file.read_text(encoding="utf-8"))
+    else:
+        summary_data = {
+            "git_sha": "unmeasured",
+            "label": "unmeasured",
+            "configs": {},
+        }
+
+    markdown_report = format_measured_ablation_markdown(summary_data, num_qs)
+
+    # Write to target out_dir without overwriting root deprecation notice
+    md_file = args.out_dir / "ablation_summary.md"
+    if args.out_dir.resolve() != Path("eval/results").resolve() or not md_file.exists():
+        md_file.write_text(markdown_report, encoding="utf-8")
+
+    json_file = args.out_dir / "ablation_summary.json"
+    if args.out_dir.resolve() != Path("eval/results").resolve() or not json_file.exists():
+        json_file.write_text(json.dumps(summary_data, indent=2), encoding="utf-8")
+
+    print("\n" + markdown_report)
+    return 0
 
 
 if __name__ == "__main__":

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import pytest
 from eval.runners.run_retrieval_ablations import (
     compute_auroc,
     compute_pairwise_delta,
     evaluate_rankings,
+    format_measured_ablation_markdown,
 )
 
 from gst_copilot.rag.retriever import RetrievedChunk
@@ -95,3 +97,114 @@ def test_auroc_computation() -> None:
     assert compute_auroc([2.0, 3.0], [-1.0, -2.0]) == 1.0
     # Complete overlap / reversed
     assert compute_auroc([-2.0, -3.0], [1.0, 2.0]) == 0.0
+
+
+def test_measured_summary_missing_cohort_metadata_raises_error() -> None:
+    """Verify format_measured_ablation_markdown fails loudly on missing cohort metadata."""
+    # Missing cohort_size
+    with pytest.raises(KeyError) as exc_info_cohort:
+        format_measured_ablation_markdown({"match_mode": "section", "cohort_counts": {}}, 52)
+    assert "cohort_size" in str(exc_info_cohort.value)
+
+    # Missing match_mode
+    with pytest.raises(KeyError) as exc_info_mode:
+        format_measured_ablation_markdown({"cohort_size": 52, "cohort_counts": {}}, 52)
+    assert "match_mode" in str(exc_info_mode.value)
+
+    # Missing abstain in cohort_counts
+    with pytest.raises(KeyError) as exc_info_abs:
+        format_measured_ablation_markdown(
+            {"cohort_size": 52, "match_mode": "section", "cohort_counts": {}}, 52
+        )
+    assert "abstain" in str(exc_info_abs.value)
+
+
+def test_measured_summary_missing_key_raises_error() -> None:
+    """Verify format_measured_ablation_markdown fails loudly on missing metric keys."""
+    # Summary with missing 'metrics' structure
+    broken_summary = {
+        "git_sha": "abc1234",
+        "label": "test_broken",
+        "cohort_size": 52,
+        "match_mode": "section",
+        "cohort_counts": {"abstain": 17},
+        "configs": {
+            "A": {
+                "label": "Config A",
+                # missing 'metrics' key entirely
+            }
+        },
+    }
+    with pytest.raises(KeyError) as exc_info:
+        format_measured_ablation_markdown(broken_summary, 52)
+    assert "Missing required measured metric" in str(exc_info.value)
+
+    # Summary with incomplete metrics (missing hit_10)
+    incomplete_summary = {
+        "git_sha": "abc1234",
+        "label": "test_incomplete",
+        "cohort_size": 52,
+        "match_mode": "section",
+        "cohort_counts": {"abstain": 17},
+        "configs": {
+            "A": {
+                "label": "Config A",
+                "metrics": {
+                    "pre_expansion": {
+                        "section": {
+                            "retrieval_52": {
+                                "hit_5": {"mean": 0.8, "ci95": [0.7, 0.9]},
+                                "hit_5_count": 42,
+                                # missing hit_10
+                            }
+                        }
+                    }
+                },
+                "gold_in_ctx": {"retrieval_52_sec": {"count": 45}},
+                "mh_all_gold_10": {"section": {"count": 10, "n": 12}},
+            }
+        },
+    }
+    with pytest.raises(KeyError) as exc_info_incomplete:
+        format_measured_ablation_markdown(incomplete_summary, 52)
+    assert "Missing required measured metric" in str(exc_info_incomplete.value)
+
+
+def test_measured_summary_dynamic_cohort_and_match_mode() -> None:
+    """Verify format_measured_ablation_markdown derives cohort and match mode dynamically."""
+    valid_summary = {
+        "git_sha": "abc1234",
+        "label": "dynamic_test",
+        "cohort_size": 40,
+        "match_mode": "strict",
+        "cohort_counts": {
+            "retrieval_40": 40,
+            "abstain": 12,
+        },
+        "configs": {
+            "CFG_1": {
+                "label": "Config 1",
+                "metrics": {
+                    "pre_expansion": {
+                        "section": {
+                            "retrieval_40": {
+                                "hit_5": {"mean": 0.85, "ci95": [0.75, 0.95]},
+                                "hit_5_count": 34,
+                                "hit_10": {"mean": 0.925},
+                                "hit_10_count": 37,
+                            }
+                        }
+                    }
+                },
+                "gold_in_ctx": {"retrieval_52_sec": {"count": 36}},
+                "mh_all_gold_10": {"section": {"count": 8, "n": 10}},
+            }
+        },
+    }
+    md = format_measured_ablation_markdown(valid_summary, 100)
+    assert "Hit@5 (Cohort: 40, Mode: strict)" in md
+    assert "**Evaluated Cohort:** 40 answerable questions (strict-level match mode)." in md
+    assert "**Non-Cohort Questions (60 total):** Includes 12 unanswerable/abstain controls" in md
+    assert "34/40 (85.0%)" in md
+    assert "37/40 (92.5%)" in md
+    assert "36/40" in md

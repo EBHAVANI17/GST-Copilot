@@ -308,7 +308,8 @@ def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint."""
     parser = build_parser()
     args = parser.parse_args(argv)
-    return args.func(args)
+    res = args.func(args)
+    return int(res) if res is not None else 0
 
 
 if __name__ == "__main__":
