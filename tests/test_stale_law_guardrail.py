@@ -33,10 +33,14 @@ def test_load_amended_register() -> None:
 
     secs = [(r.doc_id, r.section, r.sub_clause) for r in register]
     assert ("CGST-ACT-2017", "16", "(4)") in secs
-    assert ("CGST-ACT-2017", "17", "(5)(a)") in secs
+    assert ("CGST-ACT-2017", "16", "(2)(aa)") in secs
+    assert ("CGST-ACT-2017", "34", "(2)") in secs
     assert ("CGST-ACT-2017", "37", "(3)") in secs
     assert ("CGST-ACT-2017", "39", "(9)") in secs
-    assert ("CGST-RULES-2017", "86b", "") in secs
+    assert ("CGST-ACT-2017", "50", "(3)") in secs
+    assert ("CGST-RULES-2017", "37a", "") in secs
+    assert ("CGST-RULES-2017", "88b", "") in secs
+    assert ("CGST-ACT-2017", "129", "") in secs
 
     # All entries default to unverified until primary sources are downloaded
     for entry in register:

@@ -19,6 +19,27 @@ from gst_copilot.rag.retriever import RetrievedChunk
 log = logging.getLogger("gst_copilot.rag.stale_law")
 
 REGISTER_PATH = Path(__file__).parent / "amended_register.yaml"
+MANIFEST_PATH = Path(__file__).resolve().parents[3] / "corpus" / "manifest.csv"
+
+
+def get_corpus_as_of_date() -> str:
+    """Derive the corpus_as_of date from verified_as_of in corpus/manifest.csv."""
+    if MANIFEST_PATH.exists():
+        try:
+            import csv
+
+            with open(MANIFEST_PATH, encoding="utf-8") as f:
+                reader = csv.DictReader(f)
+                dates = [
+                    row["verified_as_of"].strip()
+                    for row in reader
+                    if row.get("verified_as_of") and row["verified_as_of"].strip()
+                ]
+                if dates:
+                    return min(dates)
+        except Exception as e:
+            log.warning("Could not read verified_as_of from %s: %s", MANIFEST_PATH, e)
+    return "2021-08-31"
 
 
 @dataclass(frozen=True)
@@ -53,7 +74,7 @@ def load_amended_register() -> tuple[str, list[AmendmentEntry]]:
     with open(REGISTER_PATH, encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
 
-    corpus_as_of = data.get("default_corpus_as_of", "2021-08-31")
+    corpus_as_of = get_corpus_as_of_date()
     entries: list[AmendmentEntry] = []
     for item in data.get("amendments", []):
         entries.append(

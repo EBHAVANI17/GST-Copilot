@@ -65,8 +65,7 @@ def ingest_database(db_name: str, size: int, overlap: int) -> int:
             existing_count = cur.fetchone()[0]
             if existing_count > 0:
                 print(
-                    f"[Ingest] Database {db_name} already contains "
-                    f"{existing_count} chunks. Skipping re-ingest."
+                    f"[Ingest] Database {db_name} already contains {existing_count} chunks. Skipping re-ingest."
                 )
                 cur.execute("ANALYZE chunks;")
                 cur.execute("ANALYZE statutory_documents;")
@@ -82,10 +81,7 @@ def ingest_database(db_name: str, size: int, overlap: int) -> int:
                 # Insert statutory document
                 cur.execute(
                     """
-                    INSERT INTO statutory_documents (
-                        doc_id, doc_type, title, source_url, issued_on,
-                        effective_from, effective_to, sha256, chunker
-                    )
+                    INSERT INTO statutory_documents (doc_id, doc_type, title, source_url, issued_on, effective_from, effective_to, sha256, chunker)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                     RETURNING id;
                     """,
@@ -351,17 +347,11 @@ def run_sweep() -> None:
     print("PHASE 4 CHUNK-SIZE SWEEP COMPARATIVE REPORT")
     print("=" * 80)
     print("\nBaseline v4 (1200 chars / 200 overlap): 1,197 chunks")
-    diff_900 = cs900_count - 1197
-    pct_900 = diff_900 / 1197 * 100
     print(
-        f"cs900       ( 900 chars / 150 overlap): {cs900_count} chunks "
-        f"(+{diff_900} chunks, +{pct_900:.1f}%)"
+        f"cs900       ( 900 chars / 150 overlap): {cs900_count} chunks (+{cs900_count - 1197} chunks, +{(cs900_count - 1197) / 1197 * 100:.1f}%)"
     )
-    diff_600 = cs600_count - 1197
-    pct_600 = diff_600 / 1197 * 100
     print(
-        f"cs600       ( 600 chars / 100 overlap): {cs600_count} chunks "
-        f"(+{diff_600} chunks, +{pct_600:.1f}%)"
+        f"cs600       ( 600 chars / 100 overlap): {cs600_count} chunks (+{cs600_count - 1197} chunks, +{(cs600_count - 1197) / 1197 * 100:.1f}%)"
     )
 
     print("\n### Performance Comparison (Config P - Production Hybrid Rerank):")
@@ -375,58 +365,34 @@ def run_sweep() -> None:
     print("| Metric | Baseline v4 (1200) | cs900 (900 chars) | cs600 (600 chars) |")
     print("| :--- | :--- | :--- | :--- |")
     print(f"| Total Chunks | 1,197 | {cs900_count} | {cs600_count} |")
-    v4_h5_cnt = int(v4_p["hit_5"]["mean"] * 52)
     print(
-        f"| Hit@5 (P) | {v4_p['hit_5']['mean'] * 100:.1f}% ({v4_h5_cnt}/52) | "
-        f"{p900['hit_5']['mean'] * 100:.1f}% ({p900['hit_5']['count']}/52) | "
-        f"{p600['hit_5']['mean'] * 100:.1f}% ({p600['hit_5']['count']}/52) |"
-    )
-    v4_h10_cnt = int(v4_p["hit_10"]["mean"] * 52)
-    print(
-        f"| Hit@10 (P) | {v4_p['hit_10']['mean'] * 100:.1f}% ({v4_h10_cnt}/52) | "
-        f"{p900['hit_10']['mean'] * 100:.1f}% ({p900['hit_10']['count']}/52) | "
-        f"{p600['hit_10']['mean'] * 100:.1f}% ({p600['hit_10']['count']}/52) |"
+        f"| Hit@5 (P) | {v4_p['hit_5']['mean'] * 100:.1f}% ({int(v4_p['hit_5']['mean'] * 52)}/52) | {p900['hit_5']['mean'] * 100:.1f}% ({p900['hit_5']['count']}/52) | {p600['hit_5']['mean'] * 100:.1f}% ({p600['hit_5']['count']}/52) |"
     )
     print(
-        f"| Multi-Hop All-Gold@10 | {v4_mh['count']}/{v4_mh['n']} "
-        f"({v4_mh['mean'] * 100:.1f}%) | "
-        f"{p900['all_gold_10']['count']}/{p900['all_gold_10']['n']} "
-        f"({p900['all_gold_10']['mean'] * 100:.1f}%) | "
-        f"{p600['all_gold_10']['count']}/{p600['all_gold_10']['n']} "
-        f"({p600['all_gold_10']['mean'] * 100:.1f}%) |"
+        f"| Hit@10 (P) | {v4_p['hit_10']['mean'] * 100:.1f}% ({int(v4_p['hit_10']['mean'] * 52)}/52) | {p900['hit_10']['mean'] * 100:.1f}% ({p900['hit_10']['count']}/52) | {p600['hit_10']['mean'] * 100:.1f}% ({p600['hit_10']['count']}/52) |"
     )
     print(
-        f"| Gold-in-Context | {v4_gic['count']}/{v4_gic['n']} "
-        f"({v4_gic['mean'] * 100:.1f}%) | "
-        f"{p900['gold_in_context']['count']}/{p900['gold_in_context']['n']} "
-        f"({p900['gold_in_context']['mean'] * 100:.1f}%) | "
-        f"{p600['gold_in_context']['count']}/{p600['gold_in_context']['n']} "
-        f"({p600['gold_in_context']['mean'] * 100:.1f}%) |"
+        f"| Multi-Hop All-Gold@10 | {v4_mh['count']}/{v4_mh['n']} ({v4_mh['mean'] * 100:.1f}%) | {p900['all_gold_10']['count']}/{p900['all_gold_10']['n']} ({p900['all_gold_10']['mean'] * 100:.1f}%) | {p600['all_gold_10']['count']}/{p600['all_gold_10']['n']} ({p600['all_gold_10']['mean'] * 100:.1f}%) |"
+    )
+    print(
+        f"| Gold-in-Context | {v4_gic['count']}/{v4_gic['n']} ({v4_gic['mean'] * 100:.1f}%) | {p900['gold_in_context']['count']}/{p900['gold_in_context']['n']} ({p900['gold_in_context']['mean'] * 100:.1f}%) | {p600['gold_in_context']['count']}/{p600['gold_in_context']['n']} ({p600['gold_in_context']['mean'] * 100:.1f}%) |"
     )
 
     print("\n### The Fate of q-0004 (Lost/Stolen Goods ITC Blocked under s.17(5)(h)):")
     print("  Baseline v4: Top-5 MISS (Hit@10=True, Gold-in-context=True)")
-    f900 = cs900_data["fate_of_q0004"]
     print(
-        f"  cs900: Hit@5={f900['hit_5']}, Hit@10={f900['hit_10']}, "
-        f"Gold-in-ctx={f900['gold_in_context']}, TopSection={f900['top_section']}"
+        f"  cs900: Hit@5={cs900_data['fate_of_q0004']['hit_5']}, Hit@10={cs900_data['fate_of_q0004']['hit_10']}, Gold-in-ctx={cs900_data['fate_of_q0004']['gold_in_context']}, TopSection={cs900_data['fate_of_q0004']['top_section']}"
     )
-    f600 = cs600_data["fate_of_q0004"]
     print(
-        f"  cs600: Hit@5={f600['hit_5']}, Hit@10={f600['hit_10']}, "
-        f"Gold-in-ctx={f600['gold_in_context']}, TopSection={f600['top_section']}"
+        f"  cs600: Hit@5={cs600_data['fate_of_q0004']['hit_5']}, Hit@10={cs600_data['fate_of_q0004']['hit_10']}, Gold-in-ctx={cs600_data['fate_of_q0004']['gold_in_context']}, TopSection={cs600_data['fate_of_q0004']['top_section']}"
     )
 
     print("\n### Flips vs Baseline v4:")
-    fl_900 = cs900_data["flips_vs_v4_baseline"]
     print(
-        f"  cs900 Flips: Improved={fl_900['improved_questions']}, "
-        f"Degraded={fl_900['degraded_questions']}, Net={fl_900['net_change']}"
+        f"  cs900 Flips: Improved={cs900_data['flips_vs_v4_baseline']['improved_questions']}, Degraded={cs900_data['flips_vs_v4_baseline']['degraded_questions']}, Net={cs900_data['flips_vs_v4_baseline']['net_change']}"
     )
-    fl_600 = cs600_data["flips_vs_v4_baseline"]
     print(
-        f"  cs600 Flips: Improved={fl_600['improved_questions']}, "
-        f"Degraded={fl_600['degraded_questions']}, Net={fl_600['net_change']}"
+        f"  cs600 Flips: Improved={cs600_data['flips_vs_v4_baseline']['improved_questions']}, Degraded={cs600_data['flips_vs_v4_baseline']['degraded_questions']}, Net={cs600_data['flips_vs_v4_baseline']['net_change']}"
     )
 
     # 8. Recommendation
@@ -435,19 +401,12 @@ def run_sweep() -> None:
         p900["hit_5"]["mean"] >= v4_p["hit_5"]["mean"]
         and p900["all_gold_10"]["count"] >= v4_mh["count"]
     ):
-        rec = (
-            "cs900 offers comparable/better granularity without severe chunk explosion "
-            "(+31.6% chunks vs +97.7% in cs600)."
-        )
+        rec = "cs900 offers comparable/better granularity without severe chunk explosion (+31.6% chunks vs +97.7% in cs600)."
     else:
-        rec = (
-            "v4 baseline (1200 chars / 200 overlap) remains superior in macro legal context "
-            "and retrieval accuracy."
-        )
+        rec = "v4 baseline (1200 chars / 200 overlap) remains superior in macro legal context and retrieval accuracy."
     print(f"  RECOMMENDATION: {rec}")
     print(
-        "  ACTION: In accordance with work order instructions, system defaults "
-        "(chunk_size_chars=1200) are LEFT UNCHANGED."
+        "  ACTION: In accordance with work order instructions, system defaults (chunk_size_chars=1200) are LEFT UNCHANGED."
     )
 
 

@@ -1,4 +1,4 @@
-id,category,source,question,gold_sources,gold_answer_points,gold_chunk_excerpt,top3_refs_P,hit5_P,verified,notes,lexical_overlap,gold_chunk_found,suspicion
+id,category,source,question,gold_sources,gold_answer_points,gold_chunk_excerpt,top3_refs_P,hit5_P,verified,notes,lexical_overlap,gold_chunk_found,suspicion,gold_phrase,stale_label
 q-0040,single_hop,generated,Can a taxpayer claim ITC on goods received where payment was made through book adjustment or netting off?,CBIC Circular No. 170/02/2022-GST,"Yes, payment through book adjustments or journal entries is recognized as valid payment | Provided the adjustment is mutually agreed and discharges the contractual debt","[CBIC Circular No. 170/02/2022-GST | CIRC-170-2022#1]: it has been observed
 that there still are some infirmities in information being furnished by the registered person in
 relation to inter-State supplies effected to unregistered person, registered person paying tax
@@ -7,7 +7,7 @@ persons) and UIN holders. Also , there appears to be lack of clarity regarding r
 information about reversal of Input Tax Credit (hereinafter referred to as the “ITC”) as well
 as ineligible ITC in Table 4 of FORM GSTR-3B.
 
-2. It is desirable that correct reporting of information is done by ","CGST-RULES-2017#132, CGST-ACT-2017#79, CGST-RULES-2017#365",0,,,0.1429,True,HIGH
+2. It is desirable that correct reporting of information is done by ","CGST-RULES-2017#132, CGST-ACT-2017#79, CGST-RULES-2017#365",0,,,0.1429,True,HIGH,,
 q-0076,multi_hop,generated,"If an auditor discovers that a company capitalized the entire invoice value including GST in its fixed assets ledger, can the company subsequently file an amended return to claim ITC?",CGST Act s.16(3) | CGST Act s.39(9),"If depreciation is claimed under Section 32 of Income Tax Act on the GST component, ITC is permanently barred under Section 16(3) | If depreciation was not claimed or the income tax return is revised before claiming depreciation, ITC can be availed subject to Section 16(4) time limits","[CGST Act s.16(3) | CGST-ACT-2017#81]: Section 16. Eligibility and conditions for taking input tax credit
 (3) Where the registered person has claimed depreciation on the tax component
 of the cost of capital goods and plant and machinery under the provisions of the Income-tax Act, 1961, the input tax credit on the said tax component shall not be allowed.
@@ -18,7 +18,7 @@ furnishing a return under sub-section (1) or sub-section (2) or sub-section (3) 
 than as a result of scrutiny, audit, inspection or enforcement activity by the tax
 authorities, he shall rectify such omission or incorrect particulars in the return to be
 furnished for the month or quarter during which such omission or incorrect particulars
-are noticed, subject to payment of interes","CGST-RULES-2017#132, CGST-RULES-2017#136, CGST-RULES-2017#284",0,,,0.1429,True,HIGH
+are noticed, subject to payment of interes","CGST-RULES-2017#132, CGST-RULES-2017#136, CGST-RULES-2017#284",0,,,0.1429,True,HIGH,,
 q-0004,single_hop,human,"Can a registered person claim ITC on goods that are lost, stolen, destroyed, or given away as free samples?",CGST Act s.17(5)(h),"ITC is specifically blocked under Section 17(5)(h) | Applies to goods lost, stolen, destroyed, written off, or disposed of by way of gift or free samples","[CGST Act s.17(5)(h) | CGST-ACT-2017#90]: Section 17. Apportionment of credit and blocked credits
 an input service for further
 supply of works contract service;
@@ -28,7 +28,7 @@ such goods or services or both are used in the course or furtherance of business
 Explanation .––For the purposes of clauses ( c) and ( d), the expression
 ―construction‖ includes re-construction, renovation, additions or alterations or repairs, to
 the extent of capitalisation, to the said immovable property;
-(e) ","CGST-RULES-2017#118, CGST-RULES-2017#222, CGST-ACT-2017#210",0,,,0.1538,True,HIGH
+(e) ","CGST-RULES-2017#118, CGST-RULES-2017#222, CGST-ACT-2017#210",0,,,0.1538,True,HIGH,,
 q-0008,single_hop,human,What is the mandatory period within which a recipient must pay the supplier to avoid ITC reversal under the second proviso to Section 16(2)?,CGST Act s.16(2),Payment of value of supply plus tax must be made within 180 days from the invoice date | Failure to pay within 180 days requires reversal of ITC along with interest,"[CGST Act s.16(2) | CGST-ACT-2017#78]: Section 16. Eligibility and conditions for taking input tax credit
 (2) Notwithstanding anything contained in this section, no registered person
 shall be entitled to the credit of any input tax in respect of any supply of goods or services
@@ -37,7 +37,7 @@ or both to him unless,––
 under this Act, or such other tax paying documents as may be prescribed;
 (b) he has received the goods or services or both.
 [Explanation.— For the purposes of this clause, it shall be deemed that the
-registered person has received the goods or, as t","CGST-RULES-2017#121, CGST-ACT-2017#80, CGST-RULES-2017#122",1,,,0.2667,True,HIGH
+registered person has received the goods or, as t","CGST-RULES-2017#121, CGST-ACT-2017#80, CGST-RULES-2017#122",1,,,0.2667,True,HIGH,,
 q-0034,single_hop,generated,Is ITC admissible on works contract services supplied for construction of an immovable property under Section 17(5)(c)?,CGST Act s.17(5)(c),ITC is blocked except where it is an input service for further supply of works contract service | Or where the construction is of 'plant and machinery',"[CGST Act s.17(5)(c) | CGST-ACT-2017#86]: Section 17. Apportionment of credit and blocked credits
 (5) Notwithstanding anything contained in sub-section ( 1) of section 16 and
 sub- section ( 1) of section 18, input tax credit shall not be available in respect of the
@@ -47,7 +47,7 @@ capacity of not more than thirteen persons (including the driver), except when t
 used for making the following taxable supplies, namely:—
 (A) further supply of such motor vehicles; or
 (B) transportation of passengers; or
-(C) imparting training on driving such motor vehicles;","CGST-ACT-2017#90, CGST-ACT-2017#89, CGST-RULES-2017#142",1,,,0.3077,True,MEDIUM
+(C) imparting training on driving such motor vehicles;","CGST-ACT-2017#90, CGST-ACT-2017#89, CGST-RULES-2017#142",1,,,0.3077,True,MEDIUM,,
 q-0051,single_hop,generated,What is the monetary limit of tax evasion that makes an offence cognizable and non-bailable under Section 132(5)?,CGST Act s.132(5),Offences specified in clauses (a) to (d) of Section 132(1) where the tax amount involved exceeds INR 500 Lakhs (INR 5 Crores) | All other offences under the Act are non-cognizable and bailable,"[CGST Act s.132(5) | CGST-ACT-2017#392]: Section 132. Punishment for certain offences
 (2) Where any person convicted of an offence under this section is again
 convicted of an offence under this section, then, he shall be punishable for the second and
@@ -57,7 +57,7 @@ years and with fine.
 
 and sub-section (2) shall, in the absence of special and adequate reasons to the contrary to
 be recorded in the judgment of the Court, be for a term not less than six (6) months.
-(4) Notwithstandi","CGST-ACT-2017#392, CGST-ACT-2017#391, CGST-ACT-2017#390",1,,,0.3077,True,MEDIUM
+(4) Notwithstandi","CGST-ACT-2017#392, CGST-ACT-2017#391, CGST-ACT-2017#390",1,,,0.3077,True,MEDIUM,,
 q-0012,multi_hop,human,Can a company running an authorized motor driving school claim ITC on motor cars purchased for training its students despite Section 17(5)(a)?,CGST Act s.16(1) | CGST Act s.17(5)(a)(B),"Yes, the company can claim full ITC | Section 17(5)(a)(B) provides an explicit statutory exception to blocked credit when motor vehicles are used for imparting training on driving such motor vehicles | The expense satisfies the 'used in the course or furtherance of business' test under Section 16(1)","[CGST Act s.16(1) | CGST-ACT-2017#81]: Section 16. Eligibility and conditions for taking input tax credit
 (3) Where the registered person has claimed depreciation on the tax component
 of the cost of capital goods and plant and machinery under the provisions of the Income-tax Act, 1961, the input tax credit on the said tax component shall not be allowed.
@@ -71,7 +71,7 @@ capacity of not more than thirteen persons (including the driver), except when t
 used for making the following taxable supplies, namely:—
 (A) further supply of such motor vehicles; or
 (B) transportation of passengers; or
-(C) imparting training on driving such motor vehicles;","CGST-ACT-2017#86, CGST-ACT-2017#87, CGST-ACT-2017#88",1,,,0.3529,True,MEDIUM
+(C) imparting training on driving such motor vehicles;","CGST-ACT-2017#86, CGST-ACT-2017#87, CGST-ACT-2017#88",1,,,0.3529,True,MEDIUM,,
 q-0044,single_hop,generated,What is the rate of reduction in capital goods ITC when reversing under Section 18(4) upon opting for composition levy?,CGST Rules r.44(1)(b),Reduced by 5 percentage points for every quarter or part thereof from the date of the invoice | Calculated on the pro-rata remaining useful life of 5 years (60 months),"[CGST Rules r.44(1)(b) | CGST-RULES-2017#181]: Rule 44. Manner of reversal of credit under special circumstances
 (1) The amount of input tax
 credit relating toinputs held in stock, inputs contained in semi-finished and finished goods
@@ -80,7 +80,7 @@ section 18 or sub-section (5) of section 29, be determined in the following mann
 
 (a) for inputs held in stock and inputs contained in semi-finished and finished goods held
 in stock, the input tax credit shall be calculated proportionately on the basis of the
-corresponding invoices on which credit had been ","CGST-ACT-2017#95, CGST-RULES-2017#181, CGST-RULES-2017#166",1,,,0.3571,True,MEDIUM
+corresponding invoices on which credit had been ","CGST-ACT-2017#95, CGST-RULES-2017#181, CGST-RULES-2017#166",1,,,0.3571,True,MEDIUM,,
 q-0069,multi_hop,generated,"If an e-commerce operator collects TCS under Section 52, when must it be deposited and how is it claimed by the actual supplier?",CGST Act s.52(3) | CGST Act s.52(7),Must be paid to the Government within ten days after the end of the month in which collection is made | Supplier claims credit of such TCS in their Electronic Cash Ledger upon accepting the statement in the portal,"[CGST Act s.52(3) | CGST-ACT-2017#199]: Section 52. Collection of tax at source
 (1) Notwithstanding anything to the contrary
 contained in this Act, every electronic commerce operator (hereafter in this section
@@ -99,7 +99,7 @@ incorrect particulars in the statement to be furnished for the month during whic
 omission or incorrect particulars are noticed, subject to payment of interest, as
 specified in sub-section (1) of section 50:
 Provided that no such rectification of any omission or incorrect particulars shall
-","CGST-RULES-2017#296, CGST-ACT-2017#199, CGST-RULES-2017#299",1,,,0.3571,True,MEDIUM
+","CGST-RULES-2017#296, CGST-ACT-2017#199, CGST-RULES-2017#299",1,,,0.3571,True,MEDIUM,,
 q-0074,multi_hop,generated,"When can an applicant file an appeal before the GST Appellate Tribunal (GSTAT) under Section 112, and what is the required pre-deposit?",CGST Act s.112(1) | CGST Act s.112(8),"Within three months from the date on which the order sought to be appealed is communicated | Pre-deposit of full admitted tax, interest, fine, and penalty, plus 20% of remaining tax in dispute (in addition to Section 107 pre-deposit)","[CGST Act s.112(1) | CGST-ACT-2017#346]: Section 112. Appeals to Appellate Tribunal
 (1) Any person aggrieved by an order
 passed against him under section 107 or section 108 of this Act or the State Goods and
@@ -118,7 +118,7 @@ sub-section (5) if it is satisfied that there was sufficient cause for not prese
 period.
 (7) An appeal to the Appellate Tribunal shall be in such form, verified in such
 manner and shall be accompanied by such fee, as may be prescribed.
-(8) No appeal shall be filed under ","CGST-RULES-2017#452, CGST-RULES-2017#449, CGST-ACT-2017#349",1,,,0.3571,True,MEDIUM
+(8) No appeal shall be filed under ","CGST-RULES-2017#452, CGST-RULES-2017#449, CGST-ACT-2017#349",1,,,0.3571,True,MEDIUM,,
 q-0009,single_hop,human,"Under what circumstances is ITC on food and beverages, outdoor catering, and health insurance blocked under Section 17(5)(b)?",CGST Act s.17(5)(b),ITC is blocked unless the provision of such goods or services is obligatory for an employer under any statutory law | Or where the category of inward supply is used for making an outward taxable supply of the same category,"[CGST Act s.17(5)(b) | CGST-ACT-2017#86]: Section 17. Apportionment of credit and blocked credits
 (5) Notwithstanding anything contained in sub-section ( 1) of section 16 and
 sub- section ( 1) of section 18, input tax credit shall not be available in respect of the
@@ -128,7 +128,7 @@ capacity of not more than thirteen persons (including the driver), except when t
 used for making the following taxable supplies, namely:—
 (A) further supply of such motor vehicles; or
 (B) transportation of passengers; or
-(C) imparting training on driving such motor vehicles;","CGST-ACT-2017#87, CGST-ACT-2017#89, CGST-ACT-2017#88",1,,,0.3846,True,MEDIUM
+(C) imparting training on driving such motor vehicles;","CGST-ACT-2017#87, CGST-ACT-2017#89, CGST-ACT-2017#88",1,,,0.3846,True,MEDIUM,,
 q-0053,single_hop,generated,Can a composition dealer under Section 10 collect tax from the recipient or claim ITC on inward supplies?,CGST Act s.10(4),A taxable person opting for composition levy cannot collect any tax from the recipient | Nor is the composition dealer entitled to claim any input tax credit,"[CGST Act s.10(4) | CGST-ACT-2017#50]: Section 10. Composition levy
 (2) The registered person shall be eligible to opt under sub-section (1), if:—
 (a) [save as provided in sub-section (1), he is not engaged in the supply of
@@ -140,7 +140,7 @@ services.‖ by The Central Goods and Services Tax (Amendment) Act, 2018 (No. 31
 (b) he is not engaged in making any supply of goods [or services] which are not
 leviable to tax under this Act;
 (c) he is not engaged in making any inter-State outward supplies of goods [or
-service","CGST-ACT-2017#153, CGST-ACT-2017#154, CGST-ACT-2017#50",1,,,0.4167,True,MEDIUM
+service","CGST-ACT-2017#153, CGST-ACT-2017#154, CGST-ACT-2017#50",1,,,0.4167,True,MEDIUM,,
 q-0057,single_hop,generated,"Is ITC admissible on membership of a club, health, and fitness centre under Section 17(5)(b)(ii)?",CGST Act s.17(5)(b)(ii),"ITC is blocked under Section 17(5)(b)(ii) | Membership fees of a club, health and fitness centre are categorically ineligible for ITC","[CGST Act s.17(5)(b)(ii) | CGST-ACT-2017#86]: Section 17. Apportionment of credit and blocked credits
 (5) Notwithstanding anything contained in sub-section ( 1) of section 16 and
 sub- section ( 1) of section 18, input tax credit shall not be available in respect of the
@@ -150,7 +150,7 @@ capacity of not more than thirteen persons (including the driver), except when t
 used for making the following taxable supplies, namely:—
 (A) further supply of such motor vehicles; or
 (B) transportation of passengers; or
-(C) imparting training on driving such motor vehicles;","CGST-ACT-2017#88, CGST-ACT-2017#89, CGST-RULES-2017#124",1,,,0.4167,True,MEDIUM
+(C) imparting training on driving such motor vehicles;","CGST-ACT-2017#88, CGST-ACT-2017#89, CGST-RULES-2017#124",1,,,0.4167,True,MEDIUM,,
 q-0073,multi_hop,generated,Can input tax credit be availed on transit insurance and warranty services purchased alongside a commercial truck?,CGST Act s.16(1) | CGST Act s.17(5)(ab),Section 17(5)(ab) blocks insurance and maintenance only for motor vehicles whose credit is blocked under clause (a) | Commercial trucks (goods transport vehicles) are not blocked under clause (a) | Full ITC is eligible for the truck as well as transit insurance and warranty services under Section 16(1),"[CGST Act s.16(1) | CGST-ACT-2017#80]: Section 16. Eligibility and conditions for taking input tax credit
 or instalment:
 Provided further that where a recipient fails to pay to the supplier of goods or
@@ -169,7 +169,7 @@ capacity of not more than thirteen persons (including the driver), except when t
 used for making the following taxable supplies, namely:—
 (A) further supply of such motor vehicles; or
 (B) transportation of passengers; or
-(C) imparting training on driving such motor vehicles;","CGST-ACT-2017#80, CGST-ACT-2017#88, CGST-ACT-2017#87",1,,,0.4167,True,MEDIUM
+(C) imparting training on driving such motor vehicles;","CGST-ACT-2017#80, CGST-ACT-2017#88, CGST-ACT-2017#87",1,,,0.4167,True,MEDIUM,,
 q-0026,single_hop,generated,What are the four fundamental conditions stipulated under Section 16(2) for claiming ITC?,CGST Act s.16(2),"Possession of tax invoice or debit note | Details furnished in GSTR-1 and communicated in GSTR-2B | Actual receipt of goods or services | Tax charged actually paid to government, and return furnished under Section 39","[CGST Act s.16(2) | CGST-ACT-2017#78]: Section 16. Eligibility and conditions for taking input tax credit
 (2) Notwithstanding anything contained in this section, no registered person
 shall be entitled to the credit of any input tax in respect of any supply of goods or services
@@ -178,7 +178,7 @@ or both to him unless,––
 under this Act, or such other tax paying documents as may be prescribed;
 (b) he has received the goods or services or both.
 [Explanation.— For the purposes of this clause, it shall be deemed that the
-registered person has received the goods or, as t","CGST-ACT-2017#81, CGST-ACT-2017#77, CGST-ACT-2017#78",1,,,0.4444,True,MEDIUM
+registered person has received the goods or, as t","CGST-ACT-2017#81, CGST-ACT-2017#77, CGST-ACT-2017#78",1,,,0.4444,True,MEDIUM,,
 q-0048,single_hop,generated,Under what section is a supplier entitled to claim refund on account of inverted duty structure?,CGST Act s.54(3)(ii),"Section 54(3)(ii) allows refund where credit accumulation is due to rate of tax on inputs being higher than the rate on output supplies | Other than nil rated or fully exempt supplies, except supplies of goods/services notified by Government","[CGST Act s.54(3)(ii) | CGST-ACT-2017#210]: Section 54. Refund of tax
 (3) Subject to the provisions of sub-section (10), a registered person may claim
 refund of any unutilised input tax credit at the end of any tax period:
@@ -188,7 +188,7 @@ other than––
 (ii) where the credit has accumulated on account of rate of tax on inputs being
 higher than the rate of tax on output supplies (other than nil rated or fully exempt
 supplies), except supplies of goods or services or both as may be notified by the
-Government on the recommend","CGST-RULES-2017#365, CGST-ACT-2017#210, CGST-ACT-2017#174",1,,,0.4444,True,MEDIUM
+Government on the recommend","CGST-RULES-2017#365, CGST-ACT-2017#210, CGST-ACT-2017#174",1,,,0.4444,True,MEDIUM,,
 q-0045,single_hop,generated,What is the statutory time limit for rectification of errors in GSTR-1 under the proviso to Section 37(3)?,CGST Act s.37(3),"30th day of November following the end of the financial year to which such details pertain | Or the actual date of furnishing of the relevant annual return, whichever is earlier","[CGST Act s.37(3) | CGST-ACT-2017#151]: Section 37. Furnishing details of outward supplies
 (3) Any registered person, who has furnished the details under sub-section (1)
 for any tax period and which have remained unmatched under section 42 or section 43,
@@ -198,7 +198,7 @@ such manner as may be prescribed, and shall pay the tax and interest, if any, in
 there is a short payment of tax on account of such error or omission, in the return to be
 furnished for such tax period:
 Provided that no rectification of error or omission in respect of the details
-furnished","CGST-RULES-2017#257, CGST-RULES-2017#91, CGST-ACT-2017#470",0,,,0.4545,True,MEDIUM
+furnished","CGST-RULES-2017#257, CGST-RULES-2017#91, CGST-ACT-2017#470",0,,,0.4545,True,MEDIUM,,
 q-0054,single_hop,generated,What is the time limit for payment of pre-deposit for filing an appeal before the Appellate Authority under Section 107(6)?,CGST Act s.107(6),"Full payment of admitted amount of tax, interest, fine, and penalty | Plus 10% of the remaining amount of tax in dispute (subject to a maximum of INR 25 Crores)","[CGST Act s.107(6) | CGST-ACT-2017#315]: Section 107. Appeals to Appellate Authority
 (3) Where, in pursuance of an order under sub-section ( 2), the authorised
 officer makes an application to the Appellate Authority, such application shall be dealt
@@ -206,7 +206,7 @@ with by the Appellate Authority as if it were an appeal made against the decisio
 of the adjudicating authority and such authorised officer were an appellant and the
 provisions of this Act relating to appeals shall apply to such application.
 (4) The Appellate Authority may, if he is satisfied that the appellant was
-prevented by sufficient cause from presenting the appeal within th","CGST-ACT-2017#315, CGST-ACT-2017#316, CGST-ACT-2017#307",1,,,0.4615,True,MEDIUM
+prevented by sufficient cause from presenting the appeal within th","CGST-ACT-2017#315, CGST-ACT-2017#316, CGST-ACT-2017#307",1,,,0.4615,True,MEDIUM,,
 q-0072,multi_hop,generated,What is the procedure for self-assessing tax liability on inward supplies subject to Reverse Charge Mechanism (RCM) under Section 9(3)?,CGST Act s.9(3) | CGST Act s.31(3)(f) | CGST Rules r.46,Recipient must issue a self-invoice under Section 31(3)(f) if supplier is unregistered | Liability must be discharged in cash through the Electronic Cash Ledger; ITC cannot be used to pay RCM output liability | Recipient can claim ITC of the tax paid in the same tax period if eligible under Section 16,"[CGST Act s.9(3) | CGST-ACT-2017#45]: Section 9. Levy and collection
 (3) The Government may, on the recommendations of the Council, by
 notification, specify categories of supply of goods or services or both, the tax on which
@@ -237,7 +237,7 @@ of rule 48].
 notification, specify-
 (i) the number of digits of Harmonised System of Nomenclature code for goods
 or services that a class of registered persons shall be required to mention; or
-(ii) a class of supply of goods or services for which ","CGST-ACT-2017#154, CGST-ACT-2017#45, CGST-ACT-2017#84",1,,,0.4667,True,MEDIUM
+(ii) a class of supply of goods or services for which ","CGST-ACT-2017#154, CGST-ACT-2017#45, CGST-ACT-2017#84",1,,,0.4667,True,MEDIUM,,
 q-0071,multi_hop,generated,"If goods sent on approval for sale or return are neither approved nor returned within six months, what are the invoicing and tax liability consequences?",CGST Act s.31(7) | CGST Act s.12(2),"Invoice must be issued either before or at the time of supply, or six months from the date of removal, whichever is earlier | Time of supply occurs on the date of expiry of six months, triggering output tax liability","[CGST Act s.31(7) | CGST-ACT-2017#138]: Section 31. Tax invoice
 (7) Notwithstanding anything contained in sub-section ( 1), where the goods
 being sent or taken on approval for sale or return are removed before the supply takes
@@ -255,7 +255,7 @@ return is to be filed; or
 (b) in any other case, be the date on which the tax is paid.
 (6) The time of supply to the extent it relates to an addition in the value of
 supply by way of interest, late fee or penalty for delayed payment of any consideration shall
-be the date on which the supplier receives such addit","CGST-ACT-2017#437, CGST-ACT-2017#138, CGST-ACT-2017#425",1,,,0.4706,True,MEDIUM
+be the date on which the supplier receives such addit","CGST-ACT-2017#437, CGST-ACT-2017#138, CGST-ACT-2017#425",1,,,0.4706,True,MEDIUM,,
 q-0041,single_hop,generated,What is the penalty under Section 129 for transporting goods in contravention of GST provisions when the owner comes forward?,CGST Act s.129(1)(a),"Penalty equal to 200% of the tax payable on such goods | For exempted goods, an amount equal to 2% of the value of goods or INR 25,000, whichever is less","[CGST Act s.129(1)(a) | CGST-ACT-2017#380]: Section 129. Detention, seizure and release of goods and conveyances in transit
 (1)
 Notwithstanding anything contained in this Act, where any person transports any goods or
@@ -264,7 +264,7 @@ the rules made thereunder, all such goods and conveyance used as a means of tran
 for carrying the said goods and documents relating to such goods and conveyance shall be
 
 liable to detention or seizure and after detention or seizure, shall be released,––
-(a) on payment of the applicable tax and penalty equal to one hundred (100","CGST-ACT-2017#380, CGST-ACT-2017#381, CGST-ACT-2017#383",1,,,0.5000,True,LOW
+(a) on payment of the applicable tax and penalty equal to one hundred (100","CGST-ACT-2017#380, CGST-ACT-2017#381, CGST-ACT-2017#383",1,,,0.5000,True,LOW,,
 q-0042,single_hop,generated,What is the order of utilization of ITC against output tax liability under Section 49(5)?,CGST Act s.49(5) | CGST Act s.49A,"IGST credit must be fully exhausted before utilizing CGST or SGST credit | IGST credit is utilized first against IGST, then against CGST and SGST in any proportion | CGST credit cannot be utilized against SGST liability and vice versa","[CGST Act s.49(5) | CGST-ACT-2017#186]: Section 49. Payment of tax, interest, penalty and other amounts
 (5) The amount of input tax credit available in the electronic credit ledger of the
 registered person on account of––
@@ -281,7 +281,7 @@ Notwithstanding anything contained in section 49, the input tax credit on accoun
 central tax, State tax or Union territory tax shall be utilised towards payment of
 integrated tax, central tax, State tax or Union territory tax, as the case may be, only after
 the input tax credit available on account of integrated tax has first been utilised fully
-towards such payment.","CGST-ACT-2017#192, CGST-ACT-2017#191, CGST-RULES-2017#344",1,,,0.5000,True,LOW
+towards such payment.","CGST-ACT-2017#192, CGST-ACT-2017#191, CGST-RULES-2017#344",1,,,0.5000,True,LOW,,
 q-0049,single_hop,generated,Can a banking company opt for an alternative method of claiming ITC under Section 17(4)?,CGST Act s.17(4),"Yes, may opt to recover every month an amount equal to 50% of the eligible input tax credit | Rest 50% lapses; the option once exercised cannot be withdrawn during the remainder of the financial year","[CGST Act s.17(4) | CGST-ACT-2017#85]: Section 17. Apportionment of credit and blocked credits
 (4) A banking company or a financial institution including a non-banking
 financial company, engaged in supplying services by way of accepting deposits, extending
@@ -289,7 +289,7 @@ loans or advances shall have the option to either comply with the provisions of 
 input tax credit on inputs, capital goods and input services in that month and the rest
 shall lapse:
 Provided that the option once exercised shall not be withdrawn during the
-remaining part of the finan","CGST-ACT-2017#85, CGST-RULES-2017#124, CGST-ACT-2017#95",1,,,0.5000,True,LOW
+remaining part of the finan","CGST-ACT-2017#85, CGST-RULES-2017#124, CGST-ACT-2017#95",1,,,0.5000,True,LOW,,
 q-0050,single_hop,generated,What is the penalty for non-issuance of e-invoice by a taxpayer mandated under Rule 48(4)?,CGST Act s.122(1)(i) | CGST Rules r.48(5),"An invoice issued without IRN is treated as invalid under Rule 48(5) | Attracts general penalty under Section 122(1)(i) of 100% of tax due or INR 10,000, whichever is higher","[CGST Act s.122(1)(i) | CGST-ACT-2017#367]: Section 122. Penalty for certain offences
 (1) Where a taxable person who––
 (i) supplies any goods or services or both without issue of any invoice or issues
@@ -308,7 +308,7 @@ information contained therein on the Common Goods and Services Tax Electronic Po
 such manner and subject to such conditions and restrictions as may be specified in the
 notification.
 [Provided that the Commissioner may, on the recommendations of the Council, by
-notification, exempt a person or ","CGST-RULES-2017#198, CGST-RULES-2017#196, CGST-ACT-2017#367",1,,,0.5000,True,LOW
+notification, exempt a person or ","CGST-RULES-2017#198, CGST-RULES-2017#196, CGST-ACT-2017#367",1,,,0.5000,True,LOW,,
 q-0061,multi_hop,generated,Can a taxpayer who opted for the composition scheme under Section 10 claim ITC on inputs when switching back to regular tax under Section 18(1)(c)?,CGST Act s.10 | CGST Act s.18(1)(c) | CGST Rules r.40,"Yes, entitled to take credit of input tax on inputs held in stock and inputs contained in semi-finished or finished goods | Also entitled to claim credit on capital goods reduced by 5 percentage points per quarter from invoice date | Entitlement is calculated on the day immediately preceding the date from which he becomes liable to pay tax under regular section 9","[CGST Act s.10 | CGST-ACT-2017#50]: Section 10. Composition levy
 (2) The registered person shall be eligible to opt under sub-section (1), if:—
 (a) [save as provided in sub-section (1), he is not engaged in the supply of
@@ -340,7 +340,7 @@ person.
 
 [(b) the registered person shall within a period of thirty (30) days from the date of becoming
 eligible to avail the input tax credit under sub-section (1) of section 18, or within such
-further period as may be extended by the Commissioner by a notification in this behalf","CGST-ACT-2017#405, CGST-ACT-2017#95, CGST-ACT-2017#50",1,,,0.5000,True,LOW
+further period as may be extended by the Commissioner by a notification in this behalf","CGST-ACT-2017#405, CGST-ACT-2017#95, CGST-ACT-2017#50",1,,,0.5000,True,LOW,,
 q-0078,multi_hop,generated,What is the consequence on input tax credit when a taxable person sells an entire business as a going concern (slump sale) under Section 18(3)?,CGST Act s.18(3) | CGST Rules r.41,Unutilized input tax credit lying in the electronic credit ledger can be transferred to the new entity | Form GST ITC-02 must be submitted along with a certificate by a practicing Chartered Accountant or Cost Accountant,"[CGST Act s.18(3) | CGST-ACT-2017#94]: Section 18. Availability of credit in special circumstances
 (2) A registered person shall not be entitled to take input tax credit under
 sub-section (1) in respect of any supply of goods or services or both to him after the expiry
@@ -357,7 +357,7 @@ merger, de-merger, amalgamation, lease or transfer of business, in FORM GST ITC-
 electronically on the common portal along with a request for transfer of unutilized input tax
 credit lying in his electronic credit ledger to the transferee:
 
-Provided that in the case of demerger, the input tax credit shall be apportion","CGST-ACT-2017#94, CGST-ACT-2017#79, CGST-ACT-2017#93",1,,,0.5294,True,LOW
+Provided that in the case of demerger, the input tax credit shall be apportion","CGST-ACT-2017#94, CGST-ACT-2017#79, CGST-ACT-2017#93",1,,,0.5294,True,LOW,,
 q-0077,multi_hop,generated,Under what statutory provisions can a registered person apply for rectification of an apparent mistake in an assessment order passed under Section 161?,CGST Act s.161,"Rectification of any error apparent on the face of the record within three months from the date of the order | No rectification can be done after the expiry of a period of six months from the date of the order, except where order is subject to appeal","[CGST Act s.161 | CGST-ACT-2017#469]: Section 161. Rectification of errors apparent on the face of record
 Without
 prejudice to the provisions of section 160, and notwithstanding anything contained in any
@@ -365,7 +365,7 @@ other provisions of this Act, any authority, who has passed or issued any decisi
 or notice or certificate or any other document, may rectify any error which is apparent on
 the face of record in such decision or order or notice or certificate or any other document,
 either on its own motion or where such error is brought to its notice by any officer
-appointed under this Act or an officer appointed under the State Goods an","CGST-ACT-2017#469, CGST-ACT-2017#470, CGST-ACT-2017#309",1,,,0.5385,True,LOW
+appointed under this Act or an officer appointed under the State Goods an","CGST-ACT-2017#469, CGST-ACT-2017#470, CGST-ACT-2017#309",1,,,0.5385,True,LOW,,
 q-0028,single_hop,generated,"Under Section 24 of the CGST Act, who is required to register compulsorily irrespective of aggregate turnover?",CGST Act s.24,Persons making inter-State taxable supplies | Casual taxable persons and non-resident taxable persons | Persons liable to pay tax under reverse charge (RCM) | Input Service Distributors (ISD) and e-commerce operators,"[CGST Act s.24 | CGST-ACT-2017#111]: Section 24. Compulsory registration in certain cases
 Notwithstanding anything
 contained in sub-section (1) of section 22, the following categories of persons shall be
@@ -377,7 +377,7 @@ required to be registered under this Act,––
 (iv) person who are required to pay tax under sub-section (5) of section 9;
 (v) non-resident taxable persons making taxable supply;
 (vi) persons who are required to deduct tax under section 51, whether or not
-separately re","CGST-ACT-2017#111, CGST-ACT-2017#527, CGST-ACT-2017#105",1,,,0.5455,True,LOW
+separately re","CGST-ACT-2017#111, CGST-ACT-2017#527, CGST-ACT-2017#105",1,,,0.5455,True,LOW,,
 q-0046,single_hop,generated,What is the statutory deadline for claiming refund of unutilized ITC under Section 54(1)?,CGST Act s.54(1),Before the expiration of two years from the relevant date | Form and manner prescribed under Rule 89,"[CGST Act s.54(1) | CGST-ACT-2017#209]: Section 54. Refund of tax
 (1) Any person claiming refund of any tax and interest, if
 any, paid on such tax or any other amount paid by him, may make an application before
@@ -386,7 +386,7 @@ Provided that a registered person, claiming refund of any balance in the electro
 cash ledger in accordance with the provisions of sub-section (6) of section 49, may claim
 such refund in the return furnished under section 39 in such manner as may be
 (2) A specialised agency of the United Nations Organisation or any Multilateral
-Financial In","CGST-ACT-2017#210, CGST-ACT-2017#209, CGST-ACT-2017#212",1,,,0.5556,True,LOW
+Financial In","CGST-ACT-2017#210, CGST-ACT-2017#209, CGST-ACT-2017#212",1,,,0.5556,True,LOW,,
 q-0067,multi_hop,generated,What happens if a registered person files an application for revocation of cancellation of registration under Section 30 after the 30-day period has expired?,CGST Act s.30 | CGST Rules r.23,The 30-day period can be extended by the Joint Commissioner or Additional Commissioner for a further period not exceeding 30 days | And by the Commissioner for an additional period not exceeding 30 days (total 90 days),"[CGST Act s.30 | CGST-ACT-2017#130]: Section 30. Revocation of cancellation of registration
 (1) Subject to such
 conditions as may be prescribed, any registered person, whose registration is cancelled by
@@ -406,7 +406,7 @@ revocation of cancellation of registration, in FORM GST REG-21, to such proper o
 within a period of thirty (30) days from the date of the service of the order of cancellation of
 registration [or within such time period as extended by the Additional Commissioner or the
 Joint Commissioner or the Commissioner, as the case may be, in exercise of the powers
-provided under the proviso to sub-section (1) of section 3","CGST-RULES-2017#79, CGST-ACT-2017#130, CGST-ACT-2017#131",1,,,0.5625,True,LOW
+provided under the proviso to sub-section (1) of section 3","CGST-RULES-2017#79, CGST-ACT-2017#130, CGST-ACT-2017#131",1,,,0.5625,True,LOW,,
 q-0013,multi_hop,human,"If a buyer fails to pay a supplier within 180 days, how is the ITC reversed, and can it be reclaimed upon later payment without time-limit restrictions under Section 16(4)?",CGST Act s.16(2) | CGST Rules r.37 | CGST Act s.16(4),"Under the second proviso to Section 16(2) and Rule 37, the recipient must reverse ITC by adding it to output tax liability along with interest under Section 50 | Under the third proviso to Section 16(2), the recipient is entitled to re-avail the credit upon making payment to the supplier | The time limit of Section 16(4) does not apply to re-availing credit previously reversed under Rule 37","[CGST Act s.16(2) | CGST-ACT-2017#80]: Section 16. Eligibility and conditions for taking input tax credit
 or instalment:
 Provided further that where a recipient fails to pay to the supplier of goods or
@@ -432,7 +432,7 @@ services or both, other than the supplies on which tax is payable on reverse cha
 the amount towards the value of supply along with tax payable thereon within a period of
 one hundred and eighty (180) days from the date of issue of invoice by the supplier, an amount
 equal to the input tax credit availed by the recipient shall be added to his output tax
-liability, along with interest thereon, in such manner as may be prescribe","CGST-ACT-2017#80, CGST-RULES-2017#121, CGST-ACT-2017#415",1,,,0.5714,True,LOW
+liability, along with interest thereon, in such manner as may be prescribe","CGST-ACT-2017#80, CGST-RULES-2017#121, CGST-ACT-2017#415",1,,,0.5714,True,LOW,,
 q-0055,single_hop,generated,What is the consequence of non-filing of GSTR-1 on the e-way bill generation portal under Rule 138E?,CGST Rules r.138E,Blocking of e-way bill generation facility | Triggered when taxpayer fails to furnish GSTR-1 or GSTR-3B for two or more consecutive tax periods,"[CGST Rules r.138E | CGST-RULES-2017#571]: Rule 138E. Restriction on furnishing of information in PART A of FORM GST EWB-01
 (3) Where the registered person uploads the invoice under sub-rule (2), the information in Part A of FORM
 GST EWB-01 shall be auto-populated by the common portal on the basis of the information furnished in FORM
@@ -440,7 +440,7 @@ GST INV-1.
 (4) The Commissioner may, by notification, require a class of transporters to obtain a unique Radio
 Frequency Identification Device and get the said device embedded on to the conveyance and map the e-way bill
 to the Radio Frequency Identification Deviceprior to the movement of goods.
-(5) Notwith","CGST-RULES-2017#548, CGST-RULES-2017#510, CGST-RULES-2017#531",0,,,0.5833,True,LOW
+(5) Notwith","CGST-RULES-2017#548, CGST-RULES-2017#510, CGST-RULES-2017#531",0,,,0.5833,True,LOW,,
 q-0043,single_hop,generated,What does Section 18(1)(a) allow regarding ITC for a person who applies for GST registration within 30 days of becoming liable?,CGST Act s.18(1)(a),Entitled to take credit of input tax in respect of inputs held in stock and inputs contained in semi-finished or finished goods | Determined on the day immediately preceding the date from which he becomes liable to pay tax | Cannot claim credit on capital goods held in stock,"[CGST Act s.18(1)(a) | CGST-ACT-2017#92]: Section 18. Availability of credit in special circumstances
 (1) Subject to such
 conditions and restrictions as may be prescribed—
@@ -449,7 +449,7 @@ from the date on which he becomes liable to registration and has been granted su
 registration shall be entitled to take credit of input tax in respect of inputs held in stock and
 inputs contained in semi-finished or finished goods held in stock on the day immediately
 preceding the date from which he becomes liable to pay tax under the provisions of this
-(b) a person who takes regi","CGST-ACT-2017#92, CGST-RULES-2017#132, CIRC-193-2023#1",1,,,0.6250,True,LOW
+(b) a person who takes regi","CGST-ACT-2017#92, CGST-RULES-2017#132, CIRC-193-2023#1",1,,,0.6250,True,LOW,,
 q-0029,single_hop,generated,What is the maximum time limit for issuing a credit note under Section 34(2) of the CGST Act?,CGST Act s.34(2),"30th day of November following the end of the financial year in which such supply was made | Or the date of furnishing of the relevant annual return, whichever is earlier","[CGST Act s.34(2) | CGST-ACT-2017#143]: Section 34. Credit and debit notes
 (2) Any registered person who issues a credit note in relation to a supply of
 goods or services or both shall declare the details of such credit note in the return for the
@@ -459,7 +459,7 @@ furnishing of the relevant annual return, whichever is earlier, and the tax liab
 adjusted in such manner as may be prescribed:
 
 Provided that no reduction in output tax liability of the supplier shall be
-permitte","CGST-ACT-2017#143, CIRC-193-2023#1, CGST-ACT-2017#142",1,,,0.6364,True,LOW
+permitte","CGST-ACT-2017#143, CIRC-193-2023#1, CGST-ACT-2017#142",1,,,0.6364,True,LOW,,
 q-0037,single_hop,generated,Can ITC be claimed on goods or services used for personal consumption under Section 17(5)(g)?,CGST Act s.17(5)(g),ITC is strictly blocked under Section 17(5)(g) | Goods or services or both used for personal consumption are ineligible for any input tax credit,"[CGST Act s.17(5)(g) | CGST-ACT-2017#83]: Section 17. Apportionment of credit and blocked credits
 (1) Where the goods or
 services or both are used by the registered person partly for the purpose of any business
@@ -468,7 +468,7 @@ input tax as is attributable to the purposes of his business.
 (2) Where the goods or services or both are used by the registered person
 partly for effecting taxable supplies including zero-rated supplies under this Act or under the
 Integrated Goods and Services Tax Act and partly for effecting exempt supplies under the
-said Acts, the amoun","CGST-ACT-2017#83, CGST-ACT-2017#88, CGST-ACT-2017#86",1,,,0.6364,True,LOW
+said Acts, the amoun","CGST-ACT-2017#83, CGST-ACT-2017#88, CGST-ACT-2017#86",1,,,0.6364,True,LOW,,
 q-0052,single_hop,generated,How long must books of account and tax records be preserved under Section 36 of the CGST Act?,CGST Act s.36,"Until the expiry of seventy-two months (6 years) from the due date of furnishing of annual return for the year pertaining to such accounts | If party to an appeal or revision, records must be retained for one year after final disposal","[CGST Act s.36 | CGST-ACT-2017#147]: Section 36. Period of retention of accounts
 Every registered person required to
 keep and maintain books of account or other records in accordance with the provisions of
@@ -477,7 +477,7 @@ the due date of furnishing of annual return for the year pertaining to such acco
 records:
 Provided that a registered person, who is a party to an appeal or revision or any
 other proceedings before any Appellate Authority or Revisional Authority or Appellate
-Tribunal or court, whether filed by him or by the Commissioner, or i","CGST-ACT-2017#147, CGST-ACT-2017#148, CIRC-193-2023#1",1,,,0.6364,True,LOW
+Tribunal or court, whether filed by him or by the Commissioner, or i","CGST-ACT-2017#147, CGST-ACT-2017#148, CIRC-193-2023#1",1,,,0.6364,True,LOW,,
 q-0062,multi_hop,generated,"How do Rule 42 and Rule 43 operate to apportion input tax credit between taxable supplies, exempt supplies, and personal use?",CGST Act s.17(2) | CGST Rules r.42 | CGST Rules r.43,Rule 42 governs monthly reversal of inputs and input services based on the ratio of exempt turnover to total turnover | Rule 43 governs capital goods by identifying useful life as 60 months and attributing monthly credit to exempt supplies | Both rules derive statutory authority from Section 17(2),"[CGST Act s.17(2) | CGST-ACT-2017#83]: Section 17. Apportionment of credit and blocked credits
 (1) Where the goods or
 services or both are used by the registered person partly for the purpose of any business
@@ -501,10 +501,10 @@ or partly used for effecting taxable supplies including zero rated supplies and 
 effecting exempt supplies, shall be attributed to the purposes of business or for effecting
 taxable supplies in the following manner, namely,-
 (a) the amount of input tax in respect of capital goods used or intended to be used
-exclusively for non-business purposes or used or intended to be us","CGST-RULES-2017#148, CGST-RULES-2017#161, CGST-RULES-2017#175",1,,,0.6429,True,LOW
+exclusively for non-business purposes or used or intended to be us","CGST-RULES-2017#148, CGST-RULES-2017#161, CGST-RULES-2017#175",1,,,0.6429,True,LOW,,
 q-0010,single_hop,human,What is the consequence under Section 16(3) if a taxpayer claims depreciation on the GST component of capital goods under the Income Tax Act?,CGST Act s.16(3),"If depreciation is claimed on the tax component under the Income Tax Act, 1961, no input tax credit is admissible under the CGST Act | The double-benefit of tax deduction and input tax credit is statutorily prohibited","[CGST Act s.16(3) | CGST-ACT-2017#81]: Section 16. Eligibility and conditions for taking input tax credit
 (3) Where the registered person has claimed depreciation on the tax component
-of the cost of capital goods and plant and machinery under the provisions of the Income-tax Act, 1961, the input tax credit on the said tax component shall not be allowed.","CGST-ACT-2017#81, CGST-RULES-2017#287, CGST-ACT-2017#79",1,,,0.6667,True,LOW
+of the cost of capital goods and plant and machinery under the provisions of the Income-tax Act, 1961, the input tax credit on the said tax component shall not be allowed.","CGST-ACT-2017#81, CGST-RULES-2017#287, CGST-ACT-2017#79",1,,,0.6667,True,LOW,,
 q-0058,single_hop,generated,Under what conditions can credit of central tax be distributed by an ISD located in one state to a recipient branch in another state?,CGST Act s.20(2) | CGST Rules r.39,Central tax credit distributed to a recipient located in a different state must be distributed as Integrated Tax (IGST) | Distributed in proportion to the operational turnover of the recipient branch,"[CGST Act s.20(2) | CGST-ACT-2017#101]: Section 20. Manner of distribution of credit by Input Service Distributor
 (2) The Input Service Distributor may distribute the credit subject to the
 following conditions, namely:––
@@ -525,7 +525,7 @@ central tax and State tax or Union territory tax respectively;
 
 (ii) in respect of a recipient located in a State or Union territory other than that of
 the Input Service Distributor, be distributed as integrated tax and the amount to
-be so distributed shall be equal to the aggregate of the amou","CGST-RULES-2017#127, CGST-ACT-2017#101, CGST-RULES-2017#125",1,,,0.6667,True,LOW
+be so distributed shall be equal to the aggregate of the amou","CGST-RULES-2017#127, CGST-ACT-2017#101, CGST-RULES-2017#125",1,,,0.6667,True,LOW,,
 q-0030,single_hop,generated,What is the penalty under Section 122(1) for collecting GST but failing to deposit it with the government beyond three months?,CGST Act s.122(1),"Penalty equal to 100% of the tax evaded or not paid | Subject to a minimum penalty of INR 10,000","[CGST Act s.122(1) | CGST-ACT-2017#367]: Section 122. Penalty for certain offences
 (1) Where a taxable person who––
 (i) supplies any goods or services or both without issue of any invoice or issues
@@ -534,7 +534,7 @@ an incorrect or false invoice with regard to any such supply;
 violation of the provisions of this Act or the rules made thereunder;
 (iii) collects any amount as tax but fails to pay the same to the Government
 beyond a period of three (3) months from the date on which such payment becomes due;
-(iv) collects any tax in contravention of the provisions of this Act b","CGST-ACT-2017#367, CGST-ACT-2017#368, CGST-ACT-2017#370",1,,,0.6923,True,LOW
+(iv) collects any tax in contravention of the provisions of this Act b","CGST-ACT-2017#367, CGST-ACT-2017#368, CGST-ACT-2017#370",1,,,0.6923,True,LOW,,
 q-0065,multi_hop,generated,"If a taxpayer receives a demand notice under Section 73, what are the reductions in penalty if tax and interest are paid within 30 days?",CGST Act s.73(5) | CGST Act s.73(8),"If tax and interest are paid before issuance of show cause notice under Section 73(5), no penalty is payable | If paid within thirty days of issuance of show cause notice under Section 73(8), no penalty is payable and proceedings are deemed concluded","[CGST Act s.73(5) | CGST-ACT-2017#252]: Section 73. Determination of tax not paid or short paid or erroneously refunded or input tax credit wrongly availed or utilised for any reason other than fraud or any willful-misstatement or suppression of facts
 (5) The person chargeable with tax may, before service of notice under subsection (1) or, as the case may be, the statement under sub-section (3), pay the amount of
 tax along with interest payable thereon under section 50 on the basis of his own
@@ -547,7 +547,7 @@ proper officer in writing of such payment.
 (3) pays the said tax along with interest payable under section 50 within thirty (30) days of
 issue of show cause notice, no penalty shall be payable and all proceedings in respect of
 the said notice shall be deemed to be concluded.
-(9) The proper officer shall, after considering the representation, if any, m","CGST-RULES-2017#584, CGST-ACT-2017#253, CGST-ACT-2017#258",1,,,0.7333,True,LOW
+(9) The proper officer shall, after considering the representation, if any, m","CGST-RULES-2017#584, CGST-ACT-2017#253, CGST-ACT-2017#258",1,,,0.7333,True,LOW,,
 q-0006,single_hop,human,What is the statutory interest rate charged under Section 50(1) of the CGST Act for delayed payment of output tax?,CGST Act s.50(1),Interest is charged at the rate of 18% per annum | Calculated on the net tax liability paid through the electronic cash ledger,"[CGST Act s.50(1) | CGST-ACT-2017#193]: Section 50. Interest on delayed payment of tax
 (1) Every person who is liable to
 pay tax in accordance with the provisions of this Act or the rules made thereunder, but fails
@@ -556,7 +556,7 @@ the period for which the tax or any part thereof remains unpaid, pay, on his own
 such rate, not exceeding eighteen (18) per cent., as may be notified by the Government on the
 recommendations of the Council:
 [Provided that the interest on tax payable in respect of supplies made during a tax
-period and declared in the r","CGST-ACT-2017#194, CGST-ACT-2017#193, CIRC-193-2023#1",1,,,0.7692,True,LOW
+period and declared in the r","CGST-ACT-2017#194, CGST-ACT-2017#193, CIRC-193-2023#1",1,,,0.7692,True,LOW,,
 q-0027,single_hop,generated,What is the threshold limit of aggregate turnover for mandatory registration for a supplier engaged exclusively in supply of goods under Section 22?,CGST Act s.22,INR 40 Lakhs for persons engaged exclusively in supply of goods in normal category states | INR 20 Lakhs in special category states,"[CGST Act s.22 | CGST-ACT-2017#106]: Section 22. Persons liable for registration
 and on the
 recommendations of the Council, enhance the aggregate turnover from twenty lakh (2000000)
@@ -566,7 +566,7 @@ notified:
 Explanation.––For the purposes of this sub-section, a person shall be considered to
 be engaged exclusively in the supply of goods even if he is engaged in exempt supply of
 services provided by way of extending deposits, loans or advances in so far as the
-c","CGST-ACT-2017#106, CGST-ACT-2017#105, CGST-ACT-2017#108",1,,,0.7692,True,LOW
+c","CGST-ACT-2017#106, CGST-ACT-2017#105, CGST-ACT-2017#108",1,,,0.7692,True,LOW,,
 q-0035,single_hop,generated,What is the statutory definition of 'plant and machinery' in the Explanation to Section 17 of the CGST Act?,CGST Act s.17,"Apparatus, equipment, and machinery fixed to earth by foundation or structural support used for making outward supply | Explicitly excludes land, building or any other civil structures, telecommunication towers, and pipelines laid outside the factory premises","[CGST Act s.17 | CGST-ACT-2017#91]: Section 17. Apportionment of credit and blocked credits
 (6) The Government may prescribe the manner in which the credit referred to
 in sub-sections (1) and (2) may be attributed.
@@ -575,7 +575,7 @@ Explanation.––For the purposes of this Chapter and Chapter VI, the expressio
 foundation or structural support that are used for making outward supply of goods or
 services or both and includes such foundation and structural supports but excludes—
 
-registered person for making an outward taxable supply of the same category of goods or ser","CGST-ACT-2017#91, CGST-RULES-2017#187, CGST-ACT-2017#89",1,,,0.7778,True,LOW
+registered person for making an outward taxable supply of the same category of goods or ser","CGST-ACT-2017#91, CGST-RULES-2017#187, CGST-ACT-2017#89",1,,,0.7778,True,LOW,,
 q-0039,single_hop,generated,What are the requirements for an Input Service Distributor (ISD) to distribute credit under Section 20?,CGST Act s.20,ISD must distribute credit through an ISD invoice | Credit distributed cannot exceed the amount of credit available for distribution | Credit of central tax is distributed as central tax or integrated tax based on recipient location,"[CGST Act s.20 | CGST-ACT-2017#101]: Section 20. Manner of distribution of credit by Input Service Distributor
 (2) The Input Service Distributor may distribute the credit subject to the
 following conditions, namely:––
@@ -585,13 +585,13 @@ containing such details as may be prescribed;
 available for distribution;
 (c) the credit of tax paid on input services attributable to a recipient of credit shall
 be distributed only to that recipient;
-(d) the credit of tax paid on input services attributable","CGST-ACT-2017#101, CGST-ACT-2017#100, CGST-ACT-2017#102",1,,,0.7778,True,LOW
+(d) the credit of tax paid on input services attributable","CGST-ACT-2017#101, CGST-ACT-2017#100, CGST-ACT-2017#102",1,,,0.7778,True,LOW,,
 q-0032,single_hop,generated,"Under Rule 86A, under what conditions can a Commissioner or authorized officer block the Electronic Credit Ledger?",CGST Rules r.86A,When there are reasons to believe that ITC has been fraudulently availed or is ineligible | Such as invoices issued by a non-existent supplier or without receipt of goods/services | The restriction ceases to have effect after expiry of one year from the date of imposing restriction,"[CGST Rules r.86A | CGST-RULES-2017#333]: Rule 86A. Conditions of use of amount available in electronic credit ledger
 (2) The Commissioner, or the officer authorised by him under sub-rule (1) may, upon being
 satisfied that conditions for disallowing debit of electronic credit ledger as above, no longer
 exist, allow such debit.
 (3) Such restriction shall cease to have effect after the expiry of a period of one (1) year from
-the date of imposing such restriction.‖].","CGST-RULES-2017#333, CGST-RULES-2017#331, CGST-RULES-2017#332",1,,,0.8000,True,LOW
+the date of imposing such restriction.‖].","CGST-RULES-2017#333, CGST-RULES-2017#331, CGST-RULES-2017#332",1,,,0.8000,True,LOW,,
 q-0031,single_hop,generated,What does Rule 86B of the CGST Rules restrict regarding the use of Electronic Credit Ledger for tax discharge?,CGST Rules r.86B,Limits the discharge of output tax liability from the electronic credit ledger to 99% of total tax liability | Applies where the value of taxable supply (other than exempt supply and zero-rated supply) in a month exceeds INR 50 Lakhs | Requires at least 1% of output tax to be paid through cash ledger,"[CGST Rules r.86B | CGST-RULES-2017#334]: Rule 86B. Restrictions on use of amount available in electronic credit ledger
 Notwithstanding
 anything contained in these rules, the registered person shall not use the amount available in
@@ -599,7 +599,7 @@ electronic credit ledger to discharge his liability towards output tax in excess
 cent. of such tax liability, in cases where the value of taxable supply other than exempt supply
 and zero-rated supply, in a month exceeds fifty lakh (5000000) rupees:
 Provided that the said restriction shall not apply where –
-(a) the said person or the proprietor or karta or the managing director or any ","CGST-RULES-2017#334, CGST-RULES-2017#335, CGST-RULES-2017#329",1,,,0.8333,True,LOW
+(a) the said person or the proprietor or karta or the managing director or any ","CGST-RULES-2017#334, CGST-RULES-2017#335, CGST-RULES-2017#329",1,,,0.8333,True,LOW,,
 q-0068,multi_hop,generated,How is the net ITC defined in the formula for calculating refund under the Inverted Duty Structure in Rule 89(5)?,CGST Rules r.89(5) | CGST Act s.54(3)(ii),Net ITC covers input tax credit availed on inputs only during the relevant period | Input services and capital goods are excluded from Net ITC in the inverted duty formula | Adjusted following Supreme Court ruling in VKC Footwear and CBIC notification amendments,"[CGST Rules r.89(5) | CGST-RULES-2017#365]: Rule 89. Application for refund of tax, interest, penalty, fees or any other amount
 [(5) In the case of refund on account of inverted duty structure, refund of input tax credit
 shall be granted as per the following formula:-
@@ -620,7 +620,7 @@ completed prior to the receipt of such payment; or
 prior to the date of issue of the invoice;
 (d) in case where the tax becomes refundable as a consequence of judgment,
 decree, order or direction of the Appellate Authority, Appellate Tribunal or any court, the
-date of communication of such judgment, decree, orde","CGST-RULES-2017#365, CGST-RULES-2017#355, CGST-RULES-2017#368",1,,,0.8333,True,LOW
+date of communication of such judgment, decree, orde","CGST-RULES-2017#365, CGST-RULES-2017#355, CGST-RULES-2017#368",1,,,0.8333,True,LOW,,
 q-0003,single_hop,human,Is ITC available on motor vehicles used for transportation of persons having approved seating capacity of not more than 13 persons?,CGST Act s.17(5)(a),"ITC is blocked under Section 17(5)(a) for motor vehicles with seating capacity up to 13 persons | Exceptions exist only when used for further taxable supply of such vehicles, transportation of passengers, or imparting training on driving","[CGST Act s.17(5)(a) | CGST-ACT-2017#86]: Section 17. Apportionment of credit and blocked credits
 (5) Notwithstanding anything contained in sub-section ( 1) of section 16 and
 sub- section ( 1) of section 18, input tax credit shall not be available in respect of the
@@ -630,7 +630,7 @@ capacity of not more than thirteen persons (including the driver), except when t
 used for making the following taxable supplies, namely:—
 (A) further supply of such motor vehicles; or
 (B) transportation of passengers; or
-(C) imparting training on driving such motor vehicles;","CGST-ACT-2017#86, CGST-ACT-2017#87, CGST-ACT-2017#88",1,,,0.8667,True,LOW
+(C) imparting training on driving such motor vehicles;","CGST-ACT-2017#86, CGST-ACT-2017#87, CGST-ACT-2017#88",1,,,0.8667,True,LOW,,
 q-0047,single_hop,generated,What constitutes an exempt supply under Section 2(47) of the CGST Act?,CGST Act s.2(47),Supply of any goods or services which attracts nil rate of tax | Or which may be wholly exempt from tax under Section 11 or Section 6 of IGST Act | And includes non-taxable supply (such as alcoholic liquor for human consumption and petroleum products),"[CGST Act s.2(47) | CGST-ACT-2017#15]: Section 2. Definitions
 (45) ―electronic commerce operator‖ means any person who owns, operates or
 manages digital or electronic facility or platform for electronic commerce;
@@ -639,7 +639,7 @@ sub-section (2) of section 49;
 (47) ―exempt supply‖ means supply of any goods or services or both which
 attracts nil rate of tax or which may be wholly exempt from tax under section 11, or
 under section 6 of the Integrated Goods and Services Tax Act, and includes nontaxable supply;
-(48) ―existing law‖ means any law, notification, order, rule ","CGST-ACT-2017#15, CGST-ACT-2017#84, CGST-ACT-2017#526",1,,,0.8750,True,LOW
+(48) ―existing law‖ means any law, notification, order, rule ","CGST-ACT-2017#15, CGST-ACT-2017#84, CGST-ACT-2017#526",1,,,0.8750,True,LOW,,
 q-0056,single_hop,generated,What rate of interest is payable by the Government on delayed refund payments under Section 56?,CGST Act s.56,6% per annum if tax ordered to be refunded is not refunded within 60 days from the date of receipt of application | 9% per annum where refund arises from an order passed by an Appellate Authority or court,"[CGST Act s.56 | CGST-ACT-2017#220]: Section 56. Interest on delayed refunds
 If any tax ordered to be refunded under
 sub-section (5) of section 54 to any applicant is not refunded within sixty (60) days from the
@@ -647,7 +647,7 @@ date of receipt of application under sub- section (1) of that section, interest 
 exceeding six (6) per cent. as may be specified in the notification issued by the Government on
 the recommendations of the Council shall be payable in respect of such refund from the
 date immediately after the expiry of sixty (60) days from the date of receipt of application
-under the said sub-section till the date of refund o","CGST-ACT-2017#220, CGST-RULES-2017#384, CGST-ACT-2017#193",1,,,0.8889,True,LOW
+under the said sub-section till the date of refund o","CGST-ACT-2017#220, CGST-RULES-2017#384, CGST-ACT-2017#193",1,,,0.8889,True,LOW,,
 q-0038,single_hop,generated,What is the time limit for issuing a tax invoice for the supply of services under Section 31(2)?,CGST Act s.31(2) | CGST Rules r.47,"Within a period of 30 days from the date of the supply of service | Within 45 days in case of banking companies, financial institutions, and NBFCs","[CGST Act s.31(2) | CGST-ACT-2017#134]: Section 31. Tax invoice
 (3) Notwithstanding anything contained in sub-sections (1) and (2)––
 (a) a registered person may, within one (1) month from the date of issuance of
@@ -665,4 +665,4 @@ Provided that where the supplier of services is an insurer or a banking company 
 financial institution, including a non-banking financial company, the period within which the
 invoice or any document in lieu thereof is to be issued shall be forty five (45) days from the date of
 the supply of service:
-Provided further that an insurer or a banking company or a financial institu","CGST-RULES-2017#196, CGST-ACT-2017#138, CGST-ACT-2017#64",1,,,1.0000,True,LOW
+Provided further that an insurer or a banking company or a financial institu","CGST-RULES-2017#196, CGST-ACT-2017#138, CGST-ACT-2017#64",1,,,1.0000,True,LOW,,

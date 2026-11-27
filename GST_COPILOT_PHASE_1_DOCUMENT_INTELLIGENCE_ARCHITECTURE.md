@@ -1,7 +1,7 @@
 # GST Copilot 2.0 — Phase 1A: Document Intelligence Architecture & Design Specification (Hardened Baseline)
 
-> **Foundational Architectural Principles:**  
-> 1. **An AI-extracted value is a candidate, a validated value is a verified record, and an approved value is an auditable financial decision.** These states are strictly segregated across domain models, database tables, API states, and user interactions.  
+> **Foundational Architectural Principles:**
+> 1. **An AI-extracted value is a candidate, a validated value is a verified record, and an approved value is an auditable financial decision.** These states are strictly segregated across domain models, database tables, API states, and user interactions.
 > 2. **A technically valid invoice is not automatically an Input Tax Credit (ITC) eligible invoice.** Document verification, statutory GST classification, ITC eligibility determination, and canonical financial approval remain distinct, auditable decisions.
 
 ---
@@ -215,7 +215,7 @@ erDiagram
     USERS ||--o{ TENANT_MEMBERSHIPS : belongs_to
     TENANTS ||--o{ DOCUMENTS : owns
     TENANTS ||--o{ CANONICAL_INVOICES : ledgers
-    
+
     DOCUMENTS ||--o{ DOCUMENT_RECORDS : contains
     DOCUMENTS ||--o{ DOCUMENT_AUDIT_LOG : logs
 
@@ -314,14 +314,14 @@ CREATE TABLE document_records (
     processing_status VARCHAR(30) NOT NULL DEFAULT 'EXTRACTED',
     -- EXTRACTED, VALIDATING, VALIDATED, NEEDS_REVIEW, SIGNED_OFF, APPROVED, REJECTED
     overall_confidence NUMERIC(5, 4),
-    
+
     -- Candidate Financial & Identification Identifiers (Nullable until confirmed)
     supplier_gstin CHAR(15),
     recipient_gstin CHAR(15), -- Nullable for unregistered B2C recipients
     invoice_number VARCHAR(50),
     invoice_date DATE,
     place_of_supply CHAR(2),  -- Nullable for unresolved POS
-    
+
     -- GSTR-2B Portal-Specific Attributes
     gstr2b_itc_available VARCHAR(5),       -- 'YES' | 'NO'
     gstr2b_ineligibility_reason TEXT,     -- e.g. 'SECTION_17_5_BLOCKED', 'SUPPLIER_GSTR1_FILED_AFTER_CUTOFF'
@@ -329,14 +329,14 @@ CREATE TABLE document_records (
     gstr1_filing_period CHAR(7),           -- 'MM-YYYY'
     original_invoice_number VARCHAR(50),   -- for B2BA / CDNRA amendments
     original_invoice_date DATE,
-    
+
     -- 5-Dimension Tax Structure (NO SILENT DEFAULTS; NULL if unverified)
     taxability VARCHAR(30),
     liability_mechanism VARCHAR(30),
     supplier_status VARCHAR(30),
     supply_context VARCHAR(30),
     tax_payment_route VARCHAR(30),
-    
+
     -- Verified Financial Totals (NO DEFAULT ZERO; NULL until confirmed)
     taxable_value NUMERIC(15, 2),
     cgst NUMERIC(15, 2),
@@ -345,10 +345,10 @@ CREATE TABLE document_records (
     igst NUMERIC(15, 2),
     cess NUMERIC(15, 2),
     invoice_total NUMERIC(15, 2),
-    
+
     -- Frozen Snapshot upon Approval
     approved_snapshot JSONB,
-    
+
     -- Four-Eyes Review & Approval Audit
     reviewed_by VARCHAR(64),
     reviewed_at TIMESTAMPTZ,
@@ -357,12 +357,12 @@ CREATE TABLE document_records (
     approved_by VARCHAR(64),
     approved_at TIMESTAMPTZ,
     approval_reason TEXT,
-    
+
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_tenant_record_id UNIQUE (tenant_id, id),
     CONSTRAINT uq_doc_record UNIQUE (document_id, record_index),
-    CONSTRAINT fk_record_document_composite FOREIGN KEY (tenant_id, document_id) 
+    CONSTRAINT fk_record_document_composite FOREIGN KEY (tenant_id, document_id)
         REFERENCES documents(tenant_id, id) ON DELETE CASCADE,
     CONSTRAINT fk_record_reviewer_tenant FOREIGN KEY (tenant_id, reviewed_by)
         REFERENCES tenant_memberships(tenant_id, user_id) ON DELETE RESTRICT,
@@ -370,7 +370,7 @@ CREATE TABLE document_records (
         REFERENCES tenant_memberships(tenant_id, user_id) ON DELETE RESTRICT,
     CONSTRAINT fk_record_approver_tenant FOREIGN KEY (tenant_id, approved_by)
         REFERENCES tenant_memberships(tenant_id, user_id) ON DELETE RESTRICT,
-        
+
     -- Database Constraints for Four-Eyes Separation and Approval Completeness
     CONSTRAINT chk_four_eyes_distinct CHECK (
         signed_off_by IS NULL OR approved_by IS NULL OR signed_off_by != approved_by
@@ -382,10 +382,10 @@ CREATE TABLE document_records (
     ),
     CONSTRAINT chk_approval_state_completeness CHECK (
         processing_status != 'APPROVED' OR (
-            signed_off_by IS NOT NULL AND 
+            signed_off_by IS NOT NULL AND
             signed_off_at IS NOT NULL AND
-            approved_by IS NOT NULL AND 
-            approved_at IS NOT NULL AND 
+            approved_by IS NOT NULL AND
+            approved_at IS NOT NULL AND
             approval_reason IS NOT NULL AND
             approved_snapshot IS NOT NULL
         )
@@ -629,16 +629,16 @@ BEGIN
             RAISE EXCEPTION 'Supersession requires a valid distinct successor record ID.';
         END IF;
 
-        IF ROW(OLD.tenant_id, OLD.source_record_id, OLD.supplier_gstin, OLD.invoice_number, OLD.invoice_date, 
-               OLD.place_of_supply, OLD.taxable_value, OLD.cgst, OLD.sgst, OLD.utgst, 
-               OLD.igst, OLD.cess, OLD.invoice_total, OLD.recipient_gstin, OLD.doc_type, 
-               OLD.taxability, OLD.liability_mechanism, OLD.promoted_by, OLD.promoted_at, 
-               OLD.version_number) 
-           IS NOT DISTINCT FROM 
-           ROW(NEW.tenant_id, NEW.source_record_id, NEW.supplier_gstin, NEW.invoice_number, NEW.invoice_date, 
-               NEW.place_of_supply, NEW.taxable_value, NEW.cgst, NEW.sgst, NEW.utgst, 
-               NEW.igst, NEW.cess, NEW.invoice_total, NEW.recipient_gstin, NEW.doc_type, 
-               NEW.taxability, NEW.liability_mechanism, NEW.promoted_by, NEW.promoted_at, 
+        IF ROW(OLD.tenant_id, OLD.source_record_id, OLD.supplier_gstin, OLD.invoice_number, OLD.invoice_date,
+               OLD.place_of_supply, OLD.taxable_value, OLD.cgst, OLD.sgst, OLD.utgst,
+               OLD.igst, OLD.cess, OLD.invoice_total, OLD.recipient_gstin, OLD.doc_type,
+               OLD.taxability, OLD.liability_mechanism, OLD.promoted_by, OLD.promoted_at,
+               OLD.version_number)
+           IS NOT DISTINCT FROM
+           ROW(NEW.tenant_id, NEW.source_record_id, NEW.supplier_gstin, NEW.invoice_number, NEW.invoice_date,
+               NEW.place_of_supply, NEW.taxable_value, NEW.cgst, NEW.sgst, NEW.utgst,
+               NEW.igst, NEW.cess, NEW.invoice_total, NEW.recipient_gstin, NEW.doc_type,
+               NEW.taxability, NEW.liability_mechanism, NEW.promoted_by, NEW.promoted_at,
                NEW.version_number) THEN
             RETURN NEW;
         ELSE
@@ -924,20 +924,20 @@ Each GSTR-2B record contains portal-level flags:
 stateDiagram-v2
     [*] --> UPLOADED: Authenticated Upload (JWT)
     UPLOADED --> EXTRACTION_COMPLETE: Asynchronous Parser Worker
-    
+
     EXTRACTION_COMPLETE --> VALIDATING: Automated Rules Engine
-    
+
     VALIDATING --> VALIDATED: Zero Errors & Zero Warnings
     VALIDATING --> NEEDS_REVIEW: Incomplete Tax / Inferred POS / Math Discrepancy / Sec 16(4) Flag
-    
+
     NEEDS_REVIEW --> VALIDATING: Reviewer Overrides Field
     NEEDS_REVIEW --> SIGNED_OFF: Reviewer Certifies Extraction
-    
+
     VALIDATED --> SIGNED_OFF: Reviewer Signs Off Evidence
-    
+
     SIGNED_OFF --> APPROVED: Authorized Accountant Approval
     NEEDS_REVIEW --> REJECTED: User Marks Void / Duplicate
-    
+
     APPROVED --> [*]: Ready for Phase 1B Canonical Promotion
     REJECTED --> [*]
 ```
