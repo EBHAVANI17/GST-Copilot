@@ -39,14 +39,13 @@
   - Triage log written to `eval/logs/phase2_label_triage.log`.
 - [x] **Phase 3: Clean Latency Measurement on Eval DB**
   - Ran `ANALYZE chunks; ANALYZE statutory_documents;` on Eval DB (port 5434).
-  - Executed 3 warm-up passes (discarded) and 3 measured passes across 52 answerable questions (156 samples per configuration).
-  - Measured per-stage latencies (embed, vector, fts, rrf, rerank) and total latency for Configs A, D, and P:
-    - Config A: Total P50 = 41.15 ms, P95 = 106.06 ms (Vector: P50 = 5.45 ms, Embed: P50 = 32.63 ms).
-    - Config D: Total P50 = 165.14 ms, P95 = 350.86 ms (Vector: 4.57 ms, FTS: 121.08 ms, RRF: 0.08 ms, Embed: 29.68 ms).
-    - Config P: Total P50 = 1414.99 ms, P95 = 2620.89 ms (Vector: 4.24 ms, FTS: 127.65 ms, RRF: 0.08 ms, Rerank: 1240.42 ms, Embed: 27.61 ms).
-  - Recorded hardware details (Intel CPU 8c/12t, 15.65 GB RAM, WSL Docker limit 7.58 GiB, Python 3.13.5) and labeled as "indicative, laptop CPU, retrieval only".
+  - Executed 3 warm-up passes (discarded) and 3 measured passes across 52 answerable questions (156 samples per configuration) directly through production `_retrieve`.
+  - Measured per-stage latencies (embed, candidate pool retrieve, rerank, expand) and total latency for Configs A, D, and P:
+    - Config A: Total P50 = 24.20 ms, P95 = 56.60 ms (Embed P50 = 11.60 ms, Retrieve P50 = 7.90 ms, Expand P50 = 4.10 ms).
+    - Config D: Total P50 = 1388.75 ms, P95 = 1850.95 ms (Embed P50 = 16.90 ms, Retrieve P50 = 207.45 ms [hybrid FTS+RRF], Rerank P50 = 1144.45 ms, Expand P50 = 4.90 ms).
+    - Config P: Total P50 = 750.10 ms, P95 = 951.55 ms (Embed P50 = 11.60 ms, Retrieve P50 = 8.00 ms [dense only], Rerank P50 = 726.60 ms [top 10], Expand P50 = 4.70 ms).
+  - Recorded hardware details (Intel CPU 8c/12t, 15.65 GB RAM, WSL Docker limit 7.58 GiB, Python 3.13.17) and labeled as "indicative, laptop CPU, retrieval only".
   - Metrics written to `eval/results/latency_v4.json`.
-  - Raw benchmark execution log saved to `eval/logs/phase3_latency.log`.
 - [x] **Phase 4: Chunk-Size Sweep (600 vs 900 Chars)**
   - Ingested 600-char (overlap 100) and 900-char (overlap 150) configurations into dedicated databases `gst_copilot_cs600` and `gst_copilot_cs900` in the eval container (port 5434), preserving baseline `gst_copilot` untouched.
   - Chunk counts: Baseline v4 = 1,197 chunks | cs900 = 1,576 chunks (+31.7%) | cs600 = 2,367 chunks (+97.7%).
@@ -60,15 +59,15 @@
   - Architecture recommendation: Baseline v4 (1200 / 200) remains superior in macro legal context and multi-hop statutory coverage. Defaults left strictly unchanged.
   - Results saved to `eval/results/cs600_summary.json` and `eval/results/cs900_summary.json`. Log saved to `eval/logs/phase4_sweep.log`.
 - [x] **Phase 5: Multi-Hop Retrieval Experiment (Pre-Registered)**
-  - Pre-registered evaluation protocol written and committed in `eval/experiments/multihop_method.md` (commit `dae9ce9`) before running benchmarks.
-  - Pre-registered Decision Rule: Multi-Hop all-gold@10 gain $\ge +2$ AND Single-Hop Hit@5 drop $\le 1$.
-  - M2 (LLM Zero-Shot Decomposition): Documented as `BLOCKED (Daemon Offline)` due to unreachable Ollama daemon (`http://localhost:11434`).
-  - M1 (Rule-Based Decomposition) vs M0 (Single-Shot Baseline) evaluated on the 52 questions cohort (14 multi-hop, 38 single-hop):
-    - Multi-Hop all-gold@10: M0 = 5/14 (35.71%) | M1 = 5/14 (35.71%) -> Delta: +0 (Condition 1 FAILED, target was $\ge +2$).
-    - Single-Hop Hit@5: M0 = 34/38 (89.47%) | M1 = 34/38 (89.47%) -> Delta: +0 (Condition 2 PASSED, drop $\le 1$).
-    - Overall Hit@5: 47/52 (90.38%) for both M0 and M1.
-  - Decision Rule Verdict: FAILED Condition 1. Hypothesis rejected.
-  - Action Taken: In accordance with the pre-registered protocol, query decomposition is NOT enabled by default in production.
+  - Pre-registered evaluation protocol updated and committed in `eval/experiments/multihop_method.md` (commit `6545ec9`) documenting baseline reconciliation, Method M1b, and Gold-Section Oracle protocol before running benchmarks.
+  - Reconciled M0 baseline from `eval/results/v4_P.json` (canonical ablation scoring): Multi-Hop all-gold@10 = 8/14 (57.14%), Single-Hop Hit@5 = 34/38 (89.47%), Overall Hit@5 = 47/52 (90.38%).
+  - Method M1b (Statutory Citation & Structural Clause Decomposition) and ORACLE upper bound evaluated against live DB (port 5434):
+    - M1b: fired on 44/52 questions; Multi-Hop all-gold@10 = 7/14 (50.00%) [Delta: -1]; Single-Hop Hit@5 = 35/38 (92.11%) [Delta: +1]; Overall Hit@5 = 48/52 (92.31%).
+    - ORACLE (oracle, not deployable): Multi-Hop all-gold@10 = 7/14 (50.00%); Single-Hop Hit@5 = 35/38 (92.11%); Overall Hit@5 = 48/52 (92.31%).
+    - Sub-queries logged per question in `eval/results/multihop_experiment.json`.
+  - M2 (LLM Zero-Shot Decomposition): Documented as `untested (Ollama daemon offline)` due to unreachable Ollama daemon (`http://localhost:11434`).
+  - Pre-registered Decision Rule Verdict: Condition 1 FAILED (Delta = -1 vs target $\ge +2$). Hypothesis rejected.
+  - Action Taken: In accordance with the pre-registered protocol, query decomposition is NOT enabled by default in production (`decomposition_mode="none"`).
   - Full experiment data saved to `eval/results/multihop_experiment.json`. Execution log saved to `eval/logs/phase5_multihop.log`.
 - [BLOCKED] **Phase 6: Corpus Update Audit & Snapshot**
   - Live CBIC portal fetch is JS-rendered and direct automated downloading of updated PDFs failed.
@@ -77,10 +76,12 @@
   - Phase 6 formally marked as BLOCKED pending manual download of updated consolidated Act/Rules PDFs.
 
 - [x] **Phase 7: Stale-Law Guardrail & Amended Register**
-  - Created machine-readable amended sections registry in `src/gst_copilot/rag/amended_register.yaml` with `default_corpus_as_of: "2021-08-31"`.
-  - Stale-law rule strictly enforced: all entries marked `status: unverified` and are non-warning until primary sources are fetched and verified.
-  - Implemented `src/gst_copilot/rag/stale_law.py` and wired into `src/gst_copilot/rag/service.py`.
-  - Added comprehensive unit tests in `tests/test_stale_law_guardrail.py` (6 unit tests, 100% passing) validating that unverified entries do not trigger warnings.
+  - Updated machine-readable amended sections registry in `src/gst_copilot/rag/amended_register.yaml`:
+    - Removed Section 17(5)(a) (2018 amendment), Rule 86A (2019), and Rule 86B (2020) because all three predated the August 2021 snapshot and are already reflected in primary text.
+    - Added unverified stub provisions with no summary text for Section 16(2)(aa), Section 34(2), Section 50(3), Rule 37A, Rule 88B, and Section 129.
+  - Implemented dynamic `get_corpus_as_of_date()` in `src/gst_copilot/rag/stale_law.py` reading `verified_as_of` directly from `corpus/manifest.csv` (`2021-08-31`).
+  - Stale-law rule strictly enforced: all entries marked `status: unverified` and emit ZERO warnings until primary sources are fetched and verified.
+  - Updated comprehensive unit tests in `tests/test_stale_law_guardrail.py` (6 unit tests, 100% passing).
 
 - [BLOCKED] **Phase 8: Generation & Guardrail Eval (Config F)**
   - Prerequisite check failed: Ollama daemon offline on `http://localhost:11434` (connection timed out).

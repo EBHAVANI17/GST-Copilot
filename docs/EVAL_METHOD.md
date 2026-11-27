@@ -60,12 +60,11 @@ Latency benchmarks are executed via `scripts/benchmark_latency_v4.py` under the 
 2. **Catalog Warmth:** Pre-executed `ANALYZE chunks; ANALYZE statutory_documents;` to ensure PostgreSQL planner statistics are up to date.
 3. **Warm-Up Passes:** 3 complete passes across all 52 questions are run and discarded to warm query caches, connection pools, and BGE embedding models.
 4. **Measured Sampling:** 3 subsequent measured passes across 52 answerable questions yield 156 samples per configuration.
-5. **Component Instrumentation:**
+5. **Component Instrumentation** (via production `rag_service._retrieve()`):\
    - `embed`: Query encoding time via BGE-small / FastEmbed.
-   - `vector`: PostgreSQL pgvector cosine similarity search (`chunks.embedding <=> query_vec`).
-   - `fts`: PostgreSQL full-text search with cover density ranking (`ts_rank_cd`).
-   - `rrf`: In-memory Reciprocal Rank Fusion ($k=60$) interleaving dense and sparse candidate lists.
-   - `rerank`: Cross-encoder scoring and sorting of top candidates.
+   - `retrieve`: Candidate pool retrieval — vector cosine search (Config A/P) or hybrid pgvector + FTS with Reciprocal Rank Fusion (Config D).
+   - `rerank`: Cross-encoder scoring and re-sorting of the top-$k$ candidates (Config D/P only; absent for Config A).
+   - `expand`: Section-level context expansion after final ranking (when enabled).
    - `total`: Cumulative wall-clock time from query submission to candidate pool completion.
 6. **Reporting:** Both Median (P50) and 95th Percentile (P95) are reported alongside host hardware specs.
 
@@ -92,4 +91,4 @@ Before introducing algorithmic modifications to production pipelines, a formal p
 - **Pre-Registered Decision Rule:**
   - *Condition 1:* Multi-Hop All-Gold@10 must increase by at least $+2$ questions ($\ge +14.3\%$).
   - *Condition 2:* Single-Hop Hit@5 must not degrade by more than $1$ question ($\le -2.6\%$).
-- **Outcome:** Condition 1 failed ($\Delta = +0$). In strict adherence to the protocol, query decomposition was rejected and remains disabled by default.
+- **Outcome (M1b — Statutory Citation & Clause Decomposition):** Condition 1 failed ($\Delta_{\text{MH All-Gold@10}} = -1$, required $\ge +2$). Single-hop precision improved by $+1$. In strict adherence to the pre-registered protocol, query decomposition was rejected; `decomposition_mode="none"` remains the production default.

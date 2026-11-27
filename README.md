@@ -120,6 +120,15 @@ python -m gst_copilot.observe --days 7
 
 ## Results
 
+### Measured Benchmarks (52-question answerable evaluation cohort)
+
+For comprehensive, reproducible results from the systematic ablations, chunk-size sweeps, component latencies, and multi-hop decomposition experiments, see [docs/RESULTS.md](file:///c:/Users/Bhavani/GST/gst-copilot-m0/gst-copilot/docs/RESULTS.md).
+
+- **Production Retrieval (Config P):** Section Hit@5: 90.4% (47/52) | Strict Clause Hit@5: 84.6% (44/52) | Section Hit@10: 94.2% (49/52) | Strict Clause Hit@10: 90.4% (47/52).
+- **Latency Breakdown (Config P):** Embed P50 = 11.60 ms, Candidate Pool Retrieve P50 = 8.00 ms (dense-only), Rerank P50 = 726.60 ms, Section Expand P50 = 4.70 ms, Total P50 = 750.10 ms (P95 = 951.55 ms).
+- **Chunk-Size Sweep:** 1200-char baseline outperforms 900-char and 600-char alternatives; smaller chunks cause 98% chunk explosion and degrade multi-hop all-gold recall from 57.1% to 35.7%.
+- **Multi-Hop Decomposition:** Method M1b and Gold-Section Oracle evaluated under pre-registered protocol; decision rule rejected adoption (multi-hop all-gold delta = -1 vs +2 required). Decomposition remains disabled by default (`decomposition_mode="none"`).
+
 ### Golden set v1 (10 questions: 8 answerable, 2 unanswerable)
 
 | Version | hit@5 | MRR | Keyword correctness | Citation accuracy | Correct refusal | p95 latency |
