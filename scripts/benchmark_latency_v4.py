@@ -35,13 +35,8 @@ sys.path.insert(0, ".")
 
 from gst_copilot.config import get_settings
 from gst_copilot.embeddings import get_embedder
-from gst_copilot.rag.expand import expand
-from gst_copilot.rag.rerank import CrossEncoderReranker, rerank
-from gst_copilot.rag.retriever import (
-    keyword_search,
-    rrf_fuse,
-    vector_search,
-)
+from gst_copilot.rag import service as rag_service
+from gst_copilot.rag.rerank import CrossEncoderReranker
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger("phase3_latency")
@@ -136,100 +131,46 @@ async def run_latency_benchmark() -> None:
     # Stage timing collections: config -> stage -> list of ms
     configs = ["A", "D", "P"]
     results_by_config: dict[str, dict[str, list[float]]] = {
-        "A": {"embed": [], "vector": [], "expand": [], "total": []},
+        "A": {"embed": [], "retrieve": [], "expand": [], "total": []},
         "D": {
             "embed": [],
-            "vector": [],
-            "fts": [],
-            "rrf": [],
+            "retrieve": [],
             "rerank": [],
             "expand": [],
             "total": [],
         },
         "P": {
             "embed": [],
-            "vector": [],
-            "fts": [],
-            "rrf": [],
+            "retrieve": [],
             "rerank": [],
             "expand": [],
             "total": [],
         },
     }
 
-    # Helper function to run one question
+    # Helper function to run one question using production _retrieve
     async def process_question(cfg: str, question: str, session: AsyncSession) -> dict[str, float]:
-        timings: dict[str, float] = {}
-        t_total_start = time.perf_counter()
-
-        # Stage 1: Embed
-        t0 = time.perf_counter()
-        qvec = embedder.embed_query(question)
-        timings["embed"] = (time.perf_counter() - t0) * 1000
-
         if cfg == "A":
-            # Config A: Pure Vector + Expand
-            t_vec = time.perf_counter()
-            v_res = await vector_search(session, qvec, n=10)
-            timings["vector"] = (time.perf_counter() - t_vec) * 1000
-            chunks = list(v_res.values())
-            t_exp = time.perf_counter()
-            await expand(session, chunks, qvec, settings.context_max_chars)
-            timings["expand"] = (time.perf_counter() - t_exp) * 1000
-            timings["total"] = (time.perf_counter() - t_total_start) * 1000
-            return timings
-
+            settings.retrieval_mode = "vector"
+            _q, _chunks, _context, timings, _sub = await rag_service._retrieve(
+                question, session, embedder, k=10, reranker=None
+            )
         elif cfg == "D":
-            # Config D: Hybrid + Reranker (wide pool ~19 candidates) + Expand
-            t_vec = time.perf_counter()
-            v_res = await vector_search(session, qvec, n=10)
-            timings["vector"] = (time.perf_counter() - t_vec) * 1000
-
-            t_fts = time.perf_counter()
-            kw_res = await keyword_search(session, qvec, question, n=10)
-            timings["fts"] = (time.perf_counter() - t_fts) * 1000
-
-            t_rrf = time.perf_counter()
-            candidates_wide = rrf_fuse(v_res, kw_res, k=20, rrf_k=60)
-            timings["rrf"] = (time.perf_counter() - t_rrf) * 1000
-
-            t_rnk = time.perf_counter()
-            reranked = rerank(reranker, question, candidates_wide, k=10)
-            timings["rerank"] = (time.perf_counter() - t_rnk) * 1000
-
-            t_exp = time.perf_counter()
-            await expand(session, reranked, qvec, settings.context_max_chars)
-            timings["expand"] = (time.perf_counter() - t_exp) * 1000
-
-            timings["total"] = (time.perf_counter() - t_total_start) * 1000
-            return timings
-
+            settings.retrieval_mode = "hybrid"
+            _q, _chunks, _context, timings, _sub = await rag_service._retrieve(
+                question, session, embedder, k=10, reranker=reranker
+            )
         elif cfg == "P":
-            # Config P: Production (Hybrid + Reranker top 10 candidates) + Expand
-            t_vec = time.perf_counter()
-            v_res = await vector_search(session, qvec, n=10)
-            timings["vector"] = (time.perf_counter() - t_vec) * 1000
+            settings.retrieval_mode = "vector"
+            _q, _chunks, _context, timings, _sub = await rag_service._retrieve(
+                question, session, embedder, k=10, reranker=reranker
+            )
+        else:
+            raise ValueError(f"Unknown config: {cfg}")
 
-            t_fts = time.perf_counter()
-            kw_res = await keyword_search(session, qvec, question, n=10)
-            timings["fts"] = (time.perf_counter() - t_fts) * 1000
-
-            t_rrf = time.perf_counter()
-            candidates = rrf_fuse(v_res, kw_res, k=10, rrf_k=60)[:10]
-            timings["rrf"] = (time.perf_counter() - t_rrf) * 1000
-
-            t_rnk = time.perf_counter()
-            reranked = rerank(reranker, question, candidates, k=10)
-            timings["rerank"] = (time.perf_counter() - t_rnk) * 1000
-
-            t_exp = time.perf_counter()
-            await expand(session, reranked, qvec, settings.context_max_chars)
-            timings["expand"] = (time.perf_counter() - t_exp) * 1000
-
-            timings["total"] = (time.perf_counter() - t_total_start) * 1000
-            return timings
-
-        return timings
+        res = dict(timings)
+        res["total"] = sum(timings.values())
+        return res
 
     # 5. Warm-Up Pass (discarded)
     print("\n--- Executing Warm-Up Pass (Discarded) ---")
@@ -240,9 +181,9 @@ async def run_latency_benchmark() -> None:
                 await process_question(cfg, q, session)
     print(f"  Warm-up completed in {time.perf_counter() - t_warm:.2f}s")
 
-    # 6. Measured Passes (2 passes, collected)
-    print("\n--- Executing 2 Measured Benchmark Passes ---")
-    for pass_num in range(1, 3):
+    # 6. Measured Passes (3 passes, collected)
+    print("\n--- Executing 3 Measured Benchmark Passes ---")
+    for pass_num in range(1, 4):
         t_pass = time.perf_counter()
         async with session_factory() as session:
             for q in questions:
@@ -251,7 +192,7 @@ async def run_latency_benchmark() -> None:
                     for stage, dur_ms in t_res.items():
                         results_by_config[cfg][stage].append(dur_ms)
         pass_dur = time.perf_counter() - t_pass
-        print(f"  Measured Pass {pass_num}/2 completed in {pass_dur:.2f}s")
+        print(f"  Measured Pass {pass_num}/3 completed in {pass_dur:.2f}s")
 
     await engine.dispose()
 
@@ -260,8 +201,8 @@ async def run_latency_benchmark() -> None:
     summary_data: dict[str, Any] = {
         "metadata": system_info,
         "cohort_size": len(questions),
-        "passes": 2,
-        "samples_per_config": len(questions) * 2,
+        "passes": 3,
+        "samples_per_config": len(questions) * 3,
         "configurations": {},
     }
 
