@@ -22,14 +22,28 @@ Decomposing complex queries into targeted statutory sub-queries will significant
 - The query is processed as a single atomic text without decomposition (`sub_queries = [question]`).
 - Retrieval uses Production Pipeline (Config P: BGE-small dense vector + Postgres tsvector FTS + RRF fusion + Cross-Encoder reranking).
 
-### 2.2 Method M1: Rule-Based Statutory Decomposition
+### 2.2 Method M1: Rule-Based Statutory Decomposition (Initial Protocol)
 - Query planning executed by `src/gst_copilot/rag/multihop.py:decompose_query`.
 - Decomposes queries using:
   1. Conjunction / Disjunction / Clause Connectors: splits on `and also`, `as well as`, `additionally`, `furthermore`, `;`, `?`.
   2. Dual-Concept Trigger Pairs: detects statutory cross-references (e.g. `depreciation` + `blocked credit`, `composition` + `section 10`, `180 days` + `tax reversal`, `time limit` + `invoice date`).
 - Sub-query pools are retrieved independently and merged using reciprocal rank fusion (`fuse_multihop_candidates`) prior to cross-encoder reranking.
+- *Empirical Note:* In the initial run, M1 fired on 0/52 questions due to overly narrow regex triggers.
 
-### 2.3 Method M2: LLM Zero-Shot Query Planning
+### 2.3 Method M1b: Statutory Citation & Structural Clause Decomposition (Follow-Up Pre-Registration)
+- **Pre-registered:** 2026-11-27 (committed prior to M1b execution).
+- Decomposes queries by extracting:
+  1. **Explicit Statutory References:** Identifies sections and rules in the query (e.g., `section 16`, `section 17(5)`, `rule 42`, `rule 86B`, `circular 170`). Generates dedicated sub-queries anchored to each cited provision.
+  2. **Structural Clause Splitting:** Splits on compound question boundaries (`?`, `;`, `and also`, `as well as`, `in respect of ... and ...`, `what about`).
+  3. **Logged Sub-Queries:** Every generated sub-query is logged per question in the evaluation artifact.
+- Merges candidate pools using RRF across sub-queries prior to cross-encoder reranking.
+
+### 2.4 Method ORACLE: Gold-Section Oracle Upper Bound (Theoretical Upper Bound)
+- **Label:** `oracle, not deployable` (Diagnostic / theoretical ceiling only).
+- Generates exactly one sub-query per gold section required by the question, querying the exact statutory provisions.
+- Identifies whether the retrieval architecture *can* retrieve all gold provisions if perfect query planning is achieved, or whether vocabulary mismatch / chunking limits represent the true bottleneck.
+
+### 2.5 Method M2: LLM Zero-Shot Query Planning
 - Prompted decomposition via local Ollama LLM (`qwen2.5:3b`).
 - **Prerequisite:** Ollama daemon online at `http://localhost:11434`.
 - **Pre-registered Status:** If Ollama daemon is offline or unreachable at runtime, M2 is formally recorded as `BLOCKED (Daemon Offline)` and excluded from production promotion consideration.
@@ -38,14 +52,17 @@ Decomposing complex queries into targeted statutory sub-queries will significant
 
 ## 3. Evaluation Cohort & Baseline Metrics
 
-The evaluation cohort consists of the 52 answerable questions in `eval/reports/verification_sheet.csv`:
+The evaluation cohort consists of the 52 answerable questions in `eval/reports/cohorts.json` (`retrieval_cohort_ids`):
 - **Multi-Hop Sub-Cohort:** 14 compound questions requiring evidence across 2 or more distinct statutory sources.
 - **Single-Hop Sub-Cohort:** 38 atomic questions targeting a single statutory provision.
 
 ### 3.1 Baseline v4 Performance (Config P without Decomposition):
-- **Multi-Hop All-Gold@10:** 8 / 14 (57.1%)
-- **Single-Hop Hit@5:** 31 / 38 (81.6%)
-- **Overall Hit@5 (All 52):** 39 / 52 (75.0% post-expansion, 76.9% direct)
+*Protocol Deviation Note (2026-11-27):* The initial protocol summary cited 5/14 (from a preliminary 15-question set) and 39/52 (which reflected post-expansion context). When recomputed directly from `eval/results/v4_P.json` using the ablation runner's canonical scoring (`run_retrieval_ablations.py`):
+- **Multi-Hop All-Gold@10 (section-level):** **8 / 14 (57.14%)**
+- **Multi-Hop Hit@5 (section-level, any-gold):** **13 / 14 (92.86%)**
+- **Single-Hop Hit@5 (section-level, any-gold):** **34 / 38 (89.47%)**
+- **Overall Hit@5 (section-level, any-gold):** **47 / 52 (90.38%)**
+*(Note: $34 + 13 = 47$ hits across the 52 questions).*
 
 ---
 
@@ -57,7 +74,7 @@ $$\Delta \text{All-Gold@10}_{\text{multi-hop}} \ge +2 \quad \text{AND} \quad \De
 
 Specifically:
 1. **Multi-Hop Recall Condition:** The number of multi-hop questions achieving `all-gold@10` must increase by at least **+2** (i.e. from 8/14 to at least **10/14**).
-2. **Single-Hop Precision Guardrail:** The number of single-hop questions achieving `Hit@5` must not drop by more than **1** (i.e. from 31/38 to no fewer than **30/38**).
+2. **Single-Hop Precision Guardrail:** The number of single-hop questions achieving `Hit@5` must not drop by more than **1** (i.e. from 34/38 to no fewer than **33/38**).
 
 ### 4.1 Outcomes:
 - **IF BOTH CONDITIONS ARE MET:**
