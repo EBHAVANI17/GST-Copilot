@@ -25,9 +25,9 @@ import urllib.error
 import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 # Ensure project root in pythonpath
@@ -38,8 +38,11 @@ from eval.runners.run_retrieval_ablations import chunk_matches_source, normalize
 from gst_copilot.config import get_settings
 from gst_copilot.embeddings import get_embedder
 from gst_copilot.rag import service as rag_service
+from gst_copilot.rag.glossary import expand_query
 from gst_copilot.rag.multihop import decompose_query as real_decompose_query
-from gst_copilot.rag.rerank import CrossEncoderReranker
+from gst_copilot.rag.multihop import fuse_multihop_candidates
+from gst_copilot.rag.rerank import CrossEncoderReranker, rerank
+from gst_copilot.rag.retriever import candidate_pool
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger("phase5_multihop")
@@ -88,14 +91,39 @@ def decompose_query_m1b(question: str) -> list[str]:
     return res[:4]
 
 
-def decompose_query_oracle(question: str, gold_sources: list[str]) -> list[str]:
-    """Method ORACLE: Generate targeted sub-query per gold section (oracle upper bound)."""
-    sub_queries = [question]
+async def build_heading_map(session: Any) -> dict[tuple[str, str], str]:
+    """Fetch canonical first-line section headings from the DB for each (doc_id, section)."""
+    res = await session.execute(
+        text(
+            "SELECT DISTINCT ON (d.doc_id, c.section) d.doc_id, c.section, c.text "
+            "FROM chunks c "
+            "JOIN statutory_documents d ON c.document_id = d.id "
+            "WHERE c.section IS NOT NULL "
+            "ORDER BY d.doc_id, c.section, c.chunk_index"
+        )
+    )
+    heading_map: dict[tuple[str, str], str] = {}
+    for doc_id, section, chunk_text in res.all():
+        first_line = (chunk_text or "").splitlines()[0].strip() if chunk_text else ""
+        if first_line:
+            heading_map[(str(doc_id), str(section).strip().lower())] = first_line
+    return heading_map
+
+
+def decompose_query_oracle(
+    question: str,
+    gold_sources: list[str],
+    heading_map: dict[tuple[str, str], str],
+) -> list[str]:
+    """Method ORACLE: One sub-query per gold section HEADING (not citation strings)."""
+    sub_queries: list[str] = []
     for gs in gold_sources:
-        parts = gs.split(":")
-        doc = parts[0]
-        sec = parts[1] if len(parts) > 1 else ""
-        sub_queries.append(f"{doc} Section {sec}: {question}")
+        ng = normalize_gold_source(gs)
+        key = (ng.doc_id or "", (ng.base_section or "").strip().lower())
+        heading = heading_map.get(key)
+        if not heading:
+            heading = gs.strip()
+        sub_queries.append(heading)
 
     seen: set[str] = set()
     res: list[str] = []
@@ -104,7 +132,7 @@ def decompose_query_oracle(question: str, gold_sources: list[str]) -> list[str]:
         if sq_norm and sq_norm.lower() not in seen:
             seen.add(sq_norm.lower())
             res.append(sq_norm)
-    return res
+    return res or [question]
 
 
 async def run_experiment() -> None:
@@ -158,103 +186,24 @@ async def run_experiment() -> None:
         f"Cohort composition: Total={len(cohort_questions)} | Multi-Hop={len(mh_questions)} | Single-Hop={len(sh_questions)}"
     )
 
-    # 2. Reconcile Baseline M0 from eval/results/v4_P.json
+    # Citation leakage audit for M1b
+    cit_pat = re.compile(r"\b(?:section|sec\.?|s\.|rule|r\.|circular)\s*[0-9]+", re.I)
+    sh_leak = sum(1 for q in sh_questions if cit_pat.search(q["question"]))
+    mh_leak = sum(1 for q in mh_questions if cit_pat.search(q["question"]))
+    total_leak = sh_leak + mh_leak
+    print(
+        f"Explicit Citation Leakage: {total_leak}/{len(cohort_questions)} "
+        f"(Single-Hop: {sh_leak}/{len(sh_questions)}, Multi-Hop: {mh_leak}/{len(mh_questions)})"
+    )
+
+    async with session_factory() as session:
+        heading_map = await build_heading_map(session)
+    print(f"Loaded {len(heading_map)} canonical section headings from DB.")
+
+    # Load v4_P.json for historical comparison against live M0
     p_path = Path("eval/results/v4_P.json")
     p_data = json.loads(p_path.read_text(encoding="utf-8"))
     p_map = {item["qid"]: item for item in p_data}
-
-    m0_q_results: list[dict[str, Any]] = []
-    for q in cohort_questions:
-        qid = q["id"]
-        item = p_map.get(qid, {})
-        raw_chunks = item.get("chunks", [])
-        ranked_chunks = [
-            SimpleNamespace(
-                doc_id=c.get("doc_id") or c.get("ref", "").split("#")[0],
-                section=c.get("section"),
-                text=c.get("text", ""),
-                ref=c.get("ref"),
-            )
-            for c in raw_chunks
-        ]
-        norm_golds = [normalize_gold_source(g) for g in q.get("gold_sources", [])]
-        is_multihop = qid in mh_ids
-
-        hit_5 = (
-            1
-            if any(
-                any(chunk_matches_source(c, ng, mode="section") for ng in norm_golds)
-                for c in ranked_chunks[:5]
-            )
-            else 0
-        )
-        hit_10 = (
-            1
-            if any(
-                any(chunk_matches_source(c, ng, mode="section") for ng in norm_golds)
-                for c in ranked_chunks[:10]
-            )
-            else 0
-        )
-        all_gold_10 = False
-        if is_multihop:
-            found_all = True
-            for ng in norm_golds:
-                if not any(chunk_matches_source(c, ng, mode="section") for c in ranked_chunks[:10]):
-                    found_all = False
-                    break
-            all_gold_10 = found_all
-
-        m0_q_results.append(
-            {
-                "id": qid,
-                "category": "multi_hop" if is_multihop else "single_hop",
-                "sub_queries": [q["question"]],
-                "sub_queries_count": 1,
-                "hit_5": hit_5,
-                "hit_10": hit_10,
-                "all_gold_10": all_gold_10 if is_multihop else None,
-                "top_ref": ranked_chunks[0].ref if ranked_chunks else None,
-                "top_section": ranked_chunks[0].section if ranked_chunks else None,
-            }
-        )
-
-    m0_sh_res = [r for r in m0_q_results if r["category"] != "multi_hop"]
-    m0_mh_res = [r for r in m0_q_results if r["category"] == "multi_hop"]
-    m0_results = {
-        "method": "M0: Baseline (No Decomposition, Config P)",
-        "source": "Recomputed from eval/results/v4_P.json via canonical ablation scoring",
-        "use_decomposition": False,
-        "multi_query_fired_count": 0,
-        "single_hop": {
-            "n": len(m0_sh_res),
-            "hit_5": sum(r["hit_5"] for r in m0_sh_res),
-            "hit_5_pct": round(sum(r["hit_5"] for r in m0_sh_res) / len(m0_sh_res) * 100, 2),
-            "hit_10": sum(r["hit_10"] for r in m0_sh_res),
-            "hit_10_pct": round(sum(r["hit_10"] for r in m0_sh_res) / len(m0_sh_res) * 100, 2),
-        },
-        "multi_hop": {
-            "n": len(m0_mh_res),
-            "hit_5": sum(r["hit_5"] for r in m0_mh_res),
-            "hit_5_pct": round(sum(r["hit_5"] for r in m0_mh_res) / len(m0_mh_res) * 100, 2),
-            "hit_10": sum(r["hit_10"] for r in m0_mh_res),
-            "hit_10_pct": round(sum(r["hit_10"] for r in m0_mh_res) / len(m0_mh_res) * 100, 2),
-            "all_gold_10": sum(1 for r in m0_mh_res if r["all_gold_10"]),
-            "all_gold_10_pct": round(
-                sum(1 for r in m0_mh_res if r["all_gold_10"]) / len(m0_mh_res) * 100, 2
-            ),
-        },
-        "overall": {
-            "n": len(m0_q_results),
-            "hit_5": sum(r["hit_5"] for r in m0_q_results),
-            "hit_5_pct": round(sum(r["hit_5"] for r in m0_q_results) / len(m0_q_results) * 100, 2),
-            "hit_10": sum(r["hit_10"] for r in m0_q_results),
-            "hit_10_pct": round(
-                sum(r["hit_10"] for r in m0_q_results) / len(m0_q_results) * 100, 2
-            ),
-        },
-        "per_question": {r["id"]: r for r in m0_q_results},
-    }
 
     # 3. Method Evaluation Function for Live Runs
     async def evaluate_live_method(
@@ -273,12 +222,14 @@ async def run_experiment() -> None:
                 is_multihop = qid in mh_ids
 
                 # Generate sub-queries
-                if decomposer_name == "m1":
+                if decomposer_name == "m0":
+                    sub_queries = [question]
+                elif decomposer_name == "m1":
                     sub_queries = real_decompose_query(question)
                 elif decomposer_name == "m1b":
                     sub_queries = decompose_query_m1b(question)
                 elif decomposer_name == "oracle":
-                    sub_queries = decompose_query_oracle(question, gold_sources)
+                    sub_queries = decompose_query_oracle(question, gold_sources, heading_map)
                 else:
                     sub_queries = [question]
 
@@ -336,6 +287,7 @@ async def run_experiment() -> None:
                         if ranked_chunks
                         else None,
                         "top_section": ranked_chunks[0].section if ranked_chunks else None,
+                        "top10_refs": [f"{c.doc_id}#{c.chunk_index}" for c in ranked_chunks[:10]],
                     }
                 )
 
@@ -354,7 +306,7 @@ async def run_experiment() -> None:
         return {
             "method": method_name,
             "decomposer": decomposer_name,
-            "use_decomposition": True,
+            "use_decomposition": decomposer_name != "m0",
             "multi_query_fired_count": multi_query_count,
             "single_hop": {
                 "n": len(sh_res),
@@ -383,19 +335,140 @@ async def run_experiment() -> None:
         }
 
     # 4. Run Methods
+    m0_results = await evaluate_live_method(
+        method_name="M0: Baseline (No Decomposition, Config P, Live)",
+        decomposer_name="m0",
+    )
     m1_results = await evaluate_live_method(
         method_name="M1: Rule-Based Statutory Decomposition",
         decomposer_name="m1",
     )
+
+    # Compare M0 live vs M1 on all 14 multi-hop questions
+    print("\n=== M0 (Live) vs M1 on 14 Multi-Hop Questions ===")
+    m0_m1_diffs = 0
+    for q in mh_questions:
+        qid = q["id"]
+        r0 = m0_results["per_question"][qid]
+        r1 = m1_results["per_question"][qid]
+        same_ranks = r0["top10_refs"] == r1["top10_refs"]
+        if not same_ranks:
+            m0_m1_diffs += 1
+        p_item = p_map.get(qid, {})
+        p_refs = [c.get("ref") for c in p_item.get("chunks", [])[:10]]
+        v4_diff = "SAME_AS_v4_P" if r0["top10_refs"] == p_refs else "DIFFERS_FROM_v4_P"
+        print(
+            f"  {qid}: M0_live(ag10={r0['all_gold_10']}, top3={r0['top10_refs'][:3]}) | "
+            f"M1(sq={r1['sub_queries_count']}, ag10={r1['all_gold_10']}, same_ranks={same_ranks}) | {v4_diff}"
+        )
+    if m0_m1_diffs > 0:
+        raise RuntimeError(f"M0 vs M1 mismatch on {m0_m1_diffs} multi-hop questions!")
+
     m1b_results = await evaluate_live_method(
         method_name="M1b: Statutory Citation & Structural Clause Decomposition",
         decomposer_name="m1b",
     )
     oracle_results = await evaluate_live_method(
-        method_name="ORACLE: Gold-Section Oracle Upper Bound",
+        method_name="ORACLE: Gold-Section Heading Oracle Upper Bound",
         decomposer_name="oracle",
     )
-    oracle_results["note"] = "oracle, not deployable"
+    oracle_results["note"] = "oracle, not deployable; heading-based redo (not pre-registered)"
+
+    # Stage-by-stage Oracle loss diagnosis for any multi-hop question not all_gold_10
+    oracle_diagnostics: list[dict[str, Any]] = []
+    print("\n=== ORACLE STAGE-BY-STAGE LOSS DIAGNOSIS ===")
+    async with session_factory() as session:
+        n_candidates = max(settings.rerank_candidates, 10)
+        for q in mh_questions:
+            qid = q["id"]
+            or_res = oracle_results["per_question"][qid]
+            if or_res["all_gold_10"]:
+                continue
+            question = q["question"]
+            gold_sources = q.get("gold_sources", [])
+            norm_golds = [normalize_gold_source(g) for g in gold_sources]
+            sub_queries = decompose_query_oracle(question, gold_sources, heading_map)
+            query = expand_query(question) if settings.query_expansion == "glossary" else question
+
+            sub_pools: list[list[Any]] = []
+            sq_diag: list[dict[str, Any]] = []
+            for sq in sub_queries:
+                sq_exp = expand_query(sq) if settings.query_expansion == "glossary" else sq
+                sq_vec = embedder.embed_query(sq_exp)
+                sq_pool = await candidate_pool(session, sq_vec, sq_exp, n_candidates)
+                sub_pools.append(sq_pool)
+                gold_ranks_in_sq: dict[str, list[int]] = {}
+                for ng in norm_golds:
+                    ranks = [
+                        idx + 1
+                        for idx, c in enumerate(sq_pool[:10])
+                        if chunk_matches_source(c, ng, mode="section")
+                    ]
+                    gold_ranks_in_sq[ng.raw] = ranks
+                sq_diag.append(
+                    {
+                        "sub_query": sq,
+                        "top10_refs": [f"{c.doc_id}#{c.chunk_index}" for c in sq_pool[:10]],
+                        "gold_ranks": gold_ranks_in_sq,
+                    }
+                )
+
+            fused = fuse_multihop_candidates(sub_pools, k=max(settings.rerank_candidates, 10))
+            fused_gold_ranks: dict[str, list[int]] = {}
+            for ng in norm_golds:
+                fused_gold_ranks[ng.raw] = [
+                    idx + 1
+                    for idx, c in enumerate(fused)
+                    if chunk_matches_source(c, ng, mode="section")
+                ]
+
+            reranked = rerank(reranker, query, fused, 10)
+            rerank_gold_ranks: dict[str, list[int]] = {}
+            for ng in norm_golds:
+                rerank_gold_ranks[ng.raw] = [
+                    idx + 1
+                    for idx, c in enumerate(reranked[:10])
+                    if chunk_matches_source(c, ng, mode="section")
+                ]
+
+            loss_stages: dict[str, str] = {}
+            for ng in norm_golds:
+                in_sq = any(len(s["gold_ranks"][ng.raw]) > 0 for s in sq_diag)
+                in_fused = len(fused_gold_ranks[ng.raw]) > 0
+                in_rerank = len(rerank_gold_ranks[ng.raw]) > 0
+                if in_rerank:
+                    loss_stages[ng.raw] = "retained"
+                elif not in_sq:
+                    loss_stages[ng.raw] = "sub-query retrieval"
+                elif not in_fused:
+                    loss_stages[ng.raw] = "fusion"
+                else:
+                    loss_stages[ng.raw] = "rerank against original question"
+
+            diag_entry = {
+                "qid": qid,
+                "question": question,
+                "gold_sources": gold_sources,
+                "sub_queries": sub_queries,
+                "sub_query_results": sq_diag,
+                "fused_refs": [f"{c.doc_id}#{c.chunk_index}" for c in fused],
+                "fused_gold_ranks": fused_gold_ranks,
+                "rerank_top10_refs": [f"{c.doc_id}#{c.chunk_index}" for c in reranked[:10]],
+                "rerank_gold_ranks": rerank_gold_ranks,
+                "loss_stages": loss_stages,
+            }
+            oracle_diagnostics.append(diag_entry)
+            print(f"\n[{qid}] {question}")
+            print(f"  sub_queries: {sub_queries}")
+            for s in sq_diag:
+                print(
+                    f"  SQ '{s['sub_query'][:60]}': gold_ranks={s['gold_ranks']} | top3={s['top10_refs'][:3]}"
+                )
+            print(
+                f"  fused ({len(fused)}): gold_ranks={fused_gold_ranks} | refs={diag_entry['fused_refs']}"
+            )
+            print(f"  post-rerank top10: gold_ranks={rerank_gold_ranks}")
+            print(f"  loss_stages: {loss_stages}")
 
     # 5. Check M2 Status
     ollama_online = probe_ollama()
@@ -459,10 +532,19 @@ async def run_experiment() -> None:
     experiment_report = {
         "timestamp": datetime.now(UTC).isoformat(),
         "pre_registered_protocol": "eval/experiments/multihop_method.md (commit 6545ec9)",
+        "citation_leakage_audit": {
+            "total_with_explicit_citation": total_leak,
+            "total_questions": len(cohort_questions),
+            "single_hop_with_citation": sh_leak,
+            "single_hop_total": len(sh_questions),
+            "multi_hop_with_citation": mh_leak,
+            "multi_hop_total": len(mh_questions),
+        },
         "m0_baseline": m0_results,
         "m1_rule_based": m1_results,
         "m1b_citation_clause": m1b_results,
         "oracle_upper_bound": oracle_results,
+        "oracle_diagnostics": oracle_diagnostics,
         "m2_llm_zero_shot": m2_results,
         "decision_rule_evaluation": decision_eval,
     }
@@ -475,7 +557,7 @@ async def run_experiment() -> None:
     print("\n" + "=" * 80)
     print("PRE-REGISTERED DECISION RULE EVALUATION SUMMARY")
     print("=" * 80)
-    print("M0 Baseline (Config P, single query, reconciled from v4_P.json):")
+    print("M0 Baseline (Config P, single query, live on eval DB):")
     print(
         f"  Multi-Hop All-Gold@10: {m0_mh_ag10}/{m0_results['multi_hop']['n']} ({m0_results['multi_hop']['all_gold_10_pct']}%)"
     )

@@ -85,3 +85,18 @@ Specifically:
   - The hypothesis is rejected.
   - Decomposition MUST NOT be enabled by default in production (`decomposition_mode: str = "none"`).
   - Document the exact failure mode (e.g. retrieval drift, candidate dilution) in the final evaluation report.
+
+---
+
+## 5. WRITTEN AFTER THE RUN; NOT PRE-REGISTERED
+
+The following diagnostic updates and protocol clarifications were added **after** the initial experiment run (`05176d6`):
+
+1. **Live M0 Baseline vs. Historical `v4_P.json` (`2026-12-01`):**
+   - In `05176d6`, M0 was loaded from `eval/results/v4_P.json` (`8/14` all-gold@10), while M1/M1b/Oracle ran live against `gst-copilot-eval-db`. Because `v4_P.json` came from an earlier DB state prior to re-ingestion, `q-0012` differed (`CGST-ACT-2017#81` in top-10 in `v4_P.json` vs `CGST-RULES-2017#124` at rank 3 live), causing M1 (0/52 fired) to score `7/14` against M0's `8/14`.
+   - When M0 is executed **live** against the same DB (`rag_service._retrieve` with `sub_queries=[question]`), live M0 scores **`7/14`** (`50.0%`) all-gold@10 and **`47/52`** (`90.38%`) overall Hit@5, matching M1 (`7/14`, `100%` identical top-10 rankings across all 14 multi-hop questions).
+2. **Citation Leakage in M1b (`2026-12-01`):**
+   - `44/52` cohort questions (`33/38` single-hop, `11/14` multi-hop) explicitly contain a section, rule, or circular citation in their question text. M1b's firing count (`44/52` with `>1` sub-query) therefore leaks answer location from the question phrasing rather than demonstrating generalizable concept decomposition.
+3. **Section-Heading Oracle Redo (`2026-12-01`, NOT PRE-REGISTERED):**
+   - The initial Oracle (`05176d6`) used citation strings (`"CGST-ACT-2017 Section 17(5)"`) and scored `7/14`.
+   - Re-running the Oracle with **canonical statutory section headings** fetched from the DB (e.g., `"Section 17. Apportionment of credit and blocked credits"`) achieves **`14/14 (100.0%)` Multi-Hop All-Gold@10** with zero gold chunks lost at retrieval, RRF fusion, or cross-encoder reranking. This proves the retrieval/fusion/rerank stack has the capacity to surface all multi-hop provisions when sub-queries bridge the vocabulary gap to statutory headings.

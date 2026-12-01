@@ -1,9 +1,17 @@
 {
-  "timestamp": "2026-11-27T10:25:10.891131+00:00",
+  "timestamp": "2026-12-01T05:45:15.378807+00:00",
   "pre_registered_protocol": "eval/experiments/multihop_method.md (commit 6545ec9)",
+  "citation_leakage_audit": {
+    "total_with_explicit_citation": 44,
+    "total_questions": 52,
+    "single_hop_with_citation": 33,
+    "single_hop_total": 38,
+    "multi_hop_with_citation": 11,
+    "multi_hop_total": 14
+  },
   "m0_baseline": {
-    "method": "M0: Baseline (No Decomposition, Config P)",
-    "source": "Recomputed from eval/results/v4_P.json via canonical ablation scoring",
+    "method": "M0: Baseline (No Decomposition, Config P, Live)",
+    "decomposer": "m0",
     "use_decomposition": false,
     "multi_query_fired_count": 0,
     "single_hop": {
@@ -19,8 +27,8 @@
       "hit_5_pct": 92.86,
       "hit_10": 13,
       "hit_10_pct": 92.86,
-      "all_gold_10": 8,
-      "all_gold_10_pct": 57.14
+      "all_gold_10": 7,
+      "all_gold_10_pct": 50.0
     },
     "overall": {
       "n": 52,
@@ -41,7 +49,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#132",
-        "top_section": "40"
+        "top_section": "40",
+        "top10_refs": [
+          "CGST-RULES-2017#132",
+          "CGST-ACT-2017#79",
+          "CGST-RULES-2017#365",
+          "CGST-RULES-2017#355",
+          "CGST-ACT-2017#95",
+          "CGST-ACT-2017#167",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#411",
+          "CGST-ACT-2017#96",
+          "CGST-RULES-2017#368"
+        ]
       },
       "q-0076": {
         "id": "q-0076",
@@ -54,7 +74,19 @@
         "hit_10": 0,
         "all_gold_10": false,
         "top_ref": "CGST-RULES-2017#132",
-        "top_section": "40"
+        "top_section": "40",
+        "top10_refs": [
+          "CGST-RULES-2017#132",
+          "CGST-RULES-2017#136",
+          "CGST-RULES-2017#284",
+          "CGST-RULES-2017#329",
+          "CGST-RULES-2017#377",
+          "CGST-RULES-2017#140",
+          "CGST-RULES-2017#330",
+          "CGST-RULES-2017#137",
+          "CGST-RULES-2017#134",
+          "CGST-RULES-2017#256"
+        ]
       },
       "q-0004": {
         "id": "q-0004",
@@ -67,7 +99,19 @@
         "hit_10": 0,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#118",
-        "top_section": "36"
+        "top_section": "36",
+        "top10_refs": [
+          "CGST-RULES-2017#118",
+          "CGST-RULES-2017#222",
+          "CGST-ACT-2017#210",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#96",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#167",
+          "CIRC-170-2022#5",
+          "CGST-RULES-2017#355",
+          "CGST-ACT-2017#459"
+        ]
       },
       "q-0008": {
         "id": "q-0008",
@@ -80,7 +124,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#121",
-        "top_section": "37"
+        "top_section": "37",
+        "top10_refs": [
+          "CGST-RULES-2017#121",
+          "CGST-ACT-2017#80",
+          "CGST-RULES-2017#122",
+          "CIRC-193-2023#3",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#405",
+          "CGST-RULES-2017#297",
+          "CGST-ACT-2017#255",
+          "CGST-ACT-2017#250"
+        ]
       },
       "q-0034": {
         "id": "q-0034",
@@ -93,7 +149,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#90",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#90",
+          "CGST-ACT-2017#89",
+          "CGST-RULES-2017#142",
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#83",
+          "CGST-RULES-2017#162",
+          "CGST-ACT-2017#408",
+          "CGST-RULES-2017#144",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0051": {
         "id": "q-0051",
@@ -106,7 +174,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#392",
-        "top_section": "132"
+        "top_section": "132",
+        "top10_refs": [
+          "CGST-ACT-2017#392",
+          "CGST-ACT-2017#391",
+          "CGST-ACT-2017#390",
+          "CGST-ACT-2017#393",
+          "CGST-ACT-2017#370",
+          "CGST-ACT-2017#388",
+          "CGST-ACT-2017#389",
+          "CGST-ACT-2017#371",
+          "CGST-ACT-2017#368",
+          "CGST-ACT-2017#255"
+        ]
       },
       "q-0012": {
         "id": "q-0012",
@@ -117,9 +197,21 @@
         "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
-        "all_gold_10": true,
+        "all_gold_10": false,
         "top_ref": "CGST-ACT-2017#86",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#87",
+          "CGST-RULES-2017#124",
+          "CGST-ACT-2017#88",
+          "CIRC-193-2023#3",
+          "CGST-RULES-2017#119",
+          "CGST-RULES-2017#117",
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#407",
+          "CGST-ACT-2017#92"
+        ]
       },
       "q-0044": {
         "id": "q-0044",
@@ -132,7 +224,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#95",
-        "top_section": "18"
+        "top_section": "18",
+        "top10_refs": [
+          "CGST-ACT-2017#95",
+          "CGST-RULES-2017#181",
+          "CGST-RULES-2017#166",
+          "CGST-RULES-2017#183",
+          "CGST-RULES-2017#163",
+          "CGST-RULES-2017#174",
+          "CGST-RULES-2017#182",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#52",
+          "CIRC-170-2022#13"
+        ]
       },
       "q-0069": {
         "id": "q-0069",
@@ -145,7 +249,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-RULES-2017#296",
-        "top_section": "79"
+        "top_section": "79",
+        "top10_refs": [
+          "CGST-RULES-2017#296",
+          "CGST-ACT-2017#199",
+          "CGST-RULES-2017#299",
+          "CGST-RULES-2017#273",
+          "CGST-ACT-2017#203",
+          "CGST-RULES-2017#244",
+          "CGST-RULES-2017#298",
+          "CGST-ACT-2017#201",
+          "CGST-ACT-2017#112",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0074": {
         "id": "q-0074",
@@ -158,7 +274,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-RULES-2017#452",
-        "top_section": "111"
+        "top_section": "111",
+        "top10_refs": [
+          "CGST-RULES-2017#452",
+          "CGST-RULES-2017#449",
+          "CGST-ACT-2017#349",
+          "CGST-RULES-2017#445",
+          "CGST-RULES-2017#443",
+          "CGST-RULES-2017#450",
+          "CGST-ACT-2017#346",
+          "CGST-RULES-2017#444",
+          "CGST-RULES-2017#457",
+          "CGST-RULES-2017#440"
+        ]
       },
       "q-0009": {
         "id": "q-0009",
@@ -171,7 +299,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#87",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#89",
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#83",
+          "CGST-ACT-2017#85",
+          "CIRC-170-2022#9",
+          "CIRC-193-2023#1",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0053": {
         "id": "q-0053",
@@ -184,7 +324,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#153",
-        "top_section": "38"
+        "top_section": "38",
+        "top10_refs": [
+          "CGST-ACT-2017#153",
+          "CGST-ACT-2017#154",
+          "CGST-ACT-2017#50",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#78",
+          "CGST-RULES-2017#117",
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#96",
+          "CGST-ACT-2017#407",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0057": {
         "id": "q-0057",
@@ -197,7 +349,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#88",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#89",
+          "CGST-RULES-2017#124",
+          "CGST-ACT-2017#86",
+          "CIRC-193-2023#3",
+          "CGST-ACT-2017#83",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#92",
+          "CGST-ACT-2017#94",
+          "CGST-RULES-2017#140"
+        ]
       },
       "q-0073": {
         "id": "q-0073",
@@ -210,7 +374,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-ACT-2017#80",
-        "top_section": "16"
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#80",
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#407",
+          "CGST-ACT-2017#95",
+          "CGST-ACT-2017#412",
+          "CGST-ACT-2017#411",
+          "CGST-ACT-2017#93",
+          "CGST-ACT-2017#100"
+        ]
       },
       "q-0026": {
         "id": "q-0026",
@@ -223,7 +399,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#81",
-        "top_section": "16"
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#81",
+          "CGST-ACT-2017#77",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#80",
+          "CGST-RULES-2017#117",
+          "CGST-ACT-2017#79",
+          "CGST-RULES-2017#131",
+          "CGST-RULES-2017#132",
+          "CGST-ACT-2017#92",
+          "CGST-RULES-2017#134"
+        ]
       },
       "q-0048": {
         "id": "q-0048",
@@ -236,7 +424,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#365",
-        "top_section": "89"
+        "top_section": "89",
+        "top10_refs": [
+          "CGST-RULES-2017#365",
+          "CGST-ACT-2017#210",
+          "CGST-ACT-2017#174",
+          "CGST-RULES-2017#351",
+          "CGST-ACT-2017#425",
+          "CGST-RULES-2017#291",
+          "CGST-ACT-2017#204",
+          "CGST-RULES-2017#364",
+          "CGST-ACT-2017#151",
+          "CGST-RULES-2017#91"
+        ]
       },
       "q-0045": {
         "id": "q-0045",
@@ -249,7 +449,19 @@
         "hit_10": 0,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#257",
-        "top_section": "61"
+        "top_section": "61",
+        "top10_refs": [
+          "CGST-RULES-2017#257",
+          "CGST-RULES-2017#91",
+          "CGST-ACT-2017#470",
+          "CGST-RULES-2017#294",
+          "CGST-ACT-2017#469",
+          "CGST-ACT-2017#309",
+          "CGST-RULES-2017#370",
+          "CGST-RULES-2017#283",
+          "CGST-RULES-2017#276",
+          "CGST-RULES-2017#293"
+        ]
       },
       "q-0054": {
         "id": "q-0054",
@@ -262,7 +474,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#315",
-        "top_section": "107"
+        "top_section": "107",
+        "top10_refs": [
+          "CGST-ACT-2017#315",
+          "CGST-ACT-2017#316",
+          "CGST-ACT-2017#307",
+          "CGST-ACT-2017#349",
+          "CGST-ACT-2017#314",
+          "CGST-RULES-2017#443",
+          "CGST-RULES-2017#440",
+          "CGST-ACT-2017#346",
+          "CGST-ACT-2017#318",
+          "CGST-ACT-2017#355"
+        ]
       },
       "q-0072": {
         "id": "q-0072",
@@ -275,7 +499,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-ACT-2017#154",
-        "top_section": "38"
+        "top_section": "38",
+        "top10_refs": [
+          "CGST-ACT-2017#154",
+          "CGST-ACT-2017#45",
+          "CGST-ACT-2017#84",
+          "CGST-ACT-2017#172",
+          "CIRC-170-2022#12",
+          "CGST-ACT-2017#170",
+          "CIRC-170-2022#1",
+          "CGST-RULES-2017#376",
+          "CGST-RULES-2017#182",
+          "CIRC-170-2022#3"
+        ]
       },
       "q-0071": {
         "id": "q-0071",
@@ -288,7 +524,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-ACT-2017#437",
-        "top_section": "142"
+        "top_section": "142",
+        "top10_refs": [
+          "CGST-ACT-2017#437",
+          "CGST-ACT-2017#138",
+          "CGST-ACT-2017#425",
+          "CGST-ACT-2017#242",
+          "CGST-ACT-2017#80",
+          "CGST-ACT-2017#79",
+          "CGST-RULES-2017#121",
+          "CGST-RULES-2017#408",
+          "CGST-RULES-2017#407",
+          "CGST-RULES-2017#355"
+        ]
       },
       "q-0041": {
         "id": "q-0041",
@@ -301,7 +549,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#380",
-        "top_section": "129"
+        "top_section": "129",
+        "top10_refs": [
+          "CGST-ACT-2017#380",
+          "CGST-ACT-2017#381",
+          "CGST-ACT-2017#383",
+          "CGST-ACT-2017#384",
+          "CGST-ACT-2017#372",
+          "CGST-ACT-2017#382",
+          "CGST-ACT-2017#375",
+          "CGST-ACT-2017#371",
+          "CGST-ACT-2017#206",
+          "CGST-RULES-2017#403"
+        ]
       },
       "q-0042": {
         "id": "q-0042",
@@ -314,7 +574,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#192",
-        "top_section": "49B"
+        "top_section": "49B",
+        "top10_refs": [
+          "CGST-ACT-2017#192",
+          "CGST-ACT-2017#191",
+          "CGST-RULES-2017#344",
+          "CGST-ACT-2017#186",
+          "CGST-ACT-2017#170",
+          "CGST-ACT-2017#185",
+          "CGST-ACT-2017#172",
+          "CGST-RULES-2017#150",
+          "CGST-ACT-2017#184",
+          "CGST-RULES-2017#18"
+        ]
       },
       "q-0049": {
         "id": "q-0049",
@@ -327,7 +599,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#85",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#85",
+          "CGST-RULES-2017#124",
+          "CGST-ACT-2017#95",
+          "CGST-RULES-2017#132",
+          "CIRC-170-2022#9",
+          "CGST-RULES-2017#123",
+          "CGST-RULES-2017#119",
+          "CIRC-193-2023#3",
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#86"
+        ]
       },
       "q-0050": {
         "id": "q-0050",
@@ -340,7 +624,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#198",
-        "top_section": "48"
+        "top_section": "48",
+        "top10_refs": [
+          "CGST-RULES-2017#198",
+          "CGST-RULES-2017#196",
+          "CGST-ACT-2017#367",
+          "CGST-RULES-2017#213",
+          "CGST-RULES-2017#189",
+          "CGST-RULES-2017#195",
+          "CGST-RULES-2017#332",
+          "CGST-RULES-2017#326",
+          "CGST-RULES-2017#328",
+          "CGST-RULES-2017#331"
+        ]
       },
       "q-0061": {
         "id": "q-0061",
@@ -353,7 +649,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-ACT-2017#405",
-        "top_section": "140"
+        "top_section": "140",
+        "top10_refs": [
+          "CGST-ACT-2017#405",
+          "CGST-ACT-2017#95",
+          "CGST-ACT-2017#50",
+          "CGST-RULES-2017#132",
+          "CGST-ACT-2017#167",
+          "CGST-ACT-2017#92",
+          "CGST-RULES-2017#131",
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#191",
+          "CGST-RULES-2017#183"
+        ]
       },
       "q-0078": {
         "id": "q-0078",
@@ -366,7 +674,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-ACT-2017#94",
-        "top_section": "18"
+        "top_section": "18",
+        "top10_refs": [
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#93",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#411",
+          "CGST-ACT-2017#95",
+          "CGST-RULES-2017#161",
+          "CGST-ACT-2017#407",
+          "CGST-ACT-2017#81",
+          "CGST-ACT-2017#92"
+        ]
       },
       "q-0077": {
         "id": "q-0077",
@@ -379,7 +699,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#469",
-        "top_section": "161"
+        "top_section": "161",
+        "top10_refs": [
+          "CGST-ACT-2017#469",
+          "CGST-ACT-2017#470",
+          "CGST-ACT-2017#309",
+          "CGST-ACT-2017#468",
+          "CGST-ACT-2017#230",
+          "CGST-ACT-2017#352",
+          "CGST-ACT-2017#229",
+          "CGST-ACT-2017#228",
+          "CGST-RULES-2017#317",
+          "CGST-ACT-2017#283"
+        ]
       },
       "q-0028": {
         "id": "q-0028",
@@ -392,7 +724,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#111",
-        "top_section": "24"
+        "top_section": "24",
+        "top10_refs": [
+          "CGST-ACT-2017#111",
+          "CGST-ACT-2017#527",
+          "CGST-ACT-2017#105",
+          "CGST-ACT-2017#55",
+          "CGST-ACT-2017#544",
+          "CGST-ACT-2017#47",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#108",
+          "CGST-ACT-2017#5",
+          "CGST-RULES-2017#496"
+        ]
       },
       "q-0046": {
         "id": "q-0046",
@@ -405,7 +749,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#210",
-        "top_section": "54"
+        "top_section": "54",
+        "top10_refs": [
+          "CGST-ACT-2017#210",
+          "CGST-ACT-2017#209",
+          "CGST-ACT-2017#212",
+          "CGST-ACT-2017#213",
+          "CGST-ACT-2017#218",
+          "CGST-ACT-2017#220",
+          "CGST-ACT-2017#216",
+          "CGST-ACT-2017#221",
+          "CGST-RULES-2017#355",
+          "CGST-ACT-2017#214"
+        ]
       },
       "q-0067": {
         "id": "q-0067",
@@ -418,7 +774,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-RULES-2017#79",
-        "top_section": "23"
+        "top_section": "23",
+        "top10_refs": [
+          "CGST-RULES-2017#79",
+          "CGST-ACT-2017#130",
+          "CGST-ACT-2017#131",
+          "CGST-RULES-2017#68",
+          "CGST-RULES-2017#76",
+          "CGST-ACT-2017#548",
+          "CGST-RULES-2017#88",
+          "CGST-ACT-2017#125",
+          "CGST-RULES-2017#80",
+          "CGST-ACT-2017#126"
+        ]
       },
       "q-0013": {
         "id": "q-0013",
@@ -431,7 +799,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-ACT-2017#80",
-        "top_section": "16"
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#80",
+          "CGST-RULES-2017#121",
+          "CGST-ACT-2017#415",
+          "CGST-RULES-2017#122",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#94",
+          "CGST-RULES-2017#365",
+          "CGST-RULES-2017#407",
+          "CGST-RULES-2017#408",
+          "CGST-ACT-2017#253"
+        ]
       },
       "q-0055": {
         "id": "q-0055",
@@ -444,7 +824,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#548",
-        "top_section": "138"
+        "top_section": "138",
+        "top10_refs": [
+          "CGST-RULES-2017#548",
+          "CGST-RULES-2017#510",
+          "CGST-RULES-2017#531",
+          "CGST-RULES-2017#544",
+          "CGST-RULES-2017#530",
+          "CGST-RULES-2017#571",
+          "CGST-RULES-2017#547",
+          "CGST-RULES-2017#535",
+          "CGST-RULES-2017#509",
+          "CGST-RULES-2017#570"
+        ]
       },
       "q-0043": {
         "id": "q-0043",
@@ -457,7 +849,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#92",
-        "top_section": "18"
+        "top_section": "18",
+        "top10_refs": [
+          "CGST-ACT-2017#92",
+          "CGST-RULES-2017#132",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#94",
+          "CIRC-193-2023#3",
+          "CIRC-193-2023#2",
+          "CIRC-193-2023#8",
+          "CGST-RULES-2017#460",
+          "CGST-RULES-2017#68",
+          "CGST-RULES-2017#326"
+        ]
       },
       "q-0029": {
         "id": "q-0029",
@@ -470,7 +874,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#143",
-        "top_section": "34"
+        "top_section": "34",
+        "top10_refs": [
+          "CGST-ACT-2017#143",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#142",
+          "CIRC-193-2023#7",
+          "CIRC-193-2023#4",
+          "CGST-ACT-2017#527",
+          "CGST-ACT-2017#427",
+          "CGST-ACT-2017#179",
+          "CGST-ACT-2017#92",
+          "CGST-ACT-2017#509"
+        ]
       },
       "q-0037": {
         "id": "q-0037",
@@ -483,7 +899,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#83",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#83",
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#85",
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#89",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#167",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0052": {
         "id": "q-0052",
@@ -496,7 +924,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#147",
-        "top_section": "36"
+        "top_section": "36",
+        "top10_refs": [
+          "CGST-ACT-2017#147",
+          "CGST-ACT-2017#148",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#527",
+          "CGST-RULES-2017#224",
+          "CGST-RULES-2017#223",
+          "CGST-ACT-2017#507",
+          "CGST-ACT-2017#532",
+          "CGST-RULES-2017#232",
+          "CGST-ACT-2017#163"
+        ]
       },
       "q-0062": {
         "id": "q-0062",
@@ -509,7 +949,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-RULES-2017#148",
-        "top_section": "42"
+        "top_section": "42",
+        "top10_refs": [
+          "CGST-RULES-2017#148",
+          "CGST-RULES-2017#161",
+          "CGST-RULES-2017#175",
+          "CGST-RULES-2017#141",
+          "CGST-RULES-2017#142",
+          "CGST-RULES-2017#162",
+          "CGST-RULES-2017#170",
+          "CGST-RULES-2017#147",
+          "CGST-RULES-2017#143",
+          "CGST-RULES-2017#176"
+        ]
       },
       "q-0010": {
         "id": "q-0010",
@@ -522,7 +974,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#81",
-        "top_section": "16"
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#81",
+          "CGST-RULES-2017#287",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#78",
+          "CGST-RULES-2017#294",
+          "CGST-ACT-2017#438",
+          "CGST-ACT-2017#52",
+          "CGST-RULES-2017#299",
+          "CGST-ACT-2017#265",
+          "CGST-ACT-2017#272"
+        ]
       },
       "q-0058": {
         "id": "q-0058",
@@ -535,7 +999,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#127",
-        "top_section": "39"
+        "top_section": "39",
+        "top10_refs": [
+          "CGST-RULES-2017#127",
+          "CGST-ACT-2017#101",
+          "CGST-RULES-2017#125",
+          "CGST-RULES-2017#126",
+          "CGST-ACT-2017#100",
+          "CGST-ACT-2017#102",
+          "CGST-RULES-2017#130",
+          "CGST-RULES-2017#117",
+          "CGST-ACT-2017#18",
+          "CGST-ACT-2017#412"
+        ]
       },
       "q-0030": {
         "id": "q-0030",
@@ -548,7 +1024,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#367",
-        "top_section": "122"
+        "top_section": "122",
+        "top10_refs": [
+          "CGST-ACT-2017#367",
+          "CGST-ACT-2017#368",
+          "CGST-ACT-2017#370",
+          "CGST-ACT-2017#206",
+          "CGST-ACT-2017#371",
+          "CGST-ACT-2017#372",
+          "CGST-ACT-2017#391",
+          "CGST-ACT-2017#527",
+          "CGST-ACT-2017#253",
+          "CIRC-193-2023#6"
+        ]
       },
       "q-0065": {
         "id": "q-0065",
@@ -561,7 +1049,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-RULES-2017#584",
-        "top_section": "142"
+        "top_section": "142",
+        "top10_refs": [
+          "CGST-RULES-2017#584",
+          "CGST-ACT-2017#253",
+          "CGST-ACT-2017#258",
+          "CGST-ACT-2017#259",
+          "CGST-ACT-2017#254",
+          "CGST-ACT-2017#252",
+          "CGST-ACT-2017#194",
+          "CGST-ACT-2017#274",
+          "CGST-ACT-2017#250",
+          "CGST-ACT-2017#265"
+        ]
       },
       "q-0006": {
         "id": "q-0006",
@@ -574,7 +1074,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#194",
-        "top_section": "50"
+        "top_section": "50",
+        "top10_refs": [
+          "CGST-ACT-2017#194",
+          "CGST-ACT-2017#193",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#220",
+          "CGST-RULES-2017#384",
+          "CIRC-193-2023#7",
+          "CGST-ACT-2017#190",
+          "CGST-RULES-2017#0",
+          "CIRC-193-2023#4",
+          "CGST-ACT-2017#85"
+        ]
       },
       "q-0027": {
         "id": "q-0027",
@@ -587,7 +1099,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#106",
-        "top_section": "22"
+        "top_section": "22",
+        "top10_refs": [
+          "CGST-ACT-2017#106",
+          "CGST-ACT-2017#105",
+          "CGST-ACT-2017#108",
+          "CGST-ACT-2017#47",
+          "CGST-ACT-2017#52",
+          "CGST-ACT-2017#48",
+          "CGST-ACT-2017#111",
+          "CGST-ACT-2017#55",
+          "CGST-RULES-2017#25",
+          "CGST-ACT-2017#50"
+        ]
       },
       "q-0035": {
         "id": "q-0035",
@@ -600,7 +1124,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#91",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#91",
+          "CGST-RULES-2017#187",
+          "CGST-ACT-2017#89",
+          "CGST-ACT-2017#90",
+          "CGST-ACT-2017#96",
+          "CGST-ACT-2017#2",
+          "CGST-ACT-2017#10",
+          "CGST-ACT-2017#44",
+          "CGST-ACT-2017#99",
+          "CGST-ACT-2017#5"
+        ]
       },
       "q-0039": {
         "id": "q-0039",
@@ -613,7 +1149,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#101",
-        "top_section": "20"
+        "top_section": "20",
+        "top10_refs": [
+          "CGST-ACT-2017#101",
+          "CGST-ACT-2017#100",
+          "CGST-ACT-2017#102",
+          "CGST-RULES-2017#125",
+          "CGST-RULES-2017#130",
+          "CGST-RULES-2017#117",
+          "CGST-RULES-2017#128",
+          "CGST-ACT-2017#412",
+          "CGST-ACT-2017#18",
+          "CGST-RULES-2017#127"
+        ]
       },
       "q-0032": {
         "id": "q-0032",
@@ -626,7 +1174,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#333",
-        "top_section": "86A"
+        "top_section": "86A",
+        "top10_refs": [
+          "CGST-RULES-2017#333",
+          "CGST-RULES-2017#331",
+          "CGST-RULES-2017#332",
+          "CGST-RULES-2017#330",
+          "CGST-RULES-2017#329",
+          "CGST-RULES-2017#335",
+          "CGST-RULES-2017#334",
+          "CGST-RULES-2017#339",
+          "CGST-RULES-2017#525",
+          "CGST-RULES-2017#572"
+        ]
       },
       "q-0031": {
         "id": "q-0031",
@@ -639,7 +1199,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#334",
-        "top_section": "86B"
+        "top_section": "86B",
+        "top10_refs": [
+          "CGST-RULES-2017#334",
+          "CGST-RULES-2017#335",
+          "CGST-RULES-2017#329",
+          "CGST-RULES-2017#332",
+          "CGST-RULES-2017#333",
+          "CGST-RULES-2017#331",
+          "CGST-RULES-2017#336",
+          "CGST-RULES-2017#330",
+          "CIRC-193-2023#1",
+          "CGST-RULES-2017#337"
+        ]
       },
       "q-0068": {
         "id": "q-0068",
@@ -652,7 +1224,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-RULES-2017#365",
-        "top_section": "89"
+        "top_section": "89",
+        "top10_refs": [
+          "CGST-RULES-2017#365",
+          "CGST-RULES-2017#355",
+          "CGST-RULES-2017#368",
+          "CGST-RULES-2017#367",
+          "CGST-RULES-2017#364",
+          "CGST-RULES-2017#351",
+          "CGST-RULES-2017#150",
+          "CGST-RULES-2017#360",
+          "CGST-RULES-2017#182",
+          "CIRC-170-2022#8"
+        ]
       },
       "q-0003": {
         "id": "q-0003",
@@ -665,7 +1249,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#86",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#88",
+          "CIRC-193-2023#1",
+          "CIRC-170-2022#5",
+          "CGST-ACT-2017#77",
+          "CGST-ACT-2017#414",
+          "CGST-ACT-2017#411",
+          "CGST-ACT-2017#407",
+          "CGST-ACT-2017#92"
+        ]
       },
       "q-0047": {
         "id": "q-0047",
@@ -678,7 +1274,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#15",
-        "top_section": "2"
+        "top_section": "2",
+        "top10_refs": [
+          "CGST-ACT-2017#15",
+          "CGST-ACT-2017#84",
+          "CGST-ACT-2017#526",
+          "CGST-ACT-2017#56",
+          "CIRC-193-2023#1",
+          "CIRC-170-2022#3",
+          "CGST-ACT-2017#44",
+          "CGST-ACT-2017#72",
+          "CGST-ACT-2017#50",
+          "CGST-ACT-2017#74"
+        ]
       },
       "q-0056": {
         "id": "q-0056",
@@ -691,7 +1299,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#220",
-        "top_section": "56"
+        "top_section": "56",
+        "top10_refs": [
+          "CGST-ACT-2017#220",
+          "CGST-RULES-2017#384",
+          "CGST-ACT-2017#193",
+          "CGST-ACT-2017#221",
+          "CGST-ACT-2017#194",
+          "CGST-ACT-2017#355",
+          "CGST-ACT-2017#227",
+          "CGST-ACT-2017#258",
+          "CGST-ACT-2017#253",
+          "CGST-ACT-2017#212"
+        ]
       },
       "q-0038": {
         "id": "q-0038",
@@ -704,7 +1324,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#196",
-        "top_section": "47"
+        "top_section": "47",
+        "top10_refs": [
+          "CGST-RULES-2017#196",
+          "CGST-ACT-2017#138",
+          "CGST-ACT-2017#64",
+          "CGST-ACT-2017#134",
+          "CGST-ACT-2017#133",
+          "CGST-ACT-2017#132",
+          "CGST-ACT-2017#135",
+          "CGST-ACT-2017#136",
+          "CGST-ACT-2017#201",
+          "CGST-ACT-2017#179"
+        ]
       }
     }
   },
@@ -748,7 +1380,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#132",
-        "top_section": "40"
+        "top_section": "40",
+        "top10_refs": [
+          "CGST-RULES-2017#132",
+          "CGST-ACT-2017#79",
+          "CGST-RULES-2017#365",
+          "CGST-RULES-2017#355",
+          "CGST-ACT-2017#95",
+          "CGST-ACT-2017#167",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#411",
+          "CGST-ACT-2017#96",
+          "CGST-RULES-2017#368"
+        ]
       },
       "q-0076": {
         "id": "q-0076",
@@ -761,7 +1405,19 @@
         "hit_10": 0,
         "all_gold_10": false,
         "top_ref": "CGST-RULES-2017#132",
-        "top_section": "40"
+        "top_section": "40",
+        "top10_refs": [
+          "CGST-RULES-2017#132",
+          "CGST-RULES-2017#136",
+          "CGST-RULES-2017#284",
+          "CGST-RULES-2017#329",
+          "CGST-RULES-2017#377",
+          "CGST-RULES-2017#140",
+          "CGST-RULES-2017#330",
+          "CGST-RULES-2017#137",
+          "CGST-RULES-2017#134",
+          "CGST-RULES-2017#256"
+        ]
       },
       "q-0004": {
         "id": "q-0004",
@@ -774,7 +1430,19 @@
         "hit_10": 0,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#118",
-        "top_section": "36"
+        "top_section": "36",
+        "top10_refs": [
+          "CGST-RULES-2017#118",
+          "CGST-RULES-2017#222",
+          "CGST-ACT-2017#210",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#96",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#167",
+          "CIRC-170-2022#5",
+          "CGST-RULES-2017#355",
+          "CGST-ACT-2017#459"
+        ]
       },
       "q-0008": {
         "id": "q-0008",
@@ -787,7 +1455,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#121",
-        "top_section": "37"
+        "top_section": "37",
+        "top10_refs": [
+          "CGST-RULES-2017#121",
+          "CGST-ACT-2017#80",
+          "CGST-RULES-2017#122",
+          "CIRC-193-2023#3",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#405",
+          "CGST-RULES-2017#297",
+          "CGST-ACT-2017#255",
+          "CGST-ACT-2017#250"
+        ]
       },
       "q-0034": {
         "id": "q-0034",
@@ -800,7 +1480,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#90",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#90",
+          "CGST-ACT-2017#89",
+          "CGST-RULES-2017#142",
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#83",
+          "CGST-RULES-2017#162",
+          "CGST-ACT-2017#408",
+          "CGST-RULES-2017#144",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0051": {
         "id": "q-0051",
@@ -813,7 +1505,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#392",
-        "top_section": "132"
+        "top_section": "132",
+        "top10_refs": [
+          "CGST-ACT-2017#392",
+          "CGST-ACT-2017#391",
+          "CGST-ACT-2017#390",
+          "CGST-ACT-2017#393",
+          "CGST-ACT-2017#370",
+          "CGST-ACT-2017#388",
+          "CGST-ACT-2017#389",
+          "CGST-ACT-2017#371",
+          "CGST-ACT-2017#368",
+          "CGST-ACT-2017#255"
+        ]
       },
       "q-0012": {
         "id": "q-0012",
@@ -826,7 +1530,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-ACT-2017#86",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#87",
+          "CGST-RULES-2017#124",
+          "CGST-ACT-2017#88",
+          "CIRC-193-2023#3",
+          "CGST-RULES-2017#119",
+          "CGST-RULES-2017#117",
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#407",
+          "CGST-ACT-2017#92"
+        ]
       },
       "q-0044": {
         "id": "q-0044",
@@ -839,7 +1555,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#95",
-        "top_section": "18"
+        "top_section": "18",
+        "top10_refs": [
+          "CGST-ACT-2017#95",
+          "CGST-RULES-2017#181",
+          "CGST-RULES-2017#166",
+          "CGST-RULES-2017#183",
+          "CGST-RULES-2017#163",
+          "CGST-RULES-2017#174",
+          "CGST-RULES-2017#182",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#52",
+          "CIRC-170-2022#13"
+        ]
       },
       "q-0069": {
         "id": "q-0069",
@@ -852,7 +1580,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-RULES-2017#296",
-        "top_section": "79"
+        "top_section": "79",
+        "top10_refs": [
+          "CGST-RULES-2017#296",
+          "CGST-ACT-2017#199",
+          "CGST-RULES-2017#299",
+          "CGST-RULES-2017#273",
+          "CGST-ACT-2017#203",
+          "CGST-RULES-2017#244",
+          "CGST-RULES-2017#298",
+          "CGST-ACT-2017#201",
+          "CGST-ACT-2017#112",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0074": {
         "id": "q-0074",
@@ -865,7 +1605,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-RULES-2017#452",
-        "top_section": "111"
+        "top_section": "111",
+        "top10_refs": [
+          "CGST-RULES-2017#452",
+          "CGST-RULES-2017#449",
+          "CGST-ACT-2017#349",
+          "CGST-RULES-2017#445",
+          "CGST-RULES-2017#443",
+          "CGST-RULES-2017#450",
+          "CGST-ACT-2017#346",
+          "CGST-RULES-2017#444",
+          "CGST-RULES-2017#457",
+          "CGST-RULES-2017#440"
+        ]
       },
       "q-0009": {
         "id": "q-0009",
@@ -878,7 +1630,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#87",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#89",
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#83",
+          "CGST-ACT-2017#85",
+          "CIRC-170-2022#9",
+          "CIRC-193-2023#1",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0053": {
         "id": "q-0053",
@@ -891,7 +1655,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#153",
-        "top_section": "38"
+        "top_section": "38",
+        "top10_refs": [
+          "CGST-ACT-2017#153",
+          "CGST-ACT-2017#154",
+          "CGST-ACT-2017#50",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#78",
+          "CGST-RULES-2017#117",
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#96",
+          "CGST-ACT-2017#407",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0057": {
         "id": "q-0057",
@@ -904,7 +1680,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#88",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#89",
+          "CGST-RULES-2017#124",
+          "CGST-ACT-2017#86",
+          "CIRC-193-2023#3",
+          "CGST-ACT-2017#83",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#92",
+          "CGST-ACT-2017#94",
+          "CGST-RULES-2017#140"
+        ]
       },
       "q-0073": {
         "id": "q-0073",
@@ -917,7 +1705,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-ACT-2017#80",
-        "top_section": "16"
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#80",
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#407",
+          "CGST-ACT-2017#95",
+          "CGST-ACT-2017#412",
+          "CGST-ACT-2017#411",
+          "CGST-ACT-2017#93",
+          "CGST-ACT-2017#100"
+        ]
       },
       "q-0026": {
         "id": "q-0026",
@@ -930,7 +1730,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#81",
-        "top_section": "16"
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#81",
+          "CGST-ACT-2017#77",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#80",
+          "CGST-RULES-2017#117",
+          "CGST-ACT-2017#79",
+          "CGST-RULES-2017#131",
+          "CGST-RULES-2017#132",
+          "CGST-ACT-2017#92",
+          "CGST-RULES-2017#134"
+        ]
       },
       "q-0048": {
         "id": "q-0048",
@@ -943,7 +1755,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#365",
-        "top_section": "89"
+        "top_section": "89",
+        "top10_refs": [
+          "CGST-RULES-2017#365",
+          "CGST-ACT-2017#210",
+          "CGST-ACT-2017#174",
+          "CGST-RULES-2017#351",
+          "CGST-ACT-2017#425",
+          "CGST-RULES-2017#291",
+          "CGST-ACT-2017#204",
+          "CGST-RULES-2017#364",
+          "CGST-ACT-2017#151",
+          "CGST-RULES-2017#91"
+        ]
       },
       "q-0045": {
         "id": "q-0045",
@@ -956,7 +1780,19 @@
         "hit_10": 0,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#257",
-        "top_section": "61"
+        "top_section": "61",
+        "top10_refs": [
+          "CGST-RULES-2017#257",
+          "CGST-RULES-2017#91",
+          "CGST-ACT-2017#470",
+          "CGST-RULES-2017#294",
+          "CGST-ACT-2017#469",
+          "CGST-ACT-2017#309",
+          "CGST-RULES-2017#370",
+          "CGST-RULES-2017#283",
+          "CGST-RULES-2017#276",
+          "CGST-RULES-2017#293"
+        ]
       },
       "q-0054": {
         "id": "q-0054",
@@ -969,7 +1805,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#315",
-        "top_section": "107"
+        "top_section": "107",
+        "top10_refs": [
+          "CGST-ACT-2017#315",
+          "CGST-ACT-2017#316",
+          "CGST-ACT-2017#307",
+          "CGST-ACT-2017#349",
+          "CGST-ACT-2017#314",
+          "CGST-RULES-2017#443",
+          "CGST-RULES-2017#440",
+          "CGST-ACT-2017#346",
+          "CGST-ACT-2017#318",
+          "CGST-ACT-2017#355"
+        ]
       },
       "q-0072": {
         "id": "q-0072",
@@ -982,7 +1830,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-ACT-2017#154",
-        "top_section": "38"
+        "top_section": "38",
+        "top10_refs": [
+          "CGST-ACT-2017#154",
+          "CGST-ACT-2017#45",
+          "CGST-ACT-2017#84",
+          "CGST-ACT-2017#172",
+          "CIRC-170-2022#12",
+          "CGST-ACT-2017#170",
+          "CIRC-170-2022#1",
+          "CGST-RULES-2017#376",
+          "CGST-RULES-2017#182",
+          "CIRC-170-2022#3"
+        ]
       },
       "q-0071": {
         "id": "q-0071",
@@ -995,7 +1855,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-ACT-2017#437",
-        "top_section": "142"
+        "top_section": "142",
+        "top10_refs": [
+          "CGST-ACT-2017#437",
+          "CGST-ACT-2017#138",
+          "CGST-ACT-2017#425",
+          "CGST-ACT-2017#242",
+          "CGST-ACT-2017#80",
+          "CGST-ACT-2017#79",
+          "CGST-RULES-2017#121",
+          "CGST-RULES-2017#408",
+          "CGST-RULES-2017#407",
+          "CGST-RULES-2017#355"
+        ]
       },
       "q-0041": {
         "id": "q-0041",
@@ -1008,7 +1880,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#380",
-        "top_section": "129"
+        "top_section": "129",
+        "top10_refs": [
+          "CGST-ACT-2017#380",
+          "CGST-ACT-2017#381",
+          "CGST-ACT-2017#383",
+          "CGST-ACT-2017#384",
+          "CGST-ACT-2017#372",
+          "CGST-ACT-2017#382",
+          "CGST-ACT-2017#375",
+          "CGST-ACT-2017#371",
+          "CGST-ACT-2017#206",
+          "CGST-RULES-2017#403"
+        ]
       },
       "q-0042": {
         "id": "q-0042",
@@ -1021,7 +1905,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#192",
-        "top_section": "49B"
+        "top_section": "49B",
+        "top10_refs": [
+          "CGST-ACT-2017#192",
+          "CGST-ACT-2017#191",
+          "CGST-RULES-2017#344",
+          "CGST-ACT-2017#186",
+          "CGST-ACT-2017#170",
+          "CGST-ACT-2017#185",
+          "CGST-ACT-2017#172",
+          "CGST-RULES-2017#150",
+          "CGST-ACT-2017#184",
+          "CGST-RULES-2017#18"
+        ]
       },
       "q-0049": {
         "id": "q-0049",
@@ -1034,7 +1930,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#85",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#85",
+          "CGST-RULES-2017#124",
+          "CGST-ACT-2017#95",
+          "CGST-RULES-2017#132",
+          "CIRC-170-2022#9",
+          "CGST-RULES-2017#123",
+          "CGST-RULES-2017#119",
+          "CIRC-193-2023#3",
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#86"
+        ]
       },
       "q-0050": {
         "id": "q-0050",
@@ -1047,7 +1955,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#198",
-        "top_section": "48"
+        "top_section": "48",
+        "top10_refs": [
+          "CGST-RULES-2017#198",
+          "CGST-RULES-2017#196",
+          "CGST-ACT-2017#367",
+          "CGST-RULES-2017#213",
+          "CGST-RULES-2017#189",
+          "CGST-RULES-2017#195",
+          "CGST-RULES-2017#332",
+          "CGST-RULES-2017#326",
+          "CGST-RULES-2017#328",
+          "CGST-RULES-2017#331"
+        ]
       },
       "q-0061": {
         "id": "q-0061",
@@ -1060,7 +1980,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-ACT-2017#405",
-        "top_section": "140"
+        "top_section": "140",
+        "top10_refs": [
+          "CGST-ACT-2017#405",
+          "CGST-ACT-2017#95",
+          "CGST-ACT-2017#50",
+          "CGST-RULES-2017#132",
+          "CGST-ACT-2017#167",
+          "CGST-ACT-2017#92",
+          "CGST-RULES-2017#131",
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#191",
+          "CGST-RULES-2017#183"
+        ]
       },
       "q-0078": {
         "id": "q-0078",
@@ -1073,7 +2005,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-ACT-2017#94",
-        "top_section": "18"
+        "top_section": "18",
+        "top10_refs": [
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#93",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#411",
+          "CGST-ACT-2017#95",
+          "CGST-RULES-2017#161",
+          "CGST-ACT-2017#407",
+          "CGST-ACT-2017#81",
+          "CGST-ACT-2017#92"
+        ]
       },
       "q-0077": {
         "id": "q-0077",
@@ -1086,7 +2030,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#469",
-        "top_section": "161"
+        "top_section": "161",
+        "top10_refs": [
+          "CGST-ACT-2017#469",
+          "CGST-ACT-2017#470",
+          "CGST-ACT-2017#309",
+          "CGST-ACT-2017#468",
+          "CGST-ACT-2017#230",
+          "CGST-ACT-2017#352",
+          "CGST-ACT-2017#229",
+          "CGST-ACT-2017#228",
+          "CGST-RULES-2017#317",
+          "CGST-ACT-2017#283"
+        ]
       },
       "q-0028": {
         "id": "q-0028",
@@ -1099,7 +2055,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#111",
-        "top_section": "24"
+        "top_section": "24",
+        "top10_refs": [
+          "CGST-ACT-2017#111",
+          "CGST-ACT-2017#527",
+          "CGST-ACT-2017#105",
+          "CGST-ACT-2017#55",
+          "CGST-ACT-2017#544",
+          "CGST-ACT-2017#47",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#108",
+          "CGST-ACT-2017#5",
+          "CGST-RULES-2017#496"
+        ]
       },
       "q-0046": {
         "id": "q-0046",
@@ -1112,7 +2080,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#210",
-        "top_section": "54"
+        "top_section": "54",
+        "top10_refs": [
+          "CGST-ACT-2017#210",
+          "CGST-ACT-2017#209",
+          "CGST-ACT-2017#212",
+          "CGST-ACT-2017#213",
+          "CGST-ACT-2017#218",
+          "CGST-ACT-2017#220",
+          "CGST-ACT-2017#216",
+          "CGST-ACT-2017#221",
+          "CGST-RULES-2017#355",
+          "CGST-ACT-2017#214"
+        ]
       },
       "q-0067": {
         "id": "q-0067",
@@ -1125,7 +2105,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-RULES-2017#79",
-        "top_section": "23"
+        "top_section": "23",
+        "top10_refs": [
+          "CGST-RULES-2017#79",
+          "CGST-ACT-2017#130",
+          "CGST-ACT-2017#131",
+          "CGST-RULES-2017#68",
+          "CGST-RULES-2017#76",
+          "CGST-ACT-2017#548",
+          "CGST-RULES-2017#88",
+          "CGST-ACT-2017#125",
+          "CGST-RULES-2017#80",
+          "CGST-ACT-2017#126"
+        ]
       },
       "q-0013": {
         "id": "q-0013",
@@ -1138,7 +2130,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-ACT-2017#80",
-        "top_section": "16"
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#80",
+          "CGST-RULES-2017#121",
+          "CGST-ACT-2017#415",
+          "CGST-RULES-2017#122",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#94",
+          "CGST-RULES-2017#365",
+          "CGST-RULES-2017#407",
+          "CGST-RULES-2017#408",
+          "CGST-ACT-2017#253"
+        ]
       },
       "q-0055": {
         "id": "q-0055",
@@ -1151,7 +2155,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#548",
-        "top_section": "138"
+        "top_section": "138",
+        "top10_refs": [
+          "CGST-RULES-2017#548",
+          "CGST-RULES-2017#510",
+          "CGST-RULES-2017#531",
+          "CGST-RULES-2017#544",
+          "CGST-RULES-2017#530",
+          "CGST-RULES-2017#571",
+          "CGST-RULES-2017#547",
+          "CGST-RULES-2017#535",
+          "CGST-RULES-2017#509",
+          "CGST-RULES-2017#570"
+        ]
       },
       "q-0043": {
         "id": "q-0043",
@@ -1164,7 +2180,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#92",
-        "top_section": "18"
+        "top_section": "18",
+        "top10_refs": [
+          "CGST-ACT-2017#92",
+          "CGST-RULES-2017#132",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#94",
+          "CIRC-193-2023#3",
+          "CIRC-193-2023#2",
+          "CIRC-193-2023#8",
+          "CGST-RULES-2017#460",
+          "CGST-RULES-2017#68",
+          "CGST-RULES-2017#326"
+        ]
       },
       "q-0029": {
         "id": "q-0029",
@@ -1177,7 +2205,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#143",
-        "top_section": "34"
+        "top_section": "34",
+        "top10_refs": [
+          "CGST-ACT-2017#143",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#142",
+          "CIRC-193-2023#7",
+          "CIRC-193-2023#4",
+          "CGST-ACT-2017#527",
+          "CGST-ACT-2017#427",
+          "CGST-ACT-2017#179",
+          "CGST-ACT-2017#92",
+          "CGST-ACT-2017#509"
+        ]
       },
       "q-0037": {
         "id": "q-0037",
@@ -1190,7 +2230,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#83",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#83",
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#85",
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#89",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#167",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0052": {
         "id": "q-0052",
@@ -1203,7 +2255,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#147",
-        "top_section": "36"
+        "top_section": "36",
+        "top10_refs": [
+          "CGST-ACT-2017#147",
+          "CGST-ACT-2017#148",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#527",
+          "CGST-RULES-2017#224",
+          "CGST-RULES-2017#223",
+          "CGST-ACT-2017#507",
+          "CGST-ACT-2017#532",
+          "CGST-RULES-2017#232",
+          "CGST-ACT-2017#163"
+        ]
       },
       "q-0062": {
         "id": "q-0062",
@@ -1216,7 +2280,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-RULES-2017#148",
-        "top_section": "42"
+        "top_section": "42",
+        "top10_refs": [
+          "CGST-RULES-2017#148",
+          "CGST-RULES-2017#161",
+          "CGST-RULES-2017#175",
+          "CGST-RULES-2017#141",
+          "CGST-RULES-2017#142",
+          "CGST-RULES-2017#162",
+          "CGST-RULES-2017#170",
+          "CGST-RULES-2017#147",
+          "CGST-RULES-2017#143",
+          "CGST-RULES-2017#176"
+        ]
       },
       "q-0010": {
         "id": "q-0010",
@@ -1229,7 +2305,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#81",
-        "top_section": "16"
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#81",
+          "CGST-RULES-2017#287",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#78",
+          "CGST-RULES-2017#294",
+          "CGST-ACT-2017#438",
+          "CGST-ACT-2017#52",
+          "CGST-RULES-2017#299",
+          "CGST-ACT-2017#265",
+          "CGST-ACT-2017#272"
+        ]
       },
       "q-0058": {
         "id": "q-0058",
@@ -1242,7 +2330,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#127",
-        "top_section": "39"
+        "top_section": "39",
+        "top10_refs": [
+          "CGST-RULES-2017#127",
+          "CGST-ACT-2017#101",
+          "CGST-RULES-2017#125",
+          "CGST-RULES-2017#126",
+          "CGST-ACT-2017#100",
+          "CGST-ACT-2017#102",
+          "CGST-RULES-2017#130",
+          "CGST-RULES-2017#117",
+          "CGST-ACT-2017#18",
+          "CGST-ACT-2017#412"
+        ]
       },
       "q-0030": {
         "id": "q-0030",
@@ -1255,7 +2355,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#367",
-        "top_section": "122"
+        "top_section": "122",
+        "top10_refs": [
+          "CGST-ACT-2017#367",
+          "CGST-ACT-2017#368",
+          "CGST-ACT-2017#370",
+          "CGST-ACT-2017#206",
+          "CGST-ACT-2017#371",
+          "CGST-ACT-2017#372",
+          "CGST-ACT-2017#391",
+          "CGST-ACT-2017#527",
+          "CGST-ACT-2017#253",
+          "CIRC-193-2023#6"
+        ]
       },
       "q-0065": {
         "id": "q-0065",
@@ -1268,7 +2380,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-RULES-2017#584",
-        "top_section": "142"
+        "top_section": "142",
+        "top10_refs": [
+          "CGST-RULES-2017#584",
+          "CGST-ACT-2017#253",
+          "CGST-ACT-2017#258",
+          "CGST-ACT-2017#259",
+          "CGST-ACT-2017#254",
+          "CGST-ACT-2017#252",
+          "CGST-ACT-2017#194",
+          "CGST-ACT-2017#274",
+          "CGST-ACT-2017#250",
+          "CGST-ACT-2017#265"
+        ]
       },
       "q-0006": {
         "id": "q-0006",
@@ -1281,7 +2405,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#194",
-        "top_section": "50"
+        "top_section": "50",
+        "top10_refs": [
+          "CGST-ACT-2017#194",
+          "CGST-ACT-2017#193",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#220",
+          "CGST-RULES-2017#384",
+          "CIRC-193-2023#7",
+          "CGST-ACT-2017#190",
+          "CGST-RULES-2017#0",
+          "CIRC-193-2023#4",
+          "CGST-ACT-2017#85"
+        ]
       },
       "q-0027": {
         "id": "q-0027",
@@ -1294,7 +2430,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#106",
-        "top_section": "22"
+        "top_section": "22",
+        "top10_refs": [
+          "CGST-ACT-2017#106",
+          "CGST-ACT-2017#105",
+          "CGST-ACT-2017#108",
+          "CGST-ACT-2017#47",
+          "CGST-ACT-2017#52",
+          "CGST-ACT-2017#48",
+          "CGST-ACT-2017#111",
+          "CGST-ACT-2017#55",
+          "CGST-RULES-2017#25",
+          "CGST-ACT-2017#50"
+        ]
       },
       "q-0035": {
         "id": "q-0035",
@@ -1307,7 +2455,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#91",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#91",
+          "CGST-RULES-2017#187",
+          "CGST-ACT-2017#89",
+          "CGST-ACT-2017#90",
+          "CGST-ACT-2017#96",
+          "CGST-ACT-2017#2",
+          "CGST-ACT-2017#10",
+          "CGST-ACT-2017#44",
+          "CGST-ACT-2017#99",
+          "CGST-ACT-2017#5"
+        ]
       },
       "q-0039": {
         "id": "q-0039",
@@ -1320,7 +2480,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#101",
-        "top_section": "20"
+        "top_section": "20",
+        "top10_refs": [
+          "CGST-ACT-2017#101",
+          "CGST-ACT-2017#100",
+          "CGST-ACT-2017#102",
+          "CGST-RULES-2017#125",
+          "CGST-RULES-2017#130",
+          "CGST-RULES-2017#117",
+          "CGST-RULES-2017#128",
+          "CGST-ACT-2017#412",
+          "CGST-ACT-2017#18",
+          "CGST-RULES-2017#127"
+        ]
       },
       "q-0032": {
         "id": "q-0032",
@@ -1333,7 +2505,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#333",
-        "top_section": "86A"
+        "top_section": "86A",
+        "top10_refs": [
+          "CGST-RULES-2017#333",
+          "CGST-RULES-2017#331",
+          "CGST-RULES-2017#332",
+          "CGST-RULES-2017#330",
+          "CGST-RULES-2017#329",
+          "CGST-RULES-2017#335",
+          "CGST-RULES-2017#334",
+          "CGST-RULES-2017#339",
+          "CGST-RULES-2017#525",
+          "CGST-RULES-2017#572"
+        ]
       },
       "q-0031": {
         "id": "q-0031",
@@ -1346,7 +2530,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#334",
-        "top_section": "86B"
+        "top_section": "86B",
+        "top10_refs": [
+          "CGST-RULES-2017#334",
+          "CGST-RULES-2017#335",
+          "CGST-RULES-2017#329",
+          "CGST-RULES-2017#332",
+          "CGST-RULES-2017#333",
+          "CGST-RULES-2017#331",
+          "CGST-RULES-2017#336",
+          "CGST-RULES-2017#330",
+          "CIRC-193-2023#1",
+          "CGST-RULES-2017#337"
+        ]
       },
       "q-0068": {
         "id": "q-0068",
@@ -1359,7 +2555,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-RULES-2017#365",
-        "top_section": "89"
+        "top_section": "89",
+        "top10_refs": [
+          "CGST-RULES-2017#365",
+          "CGST-RULES-2017#355",
+          "CGST-RULES-2017#368",
+          "CGST-RULES-2017#367",
+          "CGST-RULES-2017#364",
+          "CGST-RULES-2017#351",
+          "CGST-RULES-2017#150",
+          "CGST-RULES-2017#360",
+          "CGST-RULES-2017#182",
+          "CIRC-170-2022#8"
+        ]
       },
       "q-0003": {
         "id": "q-0003",
@@ -1372,7 +2580,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#86",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#88",
+          "CIRC-193-2023#1",
+          "CIRC-170-2022#5",
+          "CGST-ACT-2017#77",
+          "CGST-ACT-2017#414",
+          "CGST-ACT-2017#411",
+          "CGST-ACT-2017#407",
+          "CGST-ACT-2017#92"
+        ]
       },
       "q-0047": {
         "id": "q-0047",
@@ -1385,7 +2605,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#15",
-        "top_section": "2"
+        "top_section": "2",
+        "top10_refs": [
+          "CGST-ACT-2017#15",
+          "CGST-ACT-2017#84",
+          "CGST-ACT-2017#526",
+          "CGST-ACT-2017#56",
+          "CIRC-193-2023#1",
+          "CIRC-170-2022#3",
+          "CGST-ACT-2017#44",
+          "CGST-ACT-2017#72",
+          "CGST-ACT-2017#50",
+          "CGST-ACT-2017#74"
+        ]
       },
       "q-0056": {
         "id": "q-0056",
@@ -1398,7 +2630,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#220",
-        "top_section": "56"
+        "top_section": "56",
+        "top10_refs": [
+          "CGST-ACT-2017#220",
+          "CGST-RULES-2017#384",
+          "CGST-ACT-2017#193",
+          "CGST-ACT-2017#221",
+          "CGST-ACT-2017#194",
+          "CGST-ACT-2017#355",
+          "CGST-ACT-2017#227",
+          "CGST-ACT-2017#258",
+          "CGST-ACT-2017#253",
+          "CGST-ACT-2017#212"
+        ]
       },
       "q-0038": {
         "id": "q-0038",
@@ -1411,7 +2655,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#196",
-        "top_section": "47"
+        "top_section": "47",
+        "top10_refs": [
+          "CGST-RULES-2017#196",
+          "CGST-ACT-2017#138",
+          "CGST-ACT-2017#64",
+          "CGST-ACT-2017#134",
+          "CGST-ACT-2017#133",
+          "CGST-ACT-2017#132",
+          "CGST-ACT-2017#135",
+          "CGST-ACT-2017#136",
+          "CGST-ACT-2017#201",
+          "CGST-ACT-2017#179"
+        ]
       }
     }
   },
@@ -1455,7 +2711,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#132",
-        "top_section": "40"
+        "top_section": "40",
+        "top10_refs": [
+          "CGST-RULES-2017#132",
+          "CGST-ACT-2017#79",
+          "CGST-RULES-2017#365",
+          "CGST-RULES-2017#355",
+          "CGST-ACT-2017#95",
+          "CGST-ACT-2017#167",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#411",
+          "CGST-ACT-2017#96",
+          "CGST-RULES-2017#368"
+        ]
       },
       "q-0076": {
         "id": "q-0076",
@@ -1468,7 +2736,19 @@
         "hit_10": 0,
         "all_gold_10": false,
         "top_ref": "CGST-RULES-2017#132",
-        "top_section": "40"
+        "top_section": "40",
+        "top10_refs": [
+          "CGST-RULES-2017#132",
+          "CGST-RULES-2017#136",
+          "CGST-RULES-2017#284",
+          "CGST-RULES-2017#329",
+          "CGST-RULES-2017#377",
+          "CGST-RULES-2017#140",
+          "CGST-RULES-2017#330",
+          "CGST-RULES-2017#137",
+          "CGST-RULES-2017#134",
+          "CGST-RULES-2017#256"
+        ]
       },
       "q-0004": {
         "id": "q-0004",
@@ -1481,7 +2761,19 @@
         "hit_10": 0,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#118",
-        "top_section": "36"
+        "top_section": "36",
+        "top10_refs": [
+          "CGST-RULES-2017#118",
+          "CGST-RULES-2017#222",
+          "CGST-ACT-2017#210",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#96",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#167",
+          "CIRC-170-2022#5",
+          "CGST-RULES-2017#355",
+          "CGST-ACT-2017#459"
+        ]
       },
       "q-0008": {
         "id": "q-0008",
@@ -1495,7 +2787,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#121",
-        "top_section": "37"
+        "top_section": "37",
+        "top10_refs": [
+          "CGST-RULES-2017#121",
+          "CGST-ACT-2017#80",
+          "CGST-RULES-2017#122",
+          "CIRC-193-2023#3",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#405",
+          "CGST-RULES-2017#297",
+          "CGST-ACT-2017#250",
+          "CGST-ACT-2017#69"
+        ]
       },
       "q-0034": {
         "id": "q-0034",
@@ -1509,7 +2813,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#90",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#90",
+          "CGST-ACT-2017#89",
+          "CGST-RULES-2017#142",
+          "CGST-ACT-2017#86",
+          "CGST-RULES-2017#162",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#408",
+          "CGST-RULES-2017#144",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0051": {
         "id": "q-0051",
@@ -1523,7 +2839,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#392",
-        "top_section": "132"
+        "top_section": "132",
+        "top10_refs": [
+          "CGST-ACT-2017#392",
+          "CGST-ACT-2017#391",
+          "CGST-ACT-2017#390",
+          "CGST-ACT-2017#393",
+          "CGST-ACT-2017#403",
+          "CGST-ACT-2017#370",
+          "CGST-ACT-2017#388",
+          "CGST-ACT-2017#389",
+          "CGST-ACT-2017#371",
+          "CGST-ACT-2017#255"
+        ]
       },
       "q-0012": {
         "id": "q-0012",
@@ -1537,7 +2865,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-ACT-2017#86",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#87",
+          "CGST-RULES-2017#124",
+          "CGST-ACT-2017#88",
+          "CIRC-193-2023#3",
+          "CGST-RULES-2017#119",
+          "CGST-RULES-2017#118",
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#407",
+          "CGST-ACT-2017#92"
+        ]
       },
       "q-0044": {
         "id": "q-0044",
@@ -1551,7 +2891,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#95",
-        "top_section": "18"
+        "top_section": "18",
+        "top10_refs": [
+          "CGST-ACT-2017#95",
+          "CGST-RULES-2017#181",
+          "CGST-RULES-2017#166",
+          "CGST-RULES-2017#183",
+          "CGST-RULES-2017#163",
+          "CGST-RULES-2017#174",
+          "CGST-RULES-2017#182",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#52",
+          "CIRC-170-2022#13"
+        ]
       },
       "q-0069": {
         "id": "q-0069",
@@ -1565,7 +2917,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-RULES-2017#296",
-        "top_section": "79"
+        "top_section": "79",
+        "top10_refs": [
+          "CGST-RULES-2017#296",
+          "CGST-ACT-2017#199",
+          "CGST-RULES-2017#299",
+          "CGST-RULES-2017#273",
+          "CGST-ACT-2017#203",
+          "CGST-RULES-2017#298",
+          "CGST-ACT-2017#201",
+          "CGST-ACT-2017#112",
+          "CGST-ACT-2017#46",
+          "CGST-ACT-2017#160"
+        ]
       },
       "q-0074": {
         "id": "q-0074",
@@ -1579,7 +2943,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-RULES-2017#452",
-        "top_section": "111"
+        "top_section": "111",
+        "top10_refs": [
+          "CGST-RULES-2017#452",
+          "CGST-RULES-2017#449",
+          "CGST-ACT-2017#349",
+          "CGST-ACT-2017#348",
+          "CGST-RULES-2017#445",
+          "CGST-RULES-2017#443",
+          "CGST-ACT-2017#346",
+          "CGST-RULES-2017#457",
+          "CGST-RULES-2017#440",
+          "CGST-ACT-2017#359"
+        ]
       },
       "q-0009": {
         "id": "q-0009",
@@ -1593,7 +2969,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#87",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#89",
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#83",
+          "CGST-ACT-2017#85",
+          "CIRC-170-2022#9",
+          "CIRC-193-2023#1",
+          "CIRC-170-2022#13",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0053": {
         "id": "q-0053",
@@ -1607,7 +2995,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#153",
-        "top_section": "38"
+        "top_section": "38",
+        "top10_refs": [
+          "CGST-ACT-2017#153",
+          "CGST-ACT-2017#154",
+          "CGST-ACT-2017#50",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#78",
+          "CGST-RULES-2017#117",
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#52",
+          "CGST-ACT-2017#96",
+          "CGST-ACT-2017#407"
+        ]
       },
       "q-0057": {
         "id": "q-0057",
@@ -1621,7 +3021,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#88",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#88",
+          "CGST-RULES-2017#124",
+          "CGST-ACT-2017#86",
+          "CIRC-193-2023#3",
+          "CGST-ACT-2017#77",
+          "CGST-ACT-2017#83",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#92",
+          "CGST-ACT-2017#94",
+          "CGST-RULES-2017#140"
+        ]
       },
       "q-0073": {
         "id": "q-0073",
@@ -1634,7 +3046,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-ACT-2017#80",
-        "top_section": "16"
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#80",
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#407",
+          "CGST-ACT-2017#95",
+          "CGST-ACT-2017#412",
+          "CGST-ACT-2017#411",
+          "CGST-ACT-2017#93",
+          "CGST-ACT-2017#100"
+        ]
       },
       "q-0026": {
         "id": "q-0026",
@@ -1648,7 +3072,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#81",
-        "top_section": "16"
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#81",
+          "CGST-ACT-2017#77",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#80",
+          "CGST-RULES-2017#117",
+          "CGST-ACT-2017#79",
+          "CGST-RULES-2017#131",
+          "CGST-RULES-2017#132",
+          "CGST-ACT-2017#92",
+          "CGST-RULES-2017#134"
+        ]
       },
       "q-0048": {
         "id": "q-0048",
@@ -1661,7 +3097,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#365",
-        "top_section": "89"
+        "top_section": "89",
+        "top10_refs": [
+          "CGST-RULES-2017#365",
+          "CGST-ACT-2017#210",
+          "CGST-ACT-2017#174",
+          "CGST-RULES-2017#351",
+          "CGST-ACT-2017#425",
+          "CGST-RULES-2017#291",
+          "CGST-ACT-2017#204",
+          "CGST-RULES-2017#364",
+          "CGST-ACT-2017#151",
+          "CGST-RULES-2017#91"
+        ]
       },
       "q-0045": {
         "id": "q-0045",
@@ -1675,7 +3123,19 @@
         "hit_10": 0,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#257",
-        "top_section": "61"
+        "top_section": "61",
+        "top10_refs": [
+          "CGST-RULES-2017#257",
+          "CGST-RULES-2017#91",
+          "CGST-ACT-2017#470",
+          "CGST-RULES-2017#294",
+          "CGST-ACT-2017#469",
+          "CGST-ACT-2017#309",
+          "CGST-RULES-2017#370",
+          "CGST-RULES-2017#283",
+          "CGST-RULES-2017#276",
+          "CGST-RULES-2017#293"
+        ]
       },
       "q-0054": {
         "id": "q-0054",
@@ -1689,7 +3149,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#315",
-        "top_section": "107"
+        "top_section": "107",
+        "top10_refs": [
+          "CGST-ACT-2017#315",
+          "CGST-ACT-2017#316",
+          "CGST-ACT-2017#307",
+          "CGST-ACT-2017#349",
+          "CGST-ACT-2017#319",
+          "CGST-ACT-2017#314",
+          "CGST-RULES-2017#440",
+          "CGST-ACT-2017#346",
+          "CGST-ACT-2017#318",
+          "CGST-ACT-2017#355"
+        ]
       },
       "q-0072": {
         "id": "q-0072",
@@ -1703,7 +3175,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-ACT-2017#154",
-        "top_section": "38"
+        "top_section": "38",
+        "top10_refs": [
+          "CGST-ACT-2017#154",
+          "CGST-ACT-2017#45",
+          "CGST-ACT-2017#84",
+          "CGST-ACT-2017#172",
+          "CIRC-170-2022#12",
+          "CIRC-170-2022#1",
+          "CGST-RULES-2017#376",
+          "CIRC-170-2022#4",
+          "CGST-RULES-2017#182",
+          "CIRC-170-2022#3"
+        ]
       },
       "q-0071": {
         "id": "q-0071",
@@ -1716,7 +3200,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-ACT-2017#437",
-        "top_section": "142"
+        "top_section": "142",
+        "top10_refs": [
+          "CGST-ACT-2017#437",
+          "CGST-ACT-2017#138",
+          "CGST-ACT-2017#425",
+          "CGST-ACT-2017#242",
+          "CGST-ACT-2017#80",
+          "CGST-ACT-2017#79",
+          "CGST-RULES-2017#121",
+          "CGST-RULES-2017#408",
+          "CGST-RULES-2017#407",
+          "CGST-RULES-2017#355"
+        ]
       },
       "q-0041": {
         "id": "q-0041",
@@ -1730,7 +3226,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#380",
-        "top_section": "129"
+        "top_section": "129",
+        "top10_refs": [
+          "CGST-ACT-2017#380",
+          "CGST-ACT-2017#381",
+          "CGST-ACT-2017#383",
+          "CGST-ACT-2017#384",
+          "CGST-ACT-2017#372",
+          "CGST-ACT-2017#382",
+          "CGST-ACT-2017#375",
+          "CGST-ACT-2017#371",
+          "CGST-ACT-2017#206",
+          "CGST-RULES-2017#403"
+        ]
       },
       "q-0042": {
         "id": "q-0042",
@@ -1744,7 +3252,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#192",
-        "top_section": "49B"
+        "top_section": "49B",
+        "top10_refs": [
+          "CGST-ACT-2017#192",
+          "CGST-ACT-2017#191",
+          "CGST-RULES-2017#344",
+          "CGST-ACT-2017#186",
+          "CGST-ACT-2017#170",
+          "CGST-ACT-2017#185",
+          "CGST-RULES-2017#183",
+          "CGST-ACT-2017#172",
+          "CGST-RULES-2017#150",
+          "CGST-RULES-2017#18"
+        ]
       },
       "q-0049": {
         "id": "q-0049",
@@ -1758,7 +3278,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#85",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#85",
+          "CGST-RULES-2017#124",
+          "CGST-ACT-2017#95",
+          "CGST-RULES-2017#132",
+          "CIRC-170-2022#9",
+          "CGST-RULES-2017#123",
+          "CGST-RULES-2017#119",
+          "CIRC-193-2023#3",
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#86"
+        ]
       },
       "q-0050": {
         "id": "q-0050",
@@ -1772,22 +3304,46 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#198",
-        "top_section": "48"
+        "top_section": "48",
+        "top10_refs": [
+          "CGST-RULES-2017#198",
+          "CGST-RULES-2017#196",
+          "CGST-ACT-2017#367",
+          "CGST-RULES-2017#213",
+          "CGST-RULES-2017#189",
+          "CGST-RULES-2017#195",
+          "CGST-RULES-2017#332",
+          "CGST-RULES-2017#326",
+          "CGST-RULES-2017#331",
+          "CGST-ACT-2017#188"
+        ]
       },
       "q-0061": {
         "id": "q-0061",
         "category": "multi_hop",
         "sub_queries": [
           "Can a taxpayer who opted for the composition scheme under Section 10 claim ITC on inputs when switching back to regular tax under Section 18(1)(c)?",
-          "Can a taxpayer who opted for the composition scheme under Section 10 claim ITC on inputs when switching back to regular tax under Section 18(1)(c)? section 18(1)(c)",
-          "Can a taxpayer who opted for the composition scheme under Section 10 claim ITC on inputs when switching back to regular tax under Section 18(1)(c)? section 10"
+          "Can a taxpayer who opted for the composition scheme under Section 10 claim ITC on inputs when switching back to regular tax under Section 18(1)(c)? section 10",
+          "Can a taxpayer who opted for the composition scheme under Section 10 claim ITC on inputs when switching back to regular tax under Section 18(1)(c)? section 18(1)(c)"
         ],
         "sub_queries_count": 3,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-ACT-2017#405",
-        "top_section": "140"
+        "top_section": "140",
+        "top10_refs": [
+          "CGST-ACT-2017#405",
+          "CGST-ACT-2017#95",
+          "CGST-ACT-2017#50",
+          "CGST-RULES-2017#132",
+          "CGST-ACT-2017#167",
+          "CGST-ACT-2017#92",
+          "CGST-RULES-2017#131",
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#191",
+          "CGST-RULES-2017#183"
+        ]
       },
       "q-0078": {
         "id": "q-0078",
@@ -1801,7 +3357,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-ACT-2017#94",
-        "top_section": "18"
+        "top_section": "18",
+        "top10_refs": [
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#93",
+          "CGST-ACT-2017#411",
+          "CGST-ACT-2017#95",
+          "CGST-RULES-2017#161",
+          "CGST-ACT-2017#407",
+          "CGST-ACT-2017#81",
+          "CGST-ACT-2017#92",
+          "CGST-RULES-2017#131"
+        ]
       },
       "q-0077": {
         "id": "q-0077",
@@ -1815,7 +3383,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#469",
-        "top_section": "161"
+        "top_section": "161",
+        "top10_refs": [
+          "CGST-ACT-2017#469",
+          "CGST-ACT-2017#470",
+          "CGST-ACT-2017#309",
+          "CGST-ACT-2017#468",
+          "CGST-ACT-2017#230",
+          "CGST-ACT-2017#352",
+          "CGST-ACT-2017#229",
+          "CGST-ACT-2017#228",
+          "CGST-RULES-2017#317",
+          "CGST-ACT-2017#283"
+        ]
       },
       "q-0028": {
         "id": "q-0028",
@@ -1829,7 +3409,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#111",
-        "top_section": "24"
+        "top_section": "24",
+        "top10_refs": [
+          "CGST-ACT-2017#111",
+          "CGST-ACT-2017#527",
+          "CGST-ACT-2017#105",
+          "CGST-ACT-2017#55",
+          "CGST-ACT-2017#544",
+          "CGST-ACT-2017#547",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#108",
+          "CGST-ACT-2017#5",
+          "CGST-RULES-2017#496"
+        ]
       },
       "q-0046": {
         "id": "q-0046",
@@ -1843,7 +3435,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#210",
-        "top_section": "54"
+        "top_section": "54",
+        "top10_refs": [
+          "CGST-ACT-2017#210",
+          "CGST-ACT-2017#209",
+          "CGST-ACT-2017#212",
+          "CGST-ACT-2017#213",
+          "CGST-ACT-2017#218",
+          "CGST-ACT-2017#220",
+          "CGST-ACT-2017#216",
+          "CGST-ACT-2017#221",
+          "CGST-ACT-2017#214",
+          "CGST-ACT-2017#215"
+        ]
       },
       "q-0067": {
         "id": "q-0067",
@@ -1857,7 +3461,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-RULES-2017#79",
-        "top_section": "23"
+        "top_section": "23",
+        "top10_refs": [
+          "CGST-RULES-2017#79",
+          "CGST-ACT-2017#130",
+          "CGST-ACT-2017#131",
+          "CGST-RULES-2017#68",
+          "CGST-RULES-2017#76",
+          "CGST-ACT-2017#548",
+          "CGST-RULES-2017#88",
+          "CGST-ACT-2017#125",
+          "CGST-RULES-2017#80",
+          "CGST-ACT-2017#126"
+        ]
       },
       "q-0013": {
         "id": "q-0013",
@@ -1871,7 +3487,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-ACT-2017#80",
-        "top_section": "16"
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#80",
+          "CGST-RULES-2017#121",
+          "CGST-ACT-2017#415",
+          "CGST-RULES-2017#122",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#94",
+          "CGST-RULES-2017#365",
+          "CGST-RULES-2017#407",
+          "CGST-RULES-2017#408",
+          "CGST-ACT-2017#253"
+        ]
       },
       "q-0055": {
         "id": "q-0055",
@@ -1885,7 +3513,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#548",
-        "top_section": "138"
+        "top_section": "138",
+        "top10_refs": [
+          "CGST-RULES-2017#548",
+          "CGST-RULES-2017#510",
+          "CGST-RULES-2017#531",
+          "CGST-RULES-2017#544",
+          "CGST-RULES-2017#571",
+          "CGST-RULES-2017#547",
+          "CGST-RULES-2017#535",
+          "CGST-RULES-2017#509",
+          "CGST-RULES-2017#241",
+          "CGST-RULES-2017#570"
+        ]
       },
       "q-0043": {
         "id": "q-0043",
@@ -1899,7 +3539,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#92",
-        "top_section": "18"
+        "top_section": "18",
+        "top10_refs": [
+          "CGST-ACT-2017#92",
+          "CGST-RULES-2017#132",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#94",
+          "CIRC-193-2023#3",
+          "CIRC-193-2023#5",
+          "CIRC-193-2023#2",
+          "CGST-RULES-2017#460",
+          "CGST-RULES-2017#68",
+          "CGST-RULES-2017#326"
+        ]
       },
       "q-0029": {
         "id": "q-0029",
@@ -1913,7 +3565,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#143",
-        "top_section": "34"
+        "top_section": "34",
+        "top10_refs": [
+          "CGST-ACT-2017#143",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#142",
+          "CIRC-193-2023#7",
+          "CIRC-193-2023#4",
+          "CGST-ACT-2017#527",
+          "CGST-ACT-2017#427",
+          "CIRC-193-2023#2",
+          "CGST-ACT-2017#179",
+          "CGST-ACT-2017#509"
+        ]
       },
       "q-0037": {
         "id": "q-0037",
@@ -1927,7 +3591,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#83",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#83",
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#85",
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#89",
+          "CGST-ACT-2017#167",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0052": {
         "id": "q-0052",
@@ -1941,7 +3617,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#147",
-        "top_section": "36"
+        "top_section": "36",
+        "top10_refs": [
+          "CGST-ACT-2017#147",
+          "CGST-ACT-2017#148",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#527",
+          "CGST-RULES-2017#224",
+          "CGST-RULES-2017#223",
+          "CGST-ACT-2017#507",
+          "CGST-ACT-2017#532",
+          "CGST-RULES-2017#232",
+          "CGST-ACT-2017#163"
+        ]
       },
       "q-0062": {
         "id": "q-0062",
@@ -1956,7 +3644,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-RULES-2017#148",
-        "top_section": "42"
+        "top_section": "42",
+        "top10_refs": [
+          "CGST-RULES-2017#148",
+          "CGST-RULES-2017#161",
+          "CGST-RULES-2017#175",
+          "CGST-RULES-2017#141",
+          "CGST-RULES-2017#142",
+          "CGST-RULES-2017#162",
+          "CGST-RULES-2017#170",
+          "CGST-RULES-2017#147",
+          "CGST-RULES-2017#143",
+          "CGST-RULES-2017#176"
+        ]
       },
       "q-0010": {
         "id": "q-0010",
@@ -1970,7 +3670,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#81",
-        "top_section": "16"
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#81",
+          "CGST-RULES-2017#287",
+          "CGST-ACT-2017#78",
+          "CGST-RULES-2017#294",
+          "CGST-ACT-2017#438",
+          "CGST-ACT-2017#52",
+          "CGST-RULES-2017#299",
+          "CGST-ACT-2017#55",
+          "CGST-ACT-2017#265",
+          "CGST-ACT-2017#272"
+        ]
       },
       "q-0058": {
         "id": "q-0058",
@@ -1983,7 +3695,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#127",
-        "top_section": "39"
+        "top_section": "39",
+        "top10_refs": [
+          "CGST-RULES-2017#127",
+          "CGST-ACT-2017#101",
+          "CGST-RULES-2017#125",
+          "CGST-RULES-2017#126",
+          "CGST-ACT-2017#100",
+          "CGST-ACT-2017#102",
+          "CGST-RULES-2017#130",
+          "CGST-RULES-2017#117",
+          "CGST-ACT-2017#18",
+          "CGST-ACT-2017#412"
+        ]
       },
       "q-0030": {
         "id": "q-0030",
@@ -1997,7 +3721,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#367",
-        "top_section": "122"
+        "top_section": "122",
+        "top10_refs": [
+          "CGST-ACT-2017#367",
+          "CGST-ACT-2017#368",
+          "CGST-ACT-2017#370",
+          "CGST-ACT-2017#206",
+          "CGST-ACT-2017#371",
+          "CGST-ACT-2017#372",
+          "CGST-ACT-2017#527",
+          "CGST-ACT-2017#254",
+          "CGST-ACT-2017#253",
+          "CIRC-193-2023#6"
+        ]
       },
       "q-0065": {
         "id": "q-0065",
@@ -2011,7 +3747,19 @@
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-RULES-2017#584",
-        "top_section": "142"
+        "top_section": "142",
+        "top10_refs": [
+          "CGST-RULES-2017#584",
+          "CGST-ACT-2017#253",
+          "CGST-ACT-2017#258",
+          "CGST-ACT-2017#259",
+          "CGST-ACT-2017#254",
+          "CGST-ACT-2017#252",
+          "CGST-ACT-2017#194",
+          "CGST-ACT-2017#274",
+          "CGST-ACT-2017#250",
+          "CGST-ACT-2017#265"
+        ]
       },
       "q-0006": {
         "id": "q-0006",
@@ -2025,7 +3773,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#194",
-        "top_section": "50"
+        "top_section": "50",
+        "top10_refs": [
+          "CGST-ACT-2017#194",
+          "CGST-ACT-2017#193",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#220",
+          "CGST-RULES-2017#384",
+          "CIRC-193-2023#7",
+          "CGST-ACT-2017#190",
+          "CGST-RULES-2017#0",
+          "CIRC-193-2023#4",
+          "CGST-ACT-2017#85"
+        ]
       },
       "q-0027": {
         "id": "q-0027",
@@ -2039,7 +3799,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#106",
-        "top_section": "22"
+        "top_section": "22",
+        "top10_refs": [
+          "CGST-ACT-2017#106",
+          "CGST-ACT-2017#105",
+          "CGST-ACT-2017#108",
+          "CGST-ACT-2017#47",
+          "CGST-ACT-2017#52",
+          "CGST-ACT-2017#48",
+          "CGST-ACT-2017#111",
+          "CGST-ACT-2017#55",
+          "CGST-RULES-2017#25",
+          "CGST-ACT-2017#50"
+        ]
       },
       "q-0035": {
         "id": "q-0035",
@@ -2053,7 +3825,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#91",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#91",
+          "CGST-RULES-2017#187",
+          "CGST-ACT-2017#89",
+          "CGST-ACT-2017#90",
+          "CGST-ACT-2017#96",
+          "CGST-ACT-2017#2",
+          "CGST-ACT-2017#10",
+          "CGST-ACT-2017#99",
+          "CGST-RULES-2017#11",
+          "CGST-ACT-2017#5"
+        ]
       },
       "q-0039": {
         "id": "q-0039",
@@ -2067,7 +3851,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#101",
-        "top_section": "20"
+        "top_section": "20",
+        "top10_refs": [
+          "CGST-ACT-2017#101",
+          "CGST-ACT-2017#100",
+          "CGST-ACT-2017#102",
+          "CGST-RULES-2017#125",
+          "CGST-RULES-2017#130",
+          "CGST-RULES-2017#117",
+          "CGST-RULES-2017#128",
+          "CGST-ACT-2017#412",
+          "CGST-ACT-2017#18",
+          "CGST-RULES-2017#127"
+        ]
       },
       "q-0032": {
         "id": "q-0032",
@@ -2081,7 +3877,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#333",
-        "top_section": "86A"
+        "top_section": "86A",
+        "top10_refs": [
+          "CGST-RULES-2017#333",
+          "CGST-RULES-2017#331",
+          "CGST-RULES-2017#332",
+          "CGST-RULES-2017#330",
+          "CGST-RULES-2017#329",
+          "CGST-RULES-2017#335",
+          "CGST-RULES-2017#334",
+          "CGST-RULES-2017#339",
+          "CGST-RULES-2017#525",
+          "CGST-RULES-2017#572"
+        ]
       },
       "q-0031": {
         "id": "q-0031",
@@ -2095,7 +3903,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#334",
-        "top_section": "86B"
+        "top_section": "86B",
+        "top10_refs": [
+          "CGST-RULES-2017#334",
+          "CGST-RULES-2017#335",
+          "CGST-RULES-2017#329",
+          "CGST-RULES-2017#332",
+          "CGST-RULES-2017#333",
+          "CGST-RULES-2017#331",
+          "CGST-RULES-2017#336",
+          "CGST-RULES-2017#330",
+          "CIRC-193-2023#1",
+          "CGST-RULES-2017#337"
+        ]
       },
       "q-0068": {
         "id": "q-0068",
@@ -2109,7 +3929,19 @@
         "hit_10": 1,
         "all_gold_10": false,
         "top_ref": "CGST-RULES-2017#365",
-        "top_section": "89"
+        "top_section": "89",
+        "top10_refs": [
+          "CGST-RULES-2017#365",
+          "CGST-RULES-2017#355",
+          "CGST-RULES-2017#368",
+          "CGST-RULES-2017#364",
+          "CGST-RULES-2017#351",
+          "CGST-RULES-2017#150",
+          "CGST-RULES-2017#360",
+          "CGST-RULES-2017#174",
+          "CGST-RULES-2017#182",
+          "CIRC-170-2022#8"
+        ]
       },
       "q-0003": {
         "id": "q-0003",
@@ -2122,7 +3954,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#86",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#88",
+          "CIRC-193-2023#1",
+          "CIRC-170-2022#5",
+          "CGST-ACT-2017#77",
+          "CGST-ACT-2017#414",
+          "CGST-ACT-2017#411",
+          "CGST-ACT-2017#407",
+          "CGST-ACT-2017#92"
+        ]
       },
       "q-0047": {
         "id": "q-0047",
@@ -2136,7 +3980,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#15",
-        "top_section": "2"
+        "top_section": "2",
+        "top10_refs": [
+          "CGST-ACT-2017#15",
+          "CGST-ACT-2017#84",
+          "CGST-ACT-2017#526",
+          "CGST-ACT-2017#56",
+          "CIRC-193-2023#1",
+          "CIRC-170-2022#3",
+          "CGST-ACT-2017#44",
+          "CGST-ACT-2017#72",
+          "CGST-ACT-2017#50",
+          "CGST-ACT-2017#74"
+        ]
       },
       "q-0056": {
         "id": "q-0056",
@@ -2150,7 +4006,19 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#220",
-        "top_section": "56"
+        "top_section": "56",
+        "top10_refs": [
+          "CGST-ACT-2017#220",
+          "CGST-RULES-2017#384",
+          "CGST-ACT-2017#193",
+          "CGST-ACT-2017#221",
+          "CGST-ACT-2017#194",
+          "CGST-ACT-2017#355",
+          "CGST-ACT-2017#227",
+          "CGST-ACT-2017#258",
+          "CGST-ACT-2017#253",
+          "CGST-ACT-2017#212"
+        ]
       },
       "q-0038": {
         "id": "q-0038",
@@ -2164,792 +4032,1373 @@
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#196",
-        "top_section": "47"
+        "top_section": "47",
+        "top10_refs": [
+          "CGST-RULES-2017#196",
+          "CGST-ACT-2017#138",
+          "CGST-ACT-2017#64",
+          "CGST-ACT-2017#134",
+          "CGST-ACT-2017#133",
+          "CGST-ACT-2017#132",
+          "CGST-ACT-2017#137",
+          "CGST-ACT-2017#135",
+          "CGST-ACT-2017#136",
+          "CGST-ACT-2017#201"
+        ]
       }
     }
   },
   "oracle_upper_bound": {
-    "method": "ORACLE: Gold-Section Oracle Upper Bound",
+    "method": "ORACLE: Gold-Section Heading Oracle Upper Bound",
     "decomposer": "oracle",
     "use_decomposition": true,
-    "multi_query_fired_count": 52,
+    "multi_query_fired_count": 15,
     "single_hop": {
       "n": 38,
-      "hit_5": 35,
-      "hit_5_pct": 92.11,
+      "hit_5": 34,
+      "hit_5_pct": 89.47,
       "hit_10": 36,
       "hit_10_pct": 94.74
     },
     "multi_hop": {
       "n": 14,
-      "hit_5": 13,
-      "hit_5_pct": 92.86,
-      "hit_10": 13,
-      "hit_10_pct": 92.86,
-      "all_gold_10": 7,
-      "all_gold_10_pct": 50.0
+      "hit_5": 14,
+      "hit_5_pct": 100.0,
+      "hit_10": 14,
+      "hit_10_pct": 100.0,
+      "all_gold_10": 14,
+      "all_gold_10_pct": 100.0
     },
     "overall": {
       "n": 52,
       "hit_5": 48,
       "hit_5_pct": 92.31,
-      "hit_10": 49,
-      "hit_10_pct": 94.23
+      "hit_10": 50,
+      "hit_10_pct": 96.15
     },
     "per_question": {
       "q-0040": {
         "id": "q-0040",
         "category": "single_hop",
         "sub_queries": [
-          "Can a taxpayer claim ITC on goods received where payment was made through book adjustment or netting off?",
-          "CBIC Circular No. 170/02/2022-GST Section : Can a taxpayer claim ITC on goods received where payment was made through book adjustment or netting off?"
+          "CBIC Circular No. 170/02/2022-GST"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 0,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#132",
-        "top_section": "40"
+        "top_section": "40",
+        "top10_refs": [
+          "CGST-RULES-2017#132",
+          "CGST-ACT-2017#79",
+          "CGST-RULES-2017#365",
+          "CGST-RULES-2017#355",
+          "CGST-ACT-2017#95",
+          "CGST-ACT-2017#167",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#411",
+          "CGST-ACT-2017#96",
+          "CGST-RULES-2017#368"
+        ]
       },
       "q-0076": {
         "id": "q-0076",
         "category": "multi_hop",
         "sub_queries": [
-          "If an auditor discovers that a company capitalized the entire invoice value including GST in its fixed assets ledger, can the company subsequently file an amended return to claim ITC?",
-          "CGST Act s.16(3) Section : If an auditor discovers that a company capitalized the entire invoice value including GST in its fixed assets ledger, can the company subsequently file an amended return to claim ITC?",
-          "CGST Act s.39(9) Section : If an auditor discovers that a company capitalized the entire invoice value including GST in its fixed assets ledger, can the company subsequently file an amended return to claim ITC?"
+          "Section 16. Eligibility and conditions for taking input tax credit",
+          "Section 39. Furnishing of returns"
         ],
-        "sub_queries_count": 3,
-        "hit_5": 0,
-        "hit_10": 0,
-        "all_gold_10": false,
-        "top_ref": "CGST-RULES-2017#132",
-        "top_section": "40"
+        "sub_queries_count": 2,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
+        "top_ref": "CGST-ACT-2017#80",
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#80",
+          "CGST-ACT-2017#163",
+          "CGST-ACT-2017#77",
+          "CGST-ACT-2017#81",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#158",
+          "CGST-ACT-2017#159",
+          "CGST-ACT-2017#162",
+          "CGST-ACT-2017#161"
+        ]
       },
       "q-0004": {
         "id": "q-0004",
         "category": "single_hop",
         "sub_queries": [
-          "Can a registered person claim ITC on goods that are lost, stolen, destroyed, or given away as free samples?",
-          "CGST Act s.17(5)(h) Section : Can a registered person claim ITC on goods that are lost, stolen, destroyed, or given away as free samples?"
+          "Section 17. Apportionment of credit and blocked credits"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 0,
         "hit_10": 0,
         "all_gold_10": null,
-        "top_ref": "CGST-RULES-2017#222",
-        "top_section": "56"
+        "top_ref": "CGST-RULES-2017#118",
+        "top_section": "36",
+        "top10_refs": [
+          "CGST-RULES-2017#118",
+          "CGST-RULES-2017#222",
+          "CGST-ACT-2017#210",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#96",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#167",
+          "CIRC-170-2022#5",
+          "CGST-RULES-2017#355",
+          "CGST-ACT-2017#459"
+        ]
       },
       "q-0008": {
         "id": "q-0008",
         "category": "single_hop",
         "sub_queries": [
-          "What is the mandatory period within which a recipient must pay the supplier to avoid ITC reversal under the second proviso to Section 16(2)?",
-          "CGST Act s.16(2) Section : What is the mandatory period within which a recipient must pay the supplier to avoid ITC reversal under the second proviso to Section 16(2)?"
+          "Section 16. Eligibility and conditions for taking input tax credit"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#121",
-        "top_section": "37"
+        "top_section": "37",
+        "top10_refs": [
+          "CGST-RULES-2017#121",
+          "CGST-ACT-2017#80",
+          "CGST-RULES-2017#122",
+          "CIRC-193-2023#3",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#405",
+          "CGST-RULES-2017#297",
+          "CGST-ACT-2017#255",
+          "CGST-ACT-2017#250"
+        ]
       },
       "q-0034": {
         "id": "q-0034",
         "category": "single_hop",
         "sub_queries": [
-          "Is ITC admissible on works contract services supplied for construction of an immovable property under Section 17(5)(c)?",
-          "CGST Act s.17(5)(c) Section : Is ITC admissible on works contract services supplied for construction of an immovable property under Section 17(5)(c)?"
+          "Section 17. Apportionment of credit and blocked credits"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#90",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#90",
+          "CGST-ACT-2017#89",
+          "CGST-RULES-2017#142",
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#83",
+          "CGST-RULES-2017#162",
+          "CGST-ACT-2017#408",
+          "CGST-RULES-2017#144",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0051": {
         "id": "q-0051",
         "category": "single_hop",
         "sub_queries": [
-          "What is the monetary limit of tax evasion that makes an offence cognizable and non-bailable under Section 132(5)?",
-          "CGST Act s.132(5) Section : What is the monetary limit of tax evasion that makes an offence cognizable and non-bailable under Section 132(5)?"
+          "Section 132. Punishment for certain offences"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#392",
-        "top_section": "132"
+        "top_section": "132",
+        "top10_refs": [
+          "CGST-ACT-2017#392",
+          "CGST-ACT-2017#391",
+          "CGST-ACT-2017#390",
+          "CGST-ACT-2017#393",
+          "CGST-ACT-2017#370",
+          "CGST-ACT-2017#388",
+          "CGST-ACT-2017#389",
+          "CGST-ACT-2017#371",
+          "CGST-ACT-2017#368",
+          "CGST-ACT-2017#255"
+        ]
       },
       "q-0012": {
         "id": "q-0012",
         "category": "multi_hop",
         "sub_queries": [
-          "Can a company running an authorized motor driving school claim ITC on motor cars purchased for training its students despite Section 17(5)(a)?",
-          "CGST Act s.16(1) Section : Can a company running an authorized motor driving school claim ITC on motor cars purchased for training its students despite Section 17(5)(a)?",
-          "CGST Act s.17(5)(a)(B) Section : Can a company running an authorized motor driving school claim ITC on motor cars purchased for training its students despite Section 17(5)(a)?"
+          "Section 16. Eligibility and conditions for taking input tax credit",
+          "Section 17. Apportionment of credit and blocked credits"
         ],
-        "sub_queries_count": 3,
+        "sub_queries_count": 2,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-ACT-2017#86",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#81",
+          "CGST-ACT-2017#77",
+          "CGST-ACT-2017#85",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#80",
+          "CGST-ACT-2017#83",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#92"
+        ]
       },
       "q-0044": {
         "id": "q-0044",
         "category": "single_hop",
         "sub_queries": [
-          "What is the rate of reduction in capital goods ITC when reversing under Section 18(4) upon opting for composition levy?",
-          "CGST Rules r.44(1)(b) Section : What is the rate of reduction in capital goods ITC when reversing under Section 18(4) upon opting for composition levy?"
+          "Rule 44. Manner of reversal of credit under special circumstances"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#95",
-        "top_section": "18"
+        "top_section": "18",
+        "top10_refs": [
+          "CGST-ACT-2017#95",
+          "CGST-RULES-2017#181",
+          "CGST-RULES-2017#166",
+          "CGST-RULES-2017#183",
+          "CGST-RULES-2017#163",
+          "CGST-RULES-2017#174",
+          "CGST-RULES-2017#182",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#52",
+          "CIRC-170-2022#13"
+        ]
       },
       "q-0069": {
         "id": "q-0069",
         "category": "multi_hop",
         "sub_queries": [
-          "If an e-commerce operator collects TCS under Section 52, when must it be deposited and how is it claimed by the actual supplier?",
-          "CGST Act s.52(3) Section : If an e-commerce operator collects TCS under Section 52, when must it be deposited and how is it claimed by the actual supplier?",
-          "CGST Act s.52(7) Section : If an e-commerce operator collects TCS under Section 52, when must it be deposited and how is it claimed by the actual supplier?"
+          "Section 52. Collection of tax at source"
         ],
-        "sub_queries_count": 3,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-RULES-2017#296",
-        "top_section": "79"
+        "top_section": "79",
+        "top10_refs": [
+          "CGST-RULES-2017#296",
+          "CGST-ACT-2017#199",
+          "CGST-RULES-2017#299",
+          "CGST-RULES-2017#273",
+          "CGST-ACT-2017#203",
+          "CGST-RULES-2017#244",
+          "CGST-RULES-2017#298",
+          "CGST-ACT-2017#201",
+          "CGST-ACT-2017#112",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0074": {
         "id": "q-0074",
         "category": "multi_hop",
         "sub_queries": [
-          "When can an applicant file an appeal before the GST Appellate Tribunal (GSTAT) under Section 112, and what is the required pre-deposit?",
-          "CGST Act s.112(1) Section : When can an applicant file an appeal before the GST Appellate Tribunal (GSTAT) under Section 112, and what is the required pre-deposit?",
-          "CGST Act s.112(8) Section : When can an applicant file an appeal before the GST Appellate Tribunal (GSTAT) under Section 112, and what is the required pre-deposit?"
+          "Section 112. Appeals to Appellate Tribunal"
         ],
-        "sub_queries_count": 3,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-RULES-2017#452",
-        "top_section": "111"
+        "top_section": "111",
+        "top10_refs": [
+          "CGST-RULES-2017#452",
+          "CGST-RULES-2017#449",
+          "CGST-ACT-2017#349",
+          "CGST-RULES-2017#445",
+          "CGST-RULES-2017#443",
+          "CGST-RULES-2017#450",
+          "CGST-ACT-2017#346",
+          "CGST-RULES-2017#444",
+          "CGST-RULES-2017#457",
+          "CGST-RULES-2017#440"
+        ]
       },
       "q-0009": {
         "id": "q-0009",
         "category": "single_hop",
         "sub_queries": [
-          "Under what circumstances is ITC on food and beverages, outdoor catering, and health insurance blocked under Section 17(5)(b)?",
-          "CGST Act s.17(5)(b) Section : Under what circumstances is ITC on food and beverages, outdoor catering, and health insurance blocked under Section 17(5)(b)?"
+          "Section 17. Apportionment of credit and blocked credits"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#87",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#89",
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#83",
+          "CGST-ACT-2017#85",
+          "CIRC-170-2022#9",
+          "CIRC-193-2023#1",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0053": {
         "id": "q-0053",
         "category": "single_hop",
         "sub_queries": [
-          "Can a composition dealer under Section 10 collect tax from the recipient or claim ITC on inward supplies?",
-          "CGST Act s.10(4) Section : Can a composition dealer under Section 10 collect tax from the recipient or claim ITC on inward supplies?"
+          "Section 10. Composition levy"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#153",
-        "top_section": "38"
+        "top_section": "38",
+        "top10_refs": [
+          "CGST-ACT-2017#153",
+          "CGST-ACT-2017#154",
+          "CGST-ACT-2017#50",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#78",
+          "CGST-RULES-2017#117",
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#96",
+          "CGST-ACT-2017#407",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0057": {
         "id": "q-0057",
         "category": "single_hop",
         "sub_queries": [
-          "Is ITC admissible on membership of a club, health, and fitness centre under Section 17(5)(b)(ii)?",
-          "CGST Act s.17(5)(b)(ii) Section : Is ITC admissible on membership of a club, health, and fitness centre under Section 17(5)(b)(ii)?"
+          "Section 17. Apportionment of credit and blocked credits"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#88",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#89",
+          "CGST-RULES-2017#124",
+          "CGST-ACT-2017#86",
+          "CIRC-193-2023#3",
+          "CGST-ACT-2017#83",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#92",
+          "CGST-ACT-2017#94",
+          "CGST-RULES-2017#140"
+        ]
       },
       "q-0073": {
         "id": "q-0073",
         "category": "multi_hop",
         "sub_queries": [
-          "Can input tax credit be availed on transit insurance and warranty services purchased alongside a commercial truck?",
-          "CGST Act s.16(1) Section : Can input tax credit be availed on transit insurance and warranty services purchased alongside a commercial truck?",
-          "CGST Act s.17(5)(ab) Section : Can input tax credit be availed on transit insurance and warranty services purchased alongside a commercial truck?"
+          "Section 16. Eligibility and conditions for taking input tax credit",
+          "Section 17. Apportionment of credit and blocked credits"
         ],
-        "sub_queries_count": 3,
+        "sub_queries_count": 2,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-ACT-2017#80",
-        "top_section": "16"
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#80",
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#85",
+          "CGST-ACT-2017#77",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#81",
+          "CGST-ACT-2017#83",
+          "CGST-ACT-2017#92"
+        ]
       },
       "q-0026": {
         "id": "q-0026",
         "category": "single_hop",
         "sub_queries": [
-          "What are the four fundamental conditions stipulated under Section 16(2) for claiming ITC?",
-          "CGST Act s.16(2) Section : What are the four fundamental conditions stipulated under Section 16(2) for claiming ITC?"
+          "Section 16. Eligibility and conditions for taking input tax credit"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#81",
-        "top_section": "16"
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#81",
+          "CGST-ACT-2017#77",
+          "CGST-ACT-2017#78",
+          "CGST-ACT-2017#80",
+          "CGST-RULES-2017#117",
+          "CGST-ACT-2017#79",
+          "CGST-RULES-2017#131",
+          "CGST-RULES-2017#132",
+          "CGST-ACT-2017#92",
+          "CGST-RULES-2017#134"
+        ]
       },
       "q-0048": {
         "id": "q-0048",
         "category": "single_hop",
         "sub_queries": [
-          "Under what section is a supplier entitled to claim refund on account of inverted duty structure?",
-          "CGST Act s.54(3)(ii) Section : Under what section is a supplier entitled to claim refund on account of inverted duty structure?"
+          "Section 54. Refund of tax"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#365",
-        "top_section": "89"
+        "top_section": "89",
+        "top10_refs": [
+          "CGST-RULES-2017#365",
+          "CGST-ACT-2017#210",
+          "CGST-ACT-2017#174",
+          "CGST-RULES-2017#351",
+          "CGST-ACT-2017#425",
+          "CGST-RULES-2017#291",
+          "CGST-ACT-2017#204",
+          "CGST-RULES-2017#364",
+          "CGST-ACT-2017#151",
+          "CGST-RULES-2017#91"
+        ]
       },
       "q-0045": {
         "id": "q-0045",
         "category": "single_hop",
         "sub_queries": [
-          "What is the statutory time limit for rectification of errors in GSTR-1 under the proviso to Section 37(3)?",
-          "CGST Act s.37(3) Section : What is the statutory time limit for rectification of errors in GSTR-1 under the proviso to Section 37(3)?"
+          "Section 37. Furnishing details of outward supplies"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 0,
         "hit_10": 0,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#257",
-        "top_section": "61"
+        "top_section": "61",
+        "top10_refs": [
+          "CGST-RULES-2017#257",
+          "CGST-RULES-2017#91",
+          "CGST-ACT-2017#470",
+          "CGST-RULES-2017#294",
+          "CGST-ACT-2017#469",
+          "CGST-ACT-2017#309",
+          "CGST-RULES-2017#370",
+          "CGST-RULES-2017#283",
+          "CGST-RULES-2017#276",
+          "CGST-RULES-2017#293"
+        ]
       },
       "q-0054": {
         "id": "q-0054",
         "category": "single_hop",
         "sub_queries": [
-          "What is the time limit for payment of pre-deposit for filing an appeal before the Appellate Authority under Section 107(6)?",
-          "CGST Act s.107(6) Section : What is the time limit for payment of pre-deposit for filing an appeal before the Appellate Authority under Section 107(6)?"
+          "Section 107. Appeals to Appellate Authority"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#315",
-        "top_section": "107"
+        "top_section": "107",
+        "top10_refs": [
+          "CGST-ACT-2017#315",
+          "CGST-ACT-2017#316",
+          "CGST-ACT-2017#307",
+          "CGST-ACT-2017#349",
+          "CGST-ACT-2017#314",
+          "CGST-RULES-2017#443",
+          "CGST-RULES-2017#440",
+          "CGST-ACT-2017#346",
+          "CGST-ACT-2017#318",
+          "CGST-ACT-2017#355"
+        ]
       },
       "q-0072": {
         "id": "q-0072",
         "category": "multi_hop",
         "sub_queries": [
-          "What is the procedure for self-assessing tax liability on inward supplies subject to Reverse Charge Mechanism (RCM) under Section 9(3)?",
-          "CGST Act s.9(3) Section : What is the procedure for self-assessing tax liability on inward supplies subject to Reverse Charge Mechanism (RCM) under Section 9(3)?",
-          "CGST Act s.31(3)(f) Section : What is the procedure for self-assessing tax liability on inward supplies subject to Reverse Charge Mechanism (RCM) under Section 9(3)?",
-          "CGST Rules r.46 Section : What is the procedure for self-assessing tax liability on inward supplies subject to Reverse Charge Mechanism (RCM) under Section 9(3)?"
+          "Section 9. Levy and collection",
+          "Section 31. Tax invoice",
+          "Rule 46. Tax invoice"
         ],
-        "sub_queries_count": 4,
+        "sub_queries_count": 3,
         "hit_5": 1,
         "hit_10": 1,
-        "all_gold_10": false,
+        "all_gold_10": true,
         "top_ref": "CGST-ACT-2017#45",
-        "top_section": "9"
+        "top_section": "9",
+        "top10_refs": [
+          "CGST-ACT-2017#45",
+          "CGST-ACT-2017#44",
+          "CGST-ACT-2017#132",
+          "CGST-RULES-2017#190",
+          "CGST-ACT-2017#54",
+          "CGST-ACT-2017#133",
+          "CGST-RULES-2017#195",
+          "CGST-RULES-2017#213",
+          "CGST-ACT-2017#134",
+          "CGST-ACT-2017#472"
+        ]
       },
       "q-0071": {
         "id": "q-0071",
         "category": "multi_hop",
         "sub_queries": [
-          "If goods sent on approval for sale or return are neither approved nor returned within six months, what are the invoicing and tax liability consequences?",
-          "CGST Act s.31(7) Section : If goods sent on approval for sale or return are neither approved nor returned within six months, what are the invoicing and tax liability consequences?",
-          "CGST Act s.12(2) Section : If goods sent on approval for sale or return are neither approved nor returned within six months, what are the invoicing and tax liability consequences?"
+          "Section 31. Tax invoice",
+          "Section 12. Time of Supply of Goods"
         ],
-        "sub_queries_count": 3,
+        "sub_queries_count": 2,
         "hit_5": 1,
         "hit_10": 1,
-        "all_gold_10": false,
-        "top_ref": "CGST-ACT-2017#437",
-        "top_section": "142"
+        "all_gold_10": true,
+        "top_ref": "CGST-ACT-2017#132",
+        "top_section": "31",
+        "top10_refs": [
+          "CGST-ACT-2017#132",
+          "CGST-ACT-2017#134",
+          "CGST-ACT-2017#62",
+          "CGST-ACT-2017#59",
+          "CGST-ACT-2017#61",
+          "CGST-ACT-2017#60",
+          "CGST-ACT-2017#67",
+          "CGST-ACT-2017#20",
+          "CGST-ACT-2017#133",
+          "CGST-ACT-2017#136"
+        ]
       },
       "q-0041": {
         "id": "q-0041",
         "category": "single_hop",
         "sub_queries": [
-          "What is the penalty under Section 129 for transporting goods in contravention of GST provisions when the owner comes forward?",
-          "CGST Act s.129(1)(a) Section : What is the penalty under Section 129 for transporting goods in contravention of GST provisions when the owner comes forward?"
+          "Section 129. Detention, seizure and release of goods and conveyances in transit"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#380",
-        "top_section": "129"
+        "top_section": "129",
+        "top10_refs": [
+          "CGST-ACT-2017#380",
+          "CGST-ACT-2017#381",
+          "CGST-ACT-2017#383",
+          "CGST-ACT-2017#384",
+          "CGST-ACT-2017#372",
+          "CGST-ACT-2017#382",
+          "CGST-ACT-2017#375",
+          "CGST-ACT-2017#371",
+          "CGST-ACT-2017#206",
+          "CGST-RULES-2017#403"
+        ]
       },
       "q-0042": {
         "id": "q-0042",
         "category": "single_hop",
         "sub_queries": [
-          "What is the order of utilization of ITC against output tax liability under Section 49(5)?",
-          "CGST Act s.49(5) Section : What is the order of utilization of ITC against output tax liability under Section 49(5)?",
-          "CGST Act s.49A Section : What is the order of utilization of ITC against output tax liability under Section 49(5)?"
+          "Section 49. Payment of tax, interest, penalty and other amounts",
+          "Section 49A. Utilisation of input tax credit subject to certain conditions"
         ],
-        "sub_queries_count": 3,
+        "sub_queries_count": 2,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#192",
-        "top_section": "49B"
+        "top_section": "49B",
+        "top10_refs": [
+          "CGST-ACT-2017#192",
+          "CGST-ACT-2017#191",
+          "CGST-ACT-2017#207",
+          "CGST-ACT-2017#186",
+          "CGST-ACT-2017#185",
+          "CGST-ACT-2017#77",
+          "CGST-ACT-2017#187",
+          "CGST-ACT-2017#188",
+          "CGST-ACT-2017#184",
+          "CGST-ACT-2017#189"
+        ]
       },
       "q-0049": {
         "id": "q-0049",
         "category": "single_hop",
         "sub_queries": [
-          "Can a banking company opt for an alternative method of claiming ITC under Section 17(4)?",
-          "CGST Act s.17(4) Section : Can a banking company opt for an alternative method of claiming ITC under Section 17(4)?"
+          "Section 17. Apportionment of credit and blocked credits"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#85",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#85",
+          "CGST-RULES-2017#124",
+          "CGST-ACT-2017#95",
+          "CGST-RULES-2017#132",
+          "CIRC-170-2022#9",
+          "CGST-RULES-2017#123",
+          "CGST-RULES-2017#119",
+          "CIRC-193-2023#3",
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#86"
+        ]
       },
       "q-0050": {
         "id": "q-0050",
         "category": "single_hop",
         "sub_queries": [
-          "What is the penalty for non-issuance of e-invoice by a taxpayer mandated under Rule 48(4)?",
-          "CGST Act s.122(1)(i) Section : What is the penalty for non-issuance of e-invoice by a taxpayer mandated under Rule 48(4)?",
-          "CGST Rules r.48(5) Section : What is the penalty for non-issuance of e-invoice by a taxpayer mandated under Rule 48(4)?"
+          "Section 122. Penalty for certain offences",
+          "Rule 48. Manner of issuing invoice"
         ],
-        "sub_queries_count": 3,
+        "sub_queries_count": 2,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#198",
-        "top_section": "48"
+        "top_section": "48",
+        "top10_refs": [
+          "CGST-RULES-2017#198",
+          "CGST-RULES-2017#191",
+          "CGST-ACT-2017#367",
+          "CGST-RULES-2017#213",
+          "CGST-RULES-2017#195",
+          "CGST-RULES-2017#197",
+          "CGST-ACT-2017#371",
+          "CGST-ACT-2017#370",
+          "CGST-ACT-2017#369",
+          "CGST-ACT-2017#372"
+        ]
       },
       "q-0061": {
         "id": "q-0061",
         "category": "multi_hop",
         "sub_queries": [
-          "Can a taxpayer who opted for the composition scheme under Section 10 claim ITC on inputs when switching back to regular tax under Section 18(1)(c)?",
-          "CGST Act s.10 Section : Can a taxpayer who opted for the composition scheme under Section 10 claim ITC on inputs when switching back to regular tax under Section 18(1)(c)?",
-          "CGST Act s.18(1)(c) Section : Can a taxpayer who opted for the composition scheme under Section 10 claim ITC on inputs when switching back to regular tax under Section 18(1)(c)?",
-          "CGST Rules r.40 Section : Can a taxpayer who opted for the composition scheme under Section 10 claim ITC on inputs when switching back to regular tax under Section 18(1)(c)?"
+          "Section 10. Composition levy",
+          "Section 18. Availability of credit in special circumstances",
+          "Rule 40. Manner of claiming credit in special circumstances"
         ],
-        "sub_queries_count": 4,
+        "sub_queries_count": 3,
         "hit_5": 1,
         "hit_10": 1,
-        "all_gold_10": false,
-        "top_ref": "CGST-ACT-2017#405",
-        "top_section": "140"
+        "all_gold_10": true,
+        "top_ref": "CGST-ACT-2017#95",
+        "top_section": "18",
+        "top10_refs": [
+          "CGST-ACT-2017#95",
+          "CGST-ACT-2017#53",
+          "CGST-ACT-2017#54",
+          "CGST-RULES-2017#132",
+          "CGST-ACT-2017#92",
+          "CGST-RULES-2017#131",
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#49",
+          "CGST-RULES-2017#134",
+          "CGST-ACT-2017#102"
+        ]
       },
       "q-0078": {
         "id": "q-0078",
         "category": "multi_hop",
         "sub_queries": [
-          "What is the consequence on input tax credit when a taxable person sells an entire business as a going concern (slump sale) under Section 18(3)?",
-          "CGST Act s.18(3) Section : What is the consequence on input tax credit when a taxable person sells an entire business as a going concern (slump sale) under Section 18(3)?",
-          "CGST Rules r.41 Section : What is the consequence on input tax credit when a taxable person sells an entire business as a going concern (slump sale) under Section 18(3)?"
+          "Section 18. Availability of credit in special circumstances",
+          "Rule 41. Transfer of credit on sale, merger, amalgamation, lease or transfer of a business"
         ],
-        "sub_queries_count": 3,
+        "sub_queries_count": 2,
         "hit_5": 1,
         "hit_10": 1,
-        "all_gold_10": false,
+        "all_gold_10": true,
         "top_ref": "CGST-ACT-2017#94",
-        "top_section": "18"
+        "top_section": "18",
+        "top10_refs": [
+          "CGST-ACT-2017#94",
+          "CGST-ACT-2017#93",
+          "CGST-ACT-2017#95",
+          "CGST-RULES-2017#136",
+          "CGST-ACT-2017#92",
+          "CGST-RULES-2017#139",
+          "CGST-RULES-2017#140",
+          "CGST-RULES-2017#138",
+          "CGST-ACT-2017#101",
+          "CGST-RULES-2017#137"
+        ]
       },
       "q-0077": {
         "id": "q-0077",
         "category": "single_hop",
         "sub_queries": [
-          "Under what statutory provisions can a registered person apply for rectification of an apparent mistake in an assessment order passed under Section 161?",
-          "CGST Act s.161 Section : Under what statutory provisions can a registered person apply for rectification of an apparent mistake in an assessment order passed under Section 161?"
+          "Section 161. Rectification of errors apparent on the face of record"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#469",
-        "top_section": "161"
+        "top_section": "161",
+        "top10_refs": [
+          "CGST-ACT-2017#469",
+          "CGST-ACT-2017#470",
+          "CGST-ACT-2017#309",
+          "CGST-ACT-2017#468",
+          "CGST-ACT-2017#230",
+          "CGST-ACT-2017#352",
+          "CGST-ACT-2017#229",
+          "CGST-ACT-2017#228",
+          "CGST-RULES-2017#317",
+          "CGST-ACT-2017#283"
+        ]
       },
       "q-0028": {
         "id": "q-0028",
         "category": "single_hop",
         "sub_queries": [
-          "Under Section 24 of the CGST Act, who is required to register compulsorily irrespective of aggregate turnover?",
-          "CGST Act s.24 Section : Under Section 24 of the CGST Act, who is required to register compulsorily irrespective of aggregate turnover?"
+          "Section 24. Compulsory registration in certain cases"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#111",
-        "top_section": "24"
+        "top_section": "24",
+        "top10_refs": [
+          "CGST-ACT-2017#111",
+          "CGST-ACT-2017#527",
+          "CGST-ACT-2017#105",
+          "CGST-ACT-2017#55",
+          "CGST-ACT-2017#544",
+          "CGST-ACT-2017#47",
+          "CIRC-170-2022#1",
+          "CGST-ACT-2017#108",
+          "CGST-ACT-2017#5",
+          "CGST-RULES-2017#496"
+        ]
       },
       "q-0046": {
         "id": "q-0046",
         "category": "single_hop",
         "sub_queries": [
-          "What is the statutory deadline for claiming refund of unutilized ITC under Section 54(1)?",
-          "CGST Act s.54(1) Section : What is the statutory deadline for claiming refund of unutilized ITC under Section 54(1)?"
+          "Section 54. Refund of tax"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#210",
-        "top_section": "54"
+        "top_section": "54",
+        "top10_refs": [
+          "CGST-ACT-2017#210",
+          "CGST-ACT-2017#209",
+          "CGST-ACT-2017#212",
+          "CGST-ACT-2017#213",
+          "CGST-ACT-2017#218",
+          "CGST-ACT-2017#220",
+          "CGST-ACT-2017#216",
+          "CGST-ACT-2017#221",
+          "CGST-RULES-2017#355",
+          "CGST-ACT-2017#214"
+        ]
       },
       "q-0067": {
         "id": "q-0067",
         "category": "multi_hop",
         "sub_queries": [
-          "What happens if a registered person files an application for revocation of cancellation of registration under Section 30 after the 30-day period has expired?",
-          "CGST Act s.30 Section : What happens if a registered person files an application for revocation of cancellation of registration under Section 30 after the 30-day period has expired?",
-          "CGST Rules r.23 Section : What happens if a registered person files an application for revocation of cancellation of registration under Section 30 after the 30-day period has expired?"
+          "Section 30. Revocation of cancellation of registration",
+          "Rule 23. Revocation of cancellation of registration"
         ],
-        "sub_queries_count": 3,
+        "sub_queries_count": 2,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-RULES-2017#79",
-        "top_section": "23"
+        "top_section": "23",
+        "top10_refs": [
+          "CGST-RULES-2017#79",
+          "CGST-ACT-2017#130",
+          "CGST-ACT-2017#131",
+          "CGST-RULES-2017#82",
+          "CGST-RULES-2017#88",
+          "CGST-ACT-2017#125",
+          "CGST-RULES-2017#87",
+          "CGST-RULES-2017#75",
+          "CGST-RULES-2017#94",
+          "CGST-RULES-2017#86"
+        ]
       },
       "q-0013": {
         "id": "q-0013",
         "category": "multi_hop",
         "sub_queries": [
-          "If a buyer fails to pay a supplier within 180 days, how is the ITC reversed, and can it be reclaimed upon later payment without time-limit restrictions under Section 16(4)?",
-          "CGST Act s.16(2) Section : If a buyer fails to pay a supplier within 180 days, how is the ITC reversed, and can it be reclaimed upon later payment without time-limit restrictions under Section 16(4)?",
-          "CGST Rules r.37 Section : If a buyer fails to pay a supplier within 180 days, how is the ITC reversed, and can it be reclaimed upon later payment without time-limit restrictions under Section 16(4)?",
-          "CGST Act s.16(4) Section : If a buyer fails to pay a supplier within 180 days, how is the ITC reversed, and can it be reclaimed upon later payment without time-limit restrictions under Section 16(4)?"
+          "Section 16. Eligibility and conditions for taking input tax credit",
+          "Rule 37. Reversal of input tax credit in the case of non-payment of consideration"
         ],
-        "sub_queries_count": 4,
+        "sub_queries_count": 2,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": true,
         "top_ref": "CGST-ACT-2017#80",
-        "top_section": "16"
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#80",
+          "CGST-RULES-2017#121",
+          "CGST-ACT-2017#415",
+          "CGST-RULES-2017#122",
+          "CGST-ACT-2017#79",
+          "CGST-RULES-2017#181",
+          "CGST-ACT-2017#78",
+          "CGST-RULES-2017#182",
+          "CGST-ACT-2017#77",
+          "CGST-ACT-2017#81"
+        ]
       },
       "q-0055": {
         "id": "q-0055",
         "category": "single_hop",
         "sub_queries": [
-          "What is the consequence of non-filing of GSTR-1 on the e-way bill generation portal under Rule 138E?",
-          "CGST Rules r.138E Section : What is the consequence of non-filing of GSTR-1 on the e-way bill generation portal under Rule 138E?"
+          "Rule 138E. Restriction on furnishing of information in PART A of FORM GST EWB-01"
         ],
-        "sub_queries_count": 2,
-        "hit_5": 1,
+        "sub_queries_count": 1,
+        "hit_5": 0,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#548",
-        "top_section": "138"
+        "top_section": "138",
+        "top10_refs": [
+          "CGST-RULES-2017#548",
+          "CGST-RULES-2017#510",
+          "CGST-RULES-2017#531",
+          "CGST-RULES-2017#544",
+          "CGST-RULES-2017#530",
+          "CGST-RULES-2017#571",
+          "CGST-RULES-2017#547",
+          "CGST-RULES-2017#535",
+          "CGST-RULES-2017#509",
+          "CGST-RULES-2017#570"
+        ]
       },
       "q-0043": {
         "id": "q-0043",
         "category": "single_hop",
         "sub_queries": [
-          "What does Section 18(1)(a) allow regarding ITC for a person who applies for GST registration within 30 days of becoming liable?",
-          "CGST Act s.18(1)(a) Section : What does Section 18(1)(a) allow regarding ITC for a person who applies for GST registration within 30 days of becoming liable?"
+          "Section 18. Availability of credit in special circumstances"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#92",
-        "top_section": "18"
+        "top_section": "18",
+        "top10_refs": [
+          "CGST-ACT-2017#92",
+          "CGST-RULES-2017#132",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#94",
+          "CIRC-193-2023#3",
+          "CIRC-193-2023#2",
+          "CIRC-193-2023#8",
+          "CGST-RULES-2017#460",
+          "CGST-RULES-2017#68",
+          "CGST-RULES-2017#326"
+        ]
       },
       "q-0029": {
         "id": "q-0029",
         "category": "single_hop",
         "sub_queries": [
-          "What is the maximum time limit for issuing a credit note under Section 34(2) of the CGST Act?",
-          "CGST Act s.34(2) Section : What is the maximum time limit for issuing a credit note under Section 34(2) of the CGST Act?"
+          "Section 34. Credit and debit notes"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#143",
-        "top_section": "34"
+        "top_section": "34",
+        "top10_refs": [
+          "CGST-ACT-2017#143",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#142",
+          "CIRC-193-2023#7",
+          "CIRC-193-2023#4",
+          "CGST-ACT-2017#527",
+          "CGST-ACT-2017#427",
+          "CGST-ACT-2017#179",
+          "CGST-ACT-2017#92",
+          "CGST-ACT-2017#509"
+        ]
       },
       "q-0037": {
         "id": "q-0037",
         "category": "single_hop",
         "sub_queries": [
-          "Can ITC be claimed on goods or services used for personal consumption under Section 17(5)(g)?",
-          "CGST Act s.17(5)(g) Section : Can ITC be claimed on goods or services used for personal consumption under Section 17(5)(g)?"
+          "Section 17. Apportionment of credit and blocked credits"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#83",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#83",
+          "CGST-ACT-2017#88",
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#85",
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#89",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#167",
+          "CGST-ACT-2017#46"
+        ]
       },
       "q-0052": {
         "id": "q-0052",
         "category": "single_hop",
         "sub_queries": [
-          "How long must books of account and tax records be preserved under Section 36 of the CGST Act?",
-          "CGST Act s.36 Section : How long must books of account and tax records be preserved under Section 36 of the CGST Act?"
+          "Section 36. Period of retention of accounts"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#147",
-        "top_section": "36"
+        "top_section": "36",
+        "top10_refs": [
+          "CGST-ACT-2017#147",
+          "CGST-ACT-2017#148",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#527",
+          "CGST-RULES-2017#224",
+          "CGST-RULES-2017#223",
+          "CGST-ACT-2017#507",
+          "CGST-ACT-2017#532",
+          "CGST-RULES-2017#232",
+          "CGST-ACT-2017#163"
+        ]
       },
       "q-0062": {
         "id": "q-0062",
         "category": "multi_hop",
         "sub_queries": [
-          "How do Rule 42 and Rule 43 operate to apportion input tax credit between taxable supplies, exempt supplies, and personal use?",
-          "CGST Act s.17(2) Section : How do Rule 42 and Rule 43 operate to apportion input tax credit between taxable supplies, exempt supplies, and personal use?",
-          "CGST Rules r.42 Section : How do Rule 42 and Rule 43 operate to apportion input tax credit between taxable supplies, exempt supplies, and personal use?",
-          "CGST Rules r.43 Section : How do Rule 42 and Rule 43 operate to apportion input tax credit between taxable supplies, exempt supplies, and personal use?"
-        ],
-        "sub_queries_count": 4,
-        "hit_5": 1,
-        "hit_10": 1,
-        "all_gold_10": false,
-        "top_ref": "CGST-RULES-2017#148",
-        "top_section": "42"
-      },
-      "q-0010": {
-        "id": "q-0010",
-        "category": "single_hop",
-        "sub_queries": [
-          "What is the consequence under Section 16(3) if a taxpayer claims depreciation on the GST component of capital goods under the Income Tax Act?",
-          "CGST Act s.16(3) Section : What is the consequence under Section 16(3) if a taxpayer claims depreciation on the GST component of capital goods under the Income Tax Act?"
-        ],
-        "sub_queries_count": 2,
-        "hit_5": 1,
-        "hit_10": 1,
-        "all_gold_10": null,
-        "top_ref": "CGST-ACT-2017#81",
-        "top_section": "16"
-      },
-      "q-0058": {
-        "id": "q-0058",
-        "category": "single_hop",
-        "sub_queries": [
-          "Under what conditions can credit of central tax be distributed by an ISD located in one state to a recipient branch in another state?",
-          "CGST Act s.20(2) Section : Under what conditions can credit of central tax be distributed by an ISD located in one state to a recipient branch in another state?",
-          "CGST Rules r.39 Section : Under what conditions can credit of central tax be distributed by an ISD located in one state to a recipient branch in another state?"
-        ],
-        "sub_queries_count": 3,
-        "hit_5": 1,
-        "hit_10": 1,
-        "all_gold_10": null,
-        "top_ref": "CGST-RULES-2017#127",
-        "top_section": "39"
-      },
-      "q-0030": {
-        "id": "q-0030",
-        "category": "single_hop",
-        "sub_queries": [
-          "What is the penalty under Section 122(1) for collecting GST but failing to deposit it with the government beyond three months?",
-          "CGST Act s.122(1) Section : What is the penalty under Section 122(1) for collecting GST but failing to deposit it with the government beyond three months?"
-        ],
-        "sub_queries_count": 2,
-        "hit_5": 1,
-        "hit_10": 1,
-        "all_gold_10": null,
-        "top_ref": "CGST-ACT-2017#367",
-        "top_section": "122"
-      },
-      "q-0065": {
-        "id": "q-0065",
-        "category": "multi_hop",
-        "sub_queries": [
-          "If a taxpayer receives a demand notice under Section 73, what are the reductions in penalty if tax and interest are paid within 30 days?",
-          "CGST Act s.73(5) Section : If a taxpayer receives a demand notice under Section 73, what are the reductions in penalty if tax and interest are paid within 30 days?",
-          "CGST Act s.73(8) Section : If a taxpayer receives a demand notice under Section 73, what are the reductions in penalty if tax and interest are paid within 30 days?"
+          "Section 17. Apportionment of credit and blocked credits",
+          "Rule 42. Manner of determination of input tax credit in respect of inputs or input services and reversal thereof",
+          "Rule 43. Manner of determination of input tax credit in respect of capital goods and reversal thereof in certain cases"
         ],
         "sub_queries_count": 3,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": true,
+        "top_ref": "CGST-RULES-2017#148",
+        "top_section": "42",
+        "top10_refs": [
+          "CGST-RULES-2017#148",
+          "CGST-RULES-2017#141",
+          "CGST-RULES-2017#160",
+          "CGST-ACT-2017#83",
+          "CGST-RULES-2017#174",
+          "CGST-RULES-2017#163",
+          "CGST-RULES-2017#151",
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#85",
+          "CGST-ACT-2017#87"
+        ]
+      },
+      "q-0010": {
+        "id": "q-0010",
+        "category": "single_hop",
+        "sub_queries": [
+          "Section 16. Eligibility and conditions for taking input tax credit"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#81",
+        "top_section": "16",
+        "top10_refs": [
+          "CGST-ACT-2017#81",
+          "CGST-RULES-2017#287",
+          "CGST-ACT-2017#79",
+          "CGST-ACT-2017#78",
+          "CGST-RULES-2017#294",
+          "CGST-ACT-2017#438",
+          "CGST-ACT-2017#52",
+          "CGST-RULES-2017#299",
+          "CGST-ACT-2017#265",
+          "CGST-ACT-2017#272"
+        ]
+      },
+      "q-0058": {
+        "id": "q-0058",
+        "category": "single_hop",
+        "sub_queries": [
+          "Section 20. Manner of distribution of credit by Input Service Distributor",
+          "Rule 39. Procedure for distribution of input tax credit by Input Service Distributor"
+        ],
+        "sub_queries_count": 2,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-RULES-2017#127",
+        "top_section": "39",
+        "top10_refs": [
+          "CGST-RULES-2017#127",
+          "CGST-ACT-2017#101",
+          "CGST-RULES-2017#125",
+          "CGST-RULES-2017#126",
+          "CGST-ACT-2017#100",
+          "CGST-RULES-2017#128",
+          "CGST-ACT-2017#102",
+          "CGST-RULES-2017#129",
+          "CGST-RULES-2017#130",
+          "CGST-ACT-2017#103"
+        ]
+      },
+      "q-0030": {
+        "id": "q-0030",
+        "category": "single_hop",
+        "sub_queries": [
+          "Section 122. Penalty for certain offences"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": null,
+        "top_ref": "CGST-ACT-2017#367",
+        "top_section": "122",
+        "top10_refs": [
+          "CGST-ACT-2017#367",
+          "CGST-ACT-2017#368",
+          "CGST-ACT-2017#370",
+          "CGST-ACT-2017#206",
+          "CGST-ACT-2017#371",
+          "CGST-ACT-2017#372",
+          "CGST-ACT-2017#391",
+          "CGST-ACT-2017#527",
+          "CGST-ACT-2017#253",
+          "CIRC-193-2023#6"
+        ]
+      },
+      "q-0065": {
+        "id": "q-0065",
+        "category": "multi_hop",
+        "sub_queries": [
+          "Section 73. Determination of tax not paid or short paid or erroneously refunded or input tax credit wrongly availed or utilised for any reason other than fraud or any willful-misstatement or suppression of facts"
+        ],
+        "sub_queries_count": 1,
+        "hit_5": 1,
+        "hit_10": 1,
+        "all_gold_10": true,
         "top_ref": "CGST-RULES-2017#584",
-        "top_section": "142"
+        "top_section": "142",
+        "top10_refs": [
+          "CGST-RULES-2017#584",
+          "CGST-ACT-2017#253",
+          "CGST-ACT-2017#258",
+          "CGST-ACT-2017#259",
+          "CGST-ACT-2017#254",
+          "CGST-ACT-2017#252",
+          "CGST-ACT-2017#194",
+          "CGST-ACT-2017#274",
+          "CGST-ACT-2017#250",
+          "CGST-ACT-2017#265"
+        ]
       },
       "q-0006": {
         "id": "q-0006",
         "category": "single_hop",
         "sub_queries": [
-          "What is the statutory interest rate charged under Section 50(1) of the CGST Act for delayed payment of output tax?",
-          "CGST Act s.50(1) Section : What is the statutory interest rate charged under Section 50(1) of the CGST Act for delayed payment of output tax?"
+          "Section 50. Interest on delayed payment of tax"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#194",
-        "top_section": "50"
+        "top_section": "50",
+        "top10_refs": [
+          "CGST-ACT-2017#194",
+          "CGST-ACT-2017#193",
+          "CIRC-193-2023#1",
+          "CGST-ACT-2017#220",
+          "CGST-RULES-2017#384",
+          "CIRC-193-2023#7",
+          "CGST-ACT-2017#190",
+          "CGST-RULES-2017#0",
+          "CIRC-193-2023#4",
+          "CGST-ACT-2017#85"
+        ]
       },
       "q-0027": {
         "id": "q-0027",
         "category": "single_hop",
         "sub_queries": [
-          "What is the threshold limit of aggregate turnover for mandatory registration for a supplier engaged exclusively in supply of goods under Section 22?",
-          "CGST Act s.22 Section : What is the threshold limit of aggregate turnover for mandatory registration for a supplier engaged exclusively in supply of goods under Section 22?"
+          "Section 22. Persons liable for registration"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#106",
-        "top_section": "22"
+        "top_section": "22",
+        "top10_refs": [
+          "CGST-ACT-2017#106",
+          "CGST-ACT-2017#105",
+          "CGST-ACT-2017#108",
+          "CGST-ACT-2017#47",
+          "CGST-ACT-2017#52",
+          "CGST-ACT-2017#48",
+          "CGST-ACT-2017#111",
+          "CGST-ACT-2017#55",
+          "CGST-RULES-2017#25",
+          "CGST-ACT-2017#50"
+        ]
       },
       "q-0035": {
         "id": "q-0035",
         "category": "single_hop",
         "sub_queries": [
-          "What is the statutory definition of 'plant and machinery' in the Explanation to Section 17 of the CGST Act?",
-          "CGST Act s.17 Section : What is the statutory definition of 'plant and machinery' in the Explanation to Section 17 of the CGST Act?"
+          "Section 17. Apportionment of credit and blocked credits"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#91",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#91",
+          "CGST-RULES-2017#187",
+          "CGST-ACT-2017#89",
+          "CGST-ACT-2017#90",
+          "CGST-ACT-2017#96",
+          "CGST-ACT-2017#2",
+          "CGST-ACT-2017#10",
+          "CGST-ACT-2017#44",
+          "CGST-ACT-2017#99",
+          "CGST-ACT-2017#5"
+        ]
       },
       "q-0039": {
         "id": "q-0039",
         "category": "single_hop",
         "sub_queries": [
-          "What are the requirements for an Input Service Distributor (ISD) to distribute credit under Section 20?",
-          "CGST Act s.20 Section : What are the requirements for an Input Service Distributor (ISD) to distribute credit under Section 20?"
+          "Section 20. Manner of distribution of credit by Input Service Distributor"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#101",
-        "top_section": "20"
+        "top_section": "20",
+        "top10_refs": [
+          "CGST-ACT-2017#101",
+          "CGST-ACT-2017#100",
+          "CGST-ACT-2017#102",
+          "CGST-RULES-2017#125",
+          "CGST-RULES-2017#130",
+          "CGST-RULES-2017#117",
+          "CGST-RULES-2017#128",
+          "CGST-ACT-2017#412",
+          "CGST-ACT-2017#18",
+          "CGST-RULES-2017#127"
+        ]
       },
       "q-0032": {
         "id": "q-0032",
         "category": "single_hop",
         "sub_queries": [
-          "Under Rule 86A, under what conditions can a Commissioner or authorized officer block the Electronic Credit Ledger?",
-          "CGST Rules r.86A Section : Under Rule 86A, under what conditions can a Commissioner or authorized officer block the Electronic Credit Ledger?"
+          "Rule 86A. Conditions of use of amount available in electronic credit ledger"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#333",
-        "top_section": "86A"
+        "top_section": "86A",
+        "top10_refs": [
+          "CGST-RULES-2017#333",
+          "CGST-RULES-2017#331",
+          "CGST-RULES-2017#332",
+          "CGST-RULES-2017#330",
+          "CGST-RULES-2017#329",
+          "CGST-RULES-2017#335",
+          "CGST-RULES-2017#334",
+          "CGST-RULES-2017#339",
+          "CGST-RULES-2017#525",
+          "CGST-RULES-2017#572"
+        ]
       },
       "q-0031": {
         "id": "q-0031",
         "category": "single_hop",
         "sub_queries": [
-          "What does Rule 86B of the CGST Rules restrict regarding the use of Electronic Credit Ledger for tax discharge?",
-          "CGST Rules r.86B Section : What does Rule 86B of the CGST Rules restrict regarding the use of Electronic Credit Ledger for tax discharge?"
+          "Rule 86B. Restrictions on use of amount available in electronic credit ledger"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#334",
-        "top_section": "86B"
+        "top_section": "86B",
+        "top10_refs": [
+          "CGST-RULES-2017#334",
+          "CGST-RULES-2017#335",
+          "CGST-RULES-2017#329",
+          "CGST-RULES-2017#332",
+          "CGST-RULES-2017#333",
+          "CGST-RULES-2017#331",
+          "CGST-RULES-2017#336",
+          "CGST-RULES-2017#330",
+          "CIRC-193-2023#1",
+          "CGST-RULES-2017#337"
+        ]
       },
       "q-0068": {
         "id": "q-0068",
         "category": "multi_hop",
         "sub_queries": [
-          "How is the net ITC defined in the formula for calculating refund under the Inverted Duty Structure in Rule 89(5)?",
-          "CGST Rules r.89(5) Section : How is the net ITC defined in the formula for calculating refund under the Inverted Duty Structure in Rule 89(5)?",
-          "CGST Act s.54(3)(ii) Section : How is the net ITC defined in the formula for calculating refund under the Inverted Duty Structure in Rule 89(5)?"
+          "Rule 89. Application for refund of tax, interest, penalty, fees or any other amount",
+          "Section 54. Refund of tax"
         ],
-        "sub_queries_count": 3,
+        "sub_queries_count": 2,
         "hit_5": 1,
         "hit_10": 1,
-        "all_gold_10": false,
-        "top_ref": "CGST-RULES-2017#365",
-        "top_section": "89"
+        "all_gold_10": true,
+        "top_ref": "CGST-RULES-2017#351",
+        "top_section": "89",
+        "top10_refs": [
+          "CGST-RULES-2017#351",
+          "CGST-RULES-2017#354",
+          "CGST-RULES-2017#360",
+          "CGST-ACT-2017#213",
+          "CGST-RULES-2017#352",
+          "CGST-RULES-2017#345",
+          "CGST-ACT-2017#216",
+          "CGST-ACT-2017#209",
+          "CGST-ACT-2017#214",
+          "CGST-ACT-2017#215"
+        ]
       },
       "q-0003": {
         "id": "q-0003",
         "category": "single_hop",
         "sub_queries": [
-          "Is ITC available on motor vehicles used for transportation of persons having approved seating capacity of not more than 13 persons?",
-          "CGST Act s.17(5)(a) Section : Is ITC available on motor vehicles used for transportation of persons having approved seating capacity of not more than 13 persons?"
+          "Section 17. Apportionment of credit and blocked credits"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#86",
-        "top_section": "17"
+        "top_section": "17",
+        "top10_refs": [
+          "CGST-ACT-2017#86",
+          "CGST-ACT-2017#87",
+          "CGST-ACT-2017#88",
+          "CIRC-193-2023#1",
+          "CIRC-170-2022#5",
+          "CGST-ACT-2017#77",
+          "CGST-ACT-2017#414",
+          "CGST-ACT-2017#411",
+          "CGST-ACT-2017#407",
+          "CGST-ACT-2017#92"
+        ]
       },
       "q-0047": {
         "id": "q-0047",
         "category": "single_hop",
         "sub_queries": [
-          "What constitutes an exempt supply under Section 2(47) of the CGST Act?",
-          "CGST Act s.2(47) Section : What constitutes an exempt supply under Section 2(47) of the CGST Act?"
+          "Section 2. Definitions"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#15",
-        "top_section": "2"
+        "top_section": "2",
+        "top10_refs": [
+          "CGST-ACT-2017#15",
+          "CGST-ACT-2017#84",
+          "CGST-ACT-2017#526",
+          "CGST-ACT-2017#56",
+          "CIRC-193-2023#1",
+          "CIRC-170-2022#3",
+          "CGST-ACT-2017#44",
+          "CGST-ACT-2017#72",
+          "CGST-ACT-2017#50",
+          "CGST-ACT-2017#74"
+        ]
       },
       "q-0056": {
         "id": "q-0056",
         "category": "single_hop",
         "sub_queries": [
-          "What rate of interest is payable by the Government on delayed refund payments under Section 56?",
-          "CGST Act s.56 Section : What rate of interest is payable by the Government on delayed refund payments under Section 56?"
+          "Section 56. Interest on delayed refunds"
         ],
-        "sub_queries_count": 2,
+        "sub_queries_count": 1,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-ACT-2017#220",
-        "top_section": "56"
+        "top_section": "56",
+        "top10_refs": [
+          "CGST-ACT-2017#220",
+          "CGST-RULES-2017#384",
+          "CGST-ACT-2017#193",
+          "CGST-ACT-2017#221",
+          "CGST-ACT-2017#194",
+          "CGST-ACT-2017#355",
+          "CGST-ACT-2017#227",
+          "CGST-ACT-2017#258",
+          "CGST-ACT-2017#253",
+          "CGST-ACT-2017#212"
+        ]
       },
       "q-0038": {
         "id": "q-0038",
         "category": "single_hop",
         "sub_queries": [
-          "What is the time limit for issuing a tax invoice for the supply of services under Section 31(2)?",
-          "CGST Act s.31(2) Section : What is the time limit for issuing a tax invoice for the supply of services under Section 31(2)?",
-          "CGST Rules r.47 Section : What is the time limit for issuing a tax invoice for the supply of services under Section 31(2)?"
+          "Section 31. Tax invoice",
+          "Rule 47. Time limit for issuing tax invoice"
         ],
-        "sub_queries_count": 3,
+        "sub_queries_count": 2,
         "hit_5": 1,
         "hit_10": 1,
         "all_gold_10": null,
         "top_ref": "CGST-RULES-2017#196",
-        "top_section": "47"
+        "top_section": "47",
+        "top10_refs": [
+          "CGST-RULES-2017#196",
+          "CGST-ACT-2017#138",
+          "CGST-ACT-2017#134",
+          "CGST-ACT-2017#133",
+          "CGST-ACT-2017#132",
+          "CGST-ACT-2017#136",
+          "CGST-RULES-2017#213",
+          "CGST-ACT-2017#179",
+          "CGST-ACT-2017#20",
+          "CGST-RULES-2017#198"
+        ]
       }
     },
-    "note": "oracle, not deployable"
+    "note": "oracle, not deployable; heading-based redo (not pre-registered)"
   },
+  "oracle_diagnostics": [],
   "m2_llm_zero_shot": {
     "method": "M2: LLM Zero-Shot Query Planning (qwen2.5:3b)",
     "status": "untested (Ollama daemon offline)",
@@ -2959,9 +5408,9 @@
     "pre_registered_rule": "Delta(All-Gold@10_mh) >= +2 AND Delta(Hit@5_sh) >= -1",
     "condition_1_multihop_all_gold_gain": {
       "required": ">= +2 questions",
-      "m0_baseline": "8/14",
+      "m0_baseline": "7/14",
       "m1b_result": "7/14",
-      "delta": -1,
+      "delta": 0,
       "status": "FAILED"
     },
     "condition_2_singlehop_precision_guardrail": {
@@ -2971,7 +5420,7 @@
       "delta": 1,
       "status": "PASSED"
     },
-    "verdict": "Rule-based decomposition rejected (Condition 1: Delta = -1, required >= +2; Condition 2: Delta = +1, required >= -1); LLM-based decomposition untested (daemon offline). Decomposition is NOT enabled by default in production.",
+    "verdict": "Rule-based decomposition rejected (Condition 1: Delta = +0, required >= +2; Condition 2: Delta = +1, required >= -1); LLM-based decomposition untested (daemon offline). Decomposition is NOT enabled by default in production.",
     "action_taken": "Decomposition remains disabled by default (decomposition_mode='none')."
   }
 }
