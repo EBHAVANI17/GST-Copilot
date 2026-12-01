@@ -66,8 +66,9 @@ def build_markdown(
         )
     ablation_table = "\n".join(ablation_rows)
 
-    # 2. Latency Table (Production _retrieve Stage Breakdown)
+    # 2. Latency Table (Production _retrieve Stage Breakdown across 3 Alternating Sessions)
     lat_configs = latency_data.get("configurations", {})
+    lat_sessions = latency_data.get("sessions", [])
     lat_rows = []
     for cid in ["A", "D", "P"]:
         c_lat = lat_configs.get(cid, {})
@@ -75,16 +76,35 @@ def build_markdown(
         ret_p50 = c_lat.get("retrieve", {}).get("p50_ms", 0.0)
         rerank_p50 = c_lat.get("rerank", {}).get("p50_ms", 0.0)
         expand_p50 = c_lat.get("expand", {}).get("p50_ms", 0.0)
-        total_p50 = c_lat.get("total", {}).get("p50_ms", 0.0)
-        total_p95 = c_lat.get("total", {}).get("p95_ms", 0.0)
+        tot = c_lat.get("total", {})
+        total_p50 = tot.get("p50_ms", 0.0)
+        total_p95 = tot.get("p95_ms", 0.0)
+        p50_min = tot.get("p50_min_ms", total_p50)
+        p50_max = tot.get("p50_max_ms", total_p50)
+        p95_min = tot.get("p95_min_ms", total_p95)
+        p95_max = tot.get("p95_max_ms", total_p95)
 
         rerank_str = f"{rerank_p50:.2f} ms" if "rerank" in c_lat else "-"
 
         lat_rows.append(
             f"| **Config {cid}** | {embed_p50:.2f} ms | {ret_p50:.2f} ms | {rerank_str} | "
-            f"{expand_p50:.2f} ms | **{total_p50:.2f} ms** | **{total_p95:.2f} ms** |"
+            f"{expand_p50:.2f} ms | **{p50_min:.2f}–{p50_max:.2f} ms** (med {total_p50:.2f}) | "
+            f"**{p95_min:.2f}–{p95_max:.2f} ms** (med {total_p95:.2f}) |"
         )
     lat_table = "\n".join(lat_rows)
+    session_rows = []
+    for s in lat_sessions:
+        order_str = " -> ".join(s.get("order", []))
+        a_s = s.get("A", {})
+        p_s = s.get("P", {})
+        d_s = s.get("D", {})
+        session_rows.append(
+            f"| Session {s.get('session')} (`{order_str}`) | "
+            f"{a_s.get('p50_ms', 0.0):.2f} / {a_s.get('p95_ms', 0.0):.2f} ms | "
+            f"{p_s.get('p50_ms', 0.0):.2f} / {p_s.get('p95_ms', 0.0):.2f} ms | "
+            f"{d_s.get('p50_ms', 0.0):.2f} / {d_s.get('p95_ms', 0.0):.2f} ms |"
+        )
+    lat_session_table = "\n".join(session_rows)
     hw = latency_data.get("metadata", {})
     hw_info = (
         f"CPU: {hw.get('cpu_model', 'Unknown')} ({hw.get('physical_cores', 'N/A')} cores / {hw.get('logical_cores', 'N/A')} threads) | "
@@ -192,18 +212,22 @@ Pre-expansion metrics comparing section-level vs strict clause-level matching si
 
 ---
 
-## 2. Component Latency Breakdown
+## 2. Component Latency Breakdown (3 Alternating Fresh-Process Sessions)
 
 Measured on dedicated evaluation database (`gst-copilot-eval-db`, port 5434) after `ANALYZE chunks; ANALYZE statutory_documents;`.
-Benchmark protocol: 3 discarded warm-up passes, 3 measured passes across 52 answerable questions (156 samples per configuration) executed directly through production `_retrieve`.
+Benchmark protocol: 3 separate fresh-process sessions executed in alternating configuration order (`A -> P -> D`, `P -> D -> A`, `D -> A -> P`), each with 10 discarded warm-up queries and 1 measured pass across 52 answerable questions (156 total samples per configuration) through production `_retrieve`.
 
-| Configuration | Embed P50 | Candidate Pool Retrieve P50 | Rerank P50 | Section Expand P50 | Total P50 | Total P95 |
+| Configuration | Embed P50 (Med) | Candidate Pool Retrieve P50 (Med) | Rerank P50 (Med) | Section Expand P50 (Med) | Total P50 Range (Min–Max) | Total P95 Range (Min–Max) |
 |---|---|---|---|---|---|---|
 {lat_table}
 
+| Session (Config Order) | Config A (P50 / P95) | Config P (P50 / P95) | Config D (P50 / P95) |
+|---|---|---|---|
+{lat_session_table}
+
 > **Hardware Context:** {hw_info}
-> **Benchmark Label:** *"{latency_data.get("metadata", {}).get("benchmark_label", "indicative, laptop CPU, retrieval only")}"*
-> **Observation:** In production (Config P), candidate pool retrieval is dense vector search only (P50 = {lat_configs.get("P", {}).get("retrieve", {}).get("p50_ms", 0.0):.2f} ms). Config D incorporates full-text search and RRF fusion, widening candidate retrieval to P50 = {lat_configs.get("D", {}).get("retrieve", {}).get("p50_ms", 0.0):.2f} ms. Cross-encoder reranking is the primary CPU latency contributor in both configurations.
+> **Benchmark Label:** *"{latency_data.get("metadata", {}).get("label", "indicative, laptop CPU, varies run to run")}"*
+> **Observation:** Under thermal throttling and memory pressure on laptop CPU, absolute latency varies substantially between sessions (e.g., Config P P50 ranges from {lat_configs.get("P", {}).get("total", {}).get("p50_min_ms", 0.0):.2f} ms to {lat_configs.get("P", {}).get("total", {}).get("p50_max_ms", 0.0):.2f} ms). Cross-encoder reranking remains the dominant CPU bottleneck in both Config P and Config D.
 
 ---
 
@@ -223,18 +247,19 @@ Smaller chunks cause severe chunk explosion (+97.7% in cs600) and fragment statu
 
 ---
 
-## 4. Multi-Hop Query Decomposition Experiment (Pre-Registered)
+## 4. Multi-Hop Query Decomposition Experiment
 
-Protocol pre-registered and committed in `eval/experiments/multihop_method.md` (commit `6545ec9`) prior to execution.
+M1b protocol pre-registered and committed in `eval/experiments/multihop_method.md` (commit `6545ec9`) prior to execution. The live M0 re-run and section-heading Oracle redo were executed **after** the initial run and are documented as **not pre-registered** in `eval/experiments/multihop_method.md`.
 
 - **Pre-Registered Decision Rule:** Multi-Hop All-Gold@10 gain $\ge +2$ questions AND Single-Hop Hit@5 drop $\le 1$ question.
+- **Citation Leakage Note:** {mh_data.get("citation_leakage_audit", {}).get("total_with_explicit_citation", 44)}/52 questions explicitly contain a section, rule, or circular citation in their text (Single-Hop: {mh_data.get("citation_leakage_audit", {}).get("single_hop_with_citation", 33)}/38; Multi-Hop: {mh_data.get("citation_leakage_audit", {}).get("multi_hop_with_citation", 11)}/14), so M1b's firing count ({m1b.get("multi_query_fired_count", 44)}/52) leaks answer location.
 
 | Method | Description | Multi-Hop All-Gold@10 (N=14) | Single-Hop Hit@5 (N=38) | Overall Hit@5 (N=52) | Status |
 |---|---|---|---|---|---|
-| **M0 (Baseline)** | Single-shot retrieval (reconciled Config P) | {m0_mh_cnt}/14 ({m0_mh_pct:.2f}%) | {m0_sh_cnt}/38 ({m0_sh_pct:.2f}%) | {m0_ov_cnt}/52 ({m0_ov_pct:.2f}%) | Baseline |
-| **M1 (Rule-Based)** | Regex dual-concept triggers | {m1_mh_cnt}/14 ({m1_mh_pct:.2f}%) | {m1_sh_cnt}/38 ({m1_sh_pct:.2f}%) | {m1_ov_cnt}/52 ({m1_ov_pct:.2f}%) | Evaluated |
-| **M1b (Citations & Clauses)** | Statutory citation & clause decomposition | {m1b_mh_cnt}/14 ({m1b_mh_pct:.2f}%) | {m1b_sh_cnt}/38 ({m1b_sh_pct:.2f}%) | {m1b_ov_cnt}/52 ({m1b_ov_pct:.2f}%) | Evaluated |
-| **ORACLE Upper Bound** | *oracle, not deployable* (1 query per gold section) | {ora_mh_cnt}/14 ({ora_mh_pct:.2f}%) | {ora_sh_cnt}/38 ({ora_sh_pct:.2f}%) | {ora_ov_cnt}/52 ({ora_ov_pct:.2f}%) | Diagnostic Only |
+| **M0 (Baseline, Live)** | Single-shot retrieval (live Config P) | {m0_mh_cnt}/14 ({m0_mh_pct:.2f}%) | {m0_sh_cnt}/38 ({m0_sh_pct:.2f}%) | {m0_ov_cnt}/52 ({m0_ov_pct:.2f}%) | Baseline (post-run live) |
+| **M1 (Rule-Based)** | Regex dual-concept triggers (0/52 fired) | {m1_mh_cnt}/14 ({m1_mh_pct:.2f}%) | {m1_sh_cnt}/38 ({m1_sh_pct:.2f}%) | {m1_ov_cnt}/52 ({m1_ov_pct:.2f}%) | Identical to Live M0 |
+| **M1b (Citations & Clauses)** | Statutory citation & clause decomposition ({m1b.get("multi_query_fired_count", 44)}/52 fired) | {m1b_mh_cnt}/14 ({m1b_mh_pct:.2f}%) | {m1b_sh_cnt}/38 ({m1b_sh_pct:.2f}%) | {m1b_ov_cnt}/52 ({m1b_ov_pct:.2f}%) | Evaluated |
+| **ORACLE Upper Bound** | *oracle, not deployable* (1 query per gold section heading; **not pre-registered**) | {ora_mh_cnt}/14 ({ora_mh_pct:.2f}%) | {ora_sh_cnt}/38 ({ora_sh_pct:.2f}%) | {ora_ov_cnt}/52 ({ora_ov_pct:.2f}%) | Diagnostic Only |
 | **M2 (LLM Decomposition)** | Zero-shot prompt split (`qwen2.5:3b`) | N/A | N/A | N/A | **{m2.get("status", "BLOCKED")}** |
 
 ### Decision Rule Evaluation

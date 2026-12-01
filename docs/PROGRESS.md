@@ -1,8 +1,9 @@
 # Master Work Order Execution Progress
 
 **Initialized:** 2026-11-26
-**Current Branch:** `fix/migrations` (switching to `feat/retrieval-experiments` after Phase 1)
+**Current Branch:** `feat/retrieval-experiments` (derived from `fix/migrations`)
 **Host Environment:** Windows (AMD64), Python 3.13.5, 15.65 GB RAM (Available: 2.10 GB)
+**Delivery Note:** **Phases 6 and 8 are BLOCKED**, and **phrase-level evaluation is pending human `gold_phrase` labels** in `eval/reports/verification_sheet.csv`.
 
 ---
 
@@ -39,10 +40,11 @@
   - Triage log written to `eval/logs/phase2_label_triage.log`.
 - [x] **Phase 3: Clean Latency Measurement on Eval DB**
   - Ran `ANALYZE chunks; ANALYZE statutory_documents;` on Eval DB (port 5434).
-  - Executed 3 warm-up passes (discarded) and 3 measured passes across 52 answerable questions (156 samples per configuration) directly through production `_retrieve`.
-  - Measured per-stage latencies (embed, candidate pool retrieve, rerank, expand) and total latency for Configs A, D, and P:
-    - Config A: Total P50 = 24.20 ms, P95 = 56.60 ms (Embed P50 = 11.60 ms, Retrieve P50 = 7.90 ms, Expand P50 = 4.10 ms).
-    - Config D: Total P50 = 1388.75 ms, P95 = 1850.95 ms (Embed P50 = 16.90 ms, Retrieve P50 = 207.45 ms [hybrid FTS+RRF], Rerank P50 = 1144.45 ms, Expand P50 = 4.90 ms).
+  - Executed 3 separate fresh-process sessions in alternating order (`A P D`, `P D A`, `D A P`; 10 warm-up queries + 1 measured pass of 52 questions per session = 156 total samples per configuration) directly through production `_retrieve`.
+  - Label: `indicative, laptop CPU, varies run to run`:
+    - Config A: Total P50 = 20.65–727.20 ms, P95 = 36.61–1,261.81 ms.
+    - Config P: Total P50 = 907.50–7,368.20 ms, P95 = 1,123.86–11,339.68 ms.
+    - Config D: Total P50 = 1,530.70–11,683.15 ms, P95 = 2,006.13–19,836.67 ms.
     - Config P: Total P50 = 750.10 ms, P95 = 951.55 ms (Embed P50 = 11.60 ms, Retrieve P50 = 8.00 ms [dense only], Rerank P50 = 726.60 ms [top 10], Expand P50 = 4.70 ms).
   - Recorded hardware details (Intel CPU 8c/12t, 15.65 GB RAM, WSL Docker limit 7.58 GiB, Python 3.13.17) and labeled as "indicative, laptop CPU, retrieval only".
   - Metrics written to `eval/results/latency_v4.json`.
@@ -58,17 +60,14 @@
   - Flips vs baseline: cs900 (+1 / -3, Net -2), cs600 (+1 / -3, Net -2).
   - Architecture recommendation: Baseline v4 (1200 / 200) remains superior in macro legal context and multi-hop statutory coverage. Defaults left strictly unchanged.
   - Results saved to `eval/results/cs600_summary.json` and `eval/results/cs900_summary.json`. Log saved to `eval/logs/phase4_sweep.log`.
-- [x] **Phase 5: Multi-Hop Retrieval Experiment (Pre-Registered)**
-  - Pre-registered evaluation protocol updated and committed in `eval/experiments/multihop_method.md` (commit `6545ec9`) documenting baseline reconciliation, Method M1b, and Gold-Section Oracle protocol before running benchmarks.
-  - Reconciled M0 baseline from `eval/results/v4_P.json` (canonical ablation scoring): Multi-Hop all-gold@10 = 8/14 (57.14%), Single-Hop Hit@5 = 34/38 (89.47%), Overall Hit@5 = 47/52 (90.38%).
-  - Method M1b (Statutory Citation & Structural Clause Decomposition) and ORACLE upper bound evaluated against live DB (port 5434):
-    - M1b: fired on 44/52 questions; Multi-Hop all-gold@10 = 7/14 (50.00%) [Delta: -1]; Single-Hop Hit@5 = 35/38 (92.11%) [Delta: +1]; Overall Hit@5 = 48/52 (92.31%).
-    - ORACLE (oracle, not deployable): Multi-Hop all-gold@10 = 7/14 (50.00%); Single-Hop Hit@5 = 35/38 (92.11%); Overall Hit@5 = 48/52 (92.31%).
-    - Sub-queries logged per question in `eval/results/multihop_experiment.json`.
-  - M2 (LLM Zero-Shot Decomposition): Documented as `untested (Ollama daemon offline)` due to unreachable Ollama daemon (`http://localhost:11434`).
-  - Pre-registered Decision Rule Verdict: Condition 1 FAILED (Delta = -1 vs target $\ge +2$). Hypothesis rejected.
-  - Action Taken: In accordance with the pre-registered protocol, query decomposition is NOT enabled by default in production (`decomposition_mode="none"`).
-  - Full experiment data saved to `eval/results/multihop_experiment.json`. Execution log saved to `eval/logs/phase5_multihop.log`.
+- [x] **Phase 5: Multi-Hop Retrieval Experiment**
+  - Pre-registered M1b protocol committed in `eval/experiments/multihop_method.md` (commit `6545ec9`) prior to execution. Post-run live M0 parity check and section-heading Oracle redo are documented in Section 5 (`WRITTEN AFTER THE RUN; NOT PRE-REGISTERED`).
+  - Live M0 baseline (`rag_service._retrieve`, `sub_queries=[question]`): Multi-Hop all-gold@10 = 7/14 (50.00%), Single-Hop Hit@5 = 34/38 (89.47%), Overall Hit@5 = 47/52 (90.38%). (Matches M1 `0/52` fired identically across all 14 multi-hop questions; historical `v4_P.json` differed only on `q-0012` from an earlier DB state.)
+  - Method M1b (Statutory Citation & Structural Clause Decomposition): fired (`>1` sub-query) on 44/52 questions (`44/52` questions contain explicit citations — 33/38 single-hop, 11/14 multi-hop); Multi-Hop all-gold@10 = 7/14 (50.00%) [Delta: +0]; Single-Hop Hit@5 = 35/38 (92.11%) [Delta: +1]; Overall Hit@5 = 48/52 (92.31%).
+  - ORACLE heading-based redo (`oracle, not deployable`; **not pre-registered**): Multi-Hop all-gold@10 = 14/14 (100.00%), Single-Hop Hit@5 = 34/38 (89.47%), Overall Hit@5 = 48/52 (92.31%) — zero gold chunks lost at retrieval, fusion, or rerank.
+  - M2 (LLM Zero-Shot Decomposition): `untested (Ollama daemon offline)`.
+  - Pre-registered Decision Rule Verdict: Condition 1 FAILED (Delta = +0 vs target >= +2). Hypothesis rejected; `decomposition_mode="none"` remains default.
+  - Full experiment data saved to `eval/results/multihop_experiment.json`. Execution log saved to `eval/logs/multihop_diag.log`.
 - [BLOCKED] **Phase 6: Corpus Update Audit & Snapshot**
   - Live CBIC portal fetch is JS-rendered and direct automated downloading of updated PDFs failed.
   - In strict compliance with data truthfulness, manifest dates were restored to the actual as-on dates printed on page 1 of each PDF (`2021-08-31` for the Act, `2021-09-24` for Rules).

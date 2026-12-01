@@ -30,14 +30,15 @@ Full empirical results and methodology: [docs/RESULTS.md](docs/RESULTS.md) | [do
 
 | Metric | Target | Measured Baseline (Config P) | Status / Notes |
 |---|---|---|---|
-| Retrieval Hit@5 (section-level) | ≥ 0.85 | **0.904** (47/52 questions) | ✅ Exceeds target (95% CI: [0.83, 0.98]) |
+| Retrieval Hit@5 (section-level) | ≥ 0.85 | **0.904** (47/52 questions) | ⚠️ Lenient section-level; phrase-level evaluation pending labels |
 | Retrieval Hit@10 (section-level) | ≥ 0.90 | **0.942** (49/52 questions) | ✅ Exceeds target (95% CI: [0.87, 1.00]) |
 | Gold in Context (post-expansion) | ≥ 0.85 | **0.904** (47/52 questions) | ✅ Captures statutory provisions |
-| Multi-hop All-Gold@10 | ≥ 0.50 | **0.571** (8/14 multi-hop) | ✅ Meets target on multi-source queries |
+| Multi-hop All-Gold@10 | ≥ 0.50 | **0.500** live (**7/14**; `v4_P.json` **8/14**) | ℹ️ Heading-based Oracle reaches **14/14** (diagnostic, not pre-registered) |
 | Correct refusal on unanswerable | ≥ 0.90 | **1.000** (17/17 out-of-scope) | ✅ Fail-closed abstention |
-| Retrieval Latency P50 (laptop CPU) | ≤ 2.0 s | **1.41 s** (Config P total) | ℹ️ Indicative, laptop CPU without GPU |
-| Retrieval Latency P50 (dense only) | ≤ 100 ms | **41.15 ms** (Config A total) | ✅ High throughput dense search |
-| End-to-End LLM Generation | Accuracy ≥ 0.80 | *BLOCKED* | Host Ollama daemon offline (Phase 8) |
+| Retrieval Latency P50 (Config P) | ≤ 2.0 s | **0.91–7.37 s** (3-session range) | ℹ️ Indicative, laptop CPU, varies run to run |
+| Retrieval Latency P50 (Config A) | ≤ 100 ms | **20.65–727.20 ms** (3-session range) | ℹ️ Indicative, laptop CPU, varies run to run |
+| Corpus Freshness (Phase 6) | Current | *BLOCKED* (Act as of 2021-08-31) | Manual CBIC PDF download required |
+| End-to-End LLM Generation (Phase 8) | Accuracy ≥ 0.80 | *BLOCKED* | Host Ollama daemon offline |
 
 ## Architecture: The Dual-Engine Pattern
 
