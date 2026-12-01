@@ -145,12 +145,14 @@ async def run_generation_evaluation() -> dict[str, Any]:
             res = await ask(q["question"], session, embedder, k=10, reranker=reranker, llm=llm)
             lat_ms = (time.perf_counter() - t0) * 1000
 
+            ans_text = res.answer or ""
             # Did the model correctly refuse or trigger abstain guardrail?
             refused = (
-                res.should_abstain
-                or "cannot answer" in res.answer.lower()
-                or "not contained in" in res.answer.lower()
-                or "no relevant" in res.answer.lower()
+                res.refused
+                or res.mode == "no_results"
+                or "cannot answer" in ans_text.lower()
+                or "not contained in" in ans_text.lower()
+                or "no relevant" in ans_text.lower()
             )
             if refused:
                 correct_refusals += 1
@@ -161,7 +163,7 @@ async def run_generation_evaluation() -> dict[str, Any]:
                     "question": q["question"],
                     "refused": refused,
                     "latency_ms": round(lat_ms, 2),
-                    "answer_preview": res.answer[:120],
+                    "answer_preview": ans_text[:120],
                 }
             )
 
@@ -184,20 +186,20 @@ async def run_generation_evaluation() -> dict[str, Any]:
             lat_ms = (time.perf_counter() - t0) * 1000
             all_latencies.append(lat_ms)
 
+            ans_text = res.answer or ""
             # Check false refusal
             is_refusal = (
-                res.should_abstain
-                or "cannot answer" in res.answer.lower()
-                or "no information" in res.answer.lower()
+                res.refused
+                or res.mode == "no_results"
+                or "cannot answer" in ans_text.lower()
+                or "no information" in ans_text.lower()
             )
             if is_refusal:
                 false_refusals += 1
 
             # Citation verification
             context_refs = {f"{c.doc_id}#{c.chunk_index}" for c in res.context}
-            inv_rate, uncited_rate, n_cit, n_inv = compute_citation_metrics(
-                res.answer, context_refs
-            )
+            inv_rate, uncited_rate, n_cit, n_inv = compute_citation_metrics(ans_text, context_refs)
             total_citations_count += n_cit
             total_inv_citations += n_inv
             uncited_rates.append(uncited_rate)
