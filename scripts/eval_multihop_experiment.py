@@ -59,6 +59,47 @@ def probe_ollama(url: str = "http://localhost:11434/api/tags", timeout: float = 
         return False
 
 
+def decompose_query_m2(question: str, model: str = "qwen2.5:3b") -> list[str]:
+    """Method M2: LLM zero-shot query planning via local Ollama."""
+    prompt = (
+        "You are a GST statutory retrieval planner. "
+        "If the question asks about multiple distinct GST rules, sections, or conditions, "
+        "decompose it into 2 to 3 short, self-contained search queries (one per line, no numbering, no bullets). "
+        "If the question is atomic and asks about a single provision, output ONLY the original question.\n\n"
+        f"Question: {question}\nSub-queries:"
+    )
+    payload = json.dumps(
+        {
+            "model": model,
+            "messages": [{"role": "user", "content": prompt}],
+            "stream": False,
+            "options": {"temperature": 0.0},
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(  # noqa: S310
+        "http://localhost:11434/api/chat",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30.0) as resp:  # noqa: S310
+            body = json.loads(resp.read().decode("utf-8"))
+        text_out = (body.get("message", {}) or {}).get("content", "").strip()
+        lines = [
+            re.sub(r"^[\-\*\d\.\)\s]+", "", ln).strip()
+            for ln in text_out.splitlines()
+            if ln.strip()
+        ]
+        lines = [ln for ln in lines if len(ln) > 10][:3]
+        if len(lines) <= 1:
+            return [question]
+        return lines
+    except Exception as exc:
+        log.warning("M2 Ollama call failed for question: %s", exc)
+        return [question]
+
+
 def decompose_query_m1b(question: str) -> list[str]:
     """Method M1b: Decompose query by explicit statutory citations and structural clauses."""
     citations = re.findall(
@@ -228,6 +269,8 @@ async def run_experiment() -> None:
                     sub_queries = real_decompose_query(question)
                 elif decomposer_name == "m1b":
                     sub_queries = decompose_query_m1b(question)
+                elif decomposer_name == "m2":
+                    sub_queries = decompose_query_m2(question)
                 elif decomposer_name == "oracle":
                     sub_queries = decompose_query_oracle(question, gold_sources, heading_map)
                 else:
@@ -470,20 +513,23 @@ async def run_experiment() -> None:
             print(f"  post-rerank top10: gold_ranks={rerank_gold_ranks}")
             print(f"  loss_stages: {loss_stages}")
 
-    # 5. Check M2 Status
+    # 5. Check & Run M2 Status
     ollama_online = probe_ollama()
-    m2_results: dict[str, Any] = {
-        "method": "M2: LLM Zero-Shot Query Planning (qwen2.5:3b)",
-        "status": "online" if ollama_online else "untested (Ollama daemon offline)",
-        "description": (
-            "Pre-registered protocol requires local Ollama daemon at http://localhost:11434. "
-            + (
-                "Online."
-                if ollama_online
-                else "Daemon was offline; M2 left untested per pre-registration rules."
-            )
-        ),
-    }
+    if ollama_online:
+        m2_results = await evaluate_live_method(
+            method_name="M2: LLM Zero-Shot Query Planning (qwen2.5:3b)",
+            decomposer_name="m2",
+        )
+        m2_results["status"] = "evaluated"
+    else:
+        m2_results = {
+            "method": "M2: LLM Zero-Shot Query Planning (qwen2.5:3b)",
+            "status": "untested (Ollama daemon offline)",
+            "description": (
+                "Pre-registered protocol requires local Ollama daemon at http://localhost:11434. "
+                "Daemon was offline; M2 left untested per pre-registration rules."
+            ),
+        }
 
     await engine.dispose()
 
