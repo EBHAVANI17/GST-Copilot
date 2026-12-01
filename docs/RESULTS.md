@@ -1,6 +1,6 @@
 # Measured Evaluation Results & Quality Benchmarks
 
-> **Evaluation Date:** 2026-12-01 06:43:49 UTC
+> **Evaluation Date:** 2026-12-01 08:56:55 UTC
 > **Source Commit:** `e663e02`
 > **Verification Status:** Fully measured from reproducible local runs. ZERO simulated or synthetic numbers.
 
@@ -81,7 +81,7 @@ M1b protocol pre-registered and committed in `eval/experiments/multihop_method.m
 | **M1 (Rule-Based)** | Regex dual-concept triggers (0/52 fired) | 7/14 (50.00%) | 34/38 (89.47%) | 47/52 (90.38%) | Identical to Live M0 |
 | **M1b (Citations & Clauses)** | Statutory citation & clause decomposition (44/52 fired) | 7/14 (50.00%) | 35/38 (92.11%) | 48/52 (92.31%) | Evaluated |
 | **ORACLE Upper Bound** | *oracle, not deployable* (1 query per gold section heading; **not pre-registered**) | 14/14 (100.00%) | 34/38 (89.47%) | 48/52 (92.31%) | Diagnostic Only |
-| **M2 (LLM Decomposition)** | Zero-shot prompt split (`qwen2.5:3b`) | N/A | N/A | N/A | **untested (Ollama daemon offline)** |
+| **M2 (LLM Decomposition)** | Zero-shot prompt split (`qwen2.5:3b`, 26/52 fired) | 7/14 (50.00%) | 34/38 (89.47%) | 46/52 (88.46%) | Evaluated (Rejected) |
 
 ### Decision Rule Evaluation
 - Condition 1 (Multi-Hop All-Gold@10 gain $\ge +2$): **FAILED** (Delta = +0)
@@ -90,12 +90,17 @@ M1b protocol pre-registered and committed in `eval/experiments/multihop_method.m
 
 ---
 
-## 5. End-to-End Generation & Guardrail Status (Phase 8)
+## 5. End-to-End Generation & Guardrail Results (Phase 8 — Config F)
 
-- **Status:** **BLOCKED (Ollama Daemon Offline)**
-- **Audit Details:** Evaluated in `eval/logs/phase8_generation.log`. Ollama daemon at `http://localhost:11434` timed out.
-- **Integrity Compliance:** In accordance with strict anti-simulation protocols, no synthetic LLM completions or simulated generation scores were created.
-- **Unblocking Requirements:** Start host Ollama service (`ollama serve`), pull `qwen2.5:3b`, and run `scripts/eval_generation_config_f.py`.
+Evaluated via `scripts/eval_generation_config_f.py` using local Ollama (`qwen2.5:3b`) on `gst-copilot-eval-db` (port 5434):
+
+| Metric | Cohort | Measured Result |
+|---|---|---|
+| **Abstain Refusal Accuracy** | 17 abstain controls | **16/17 (94.1%)** |
+| **False Refusal Rate** | 52 answerable queries | **10/52 (19.2%)** |
+| **Invalid Citation Rate** | 38 citations | **0/38 (0.0%)** |
+| **Mean Uncited Claim Rate** | 52 answerable queries | **78.8%** |
+| **End-to-End Latency (P50 / P95)** | 52 answerable queries | **8240.42 ms / 25757.98 ms** |
 
 ---
 

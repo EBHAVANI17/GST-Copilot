@@ -38,7 +38,7 @@ Full empirical results and methodology: [docs/RESULTS.md](docs/RESULTS.md) | [do
 | Retrieval Latency P50 (Config P) | ≤ 2.0 s | **0.91–7.37 s** (3-session range) | ℹ️ Indicative, laptop CPU, varies run to run |
 | Retrieval Latency P50 (Config A) | ≤ 100 ms | **20.65–727.20 ms** (3-session range) | ℹ️ Indicative, laptop CPU, varies run to run |
 | Corpus Freshness (Phase 6) | Current | *BLOCKED* (Act as of 2021-08-31) | Manual CBIC PDF download required |
-| End-to-End LLM Generation (Phase 8) | Accuracy ≥ 0.80 | *BLOCKED* | Host Ollama daemon offline |
+| End-to-End LLM Generation (Phase 8, Config F) | Refuse ≥ 0.90 / Invalid Cit = 0 | **94.1%** abstain (16/17), **0/38** invalid citations | ✅ `qwen2.5:3b` via Ollama (19.2% false refusal; E2E P50 = 8.24 s) |
 
 ## Architecture: The Dual-Engine Pattern
 

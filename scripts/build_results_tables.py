@@ -30,6 +30,7 @@ def build_markdown(
     cs600_data: dict,
     cs900_data: dict,
     mh_data: dict,
+    gen_data: dict | None = None,
 ) -> str:
     now_utc = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
 
@@ -184,6 +185,52 @@ def build_markdown(
     ora_ov_cnt = oracle.get("overall", {}).get("hit_5", 0)
     ora_ov_pct = oracle.get("overall", {}).get("hit_5_pct", 0.0)
 
+    if m2.get("status") == "evaluated":
+        m2_mh_cnt = m2.get("multi_hop", {}).get("all_gold_10", 0)
+        m2_mh_pct = m2.get("multi_hop", {}).get("all_gold_10_pct", 0.0)
+        m2_sh_cnt = m2.get("single_hop", {}).get("hit_5", 0)
+        m2_sh_pct = m2.get("single_hop", {}).get("hit_5_pct", 0.0)
+        m2_ov_cnt = m2.get("overall", {}).get("hit_5", 0)
+        m2_ov_pct = m2.get("overall", {}).get("hit_5_pct", 0.0)
+        m2_fired = m2.get("multi_query_fired_count", 0)
+        m2_row = (
+            f"| **M2 (LLM Decomposition)** | Zero-shot prompt split (`qwen2.5:3b`, {m2_fired}/52 fired) | "
+            f"{m2_mh_cnt}/14 ({m2_mh_pct:.2f}%) | {m2_sh_cnt}/38 ({m2_sh_pct:.2f}%) | "
+            f"{m2_ov_cnt}/52 ({m2_ov_pct:.2f}%) | Evaluated (Rejected) |"
+        )
+    else:
+        m2_row = (
+            f"| **M2 (LLM Decomposition)** | Zero-shot prompt split (`qwen2.5:3b`) | "
+            f"N/A | N/A | N/A | **{m2.get('status', 'BLOCKED')}** |"
+        )
+
+    if gen_data and "summary" in gen_data:
+        gs = gen_data["summary"]
+        ans_n = gen_data.get("answerable_count", 52)
+        abs_n = gen_data.get("abstain_count", 17)
+        ref_cnt = sum(1 for r in gen_data.get("abstain_eval", []) if r.get("refused"))
+        false_ref_cnt = sum(
+            1 for r in gen_data.get("answerable_eval", []) if r.get("false_refusal")
+        )
+        gen_section = f"""## 5. End-to-End Generation & Guardrail Results (Phase 8 — Config F)
+
+Evaluated via `scripts/eval_generation_config_f.py` using local Ollama (`{gen_data.get("model", "qwen2.5:3b")}`) on `gst-copilot-eval-db` (port 5434):
+
+| Metric | Cohort | Measured Result |
+|---|---|---|
+| **Abstain Refusal Accuracy** | {abs_n} abstain controls | **{ref_cnt}/{abs_n} ({gs.get("refusal_precision_on_abstain", 0.0) * 100:.1f}%)** |
+| **False Refusal Rate** | {ans_n} answerable queries | **{false_ref_cnt}/{ans_n} ({gs.get("false_refusal_rate_on_answerable", 0.0) * 100:.1f}%)** |
+| **Invalid Citation Rate** | {gs.get("total_citations_evaluated", 0)} citations | **{gs.get("invalid_citations_count", 0)}/{gs.get("total_citations_evaluated", 0)} ({gs.get("invalid_citation_rate", 0.0) * 100:.1f}%)** |
+| **Mean Uncited Claim Rate** | {ans_n} answerable queries | **{gs.get("mean_uncited_claim_rate", 0.0) * 100:.1f}%** |
+| **End-to-End Latency (P50 / P95)** | {ans_n} answerable queries | **{gs.get("e2e_latency_p50_ms", 0.0):.2f} ms / {gs.get("e2e_latency_p95_ms", 0.0):.2f} ms** |"""
+    else:
+        gen_section = """## 5. End-to-End Generation & Guardrail Status (Phase 8)
+
+- **Status:** **BLOCKED (Ollama Daemon Offline)**
+- **Audit Details:** Evaluated in `eval/logs/phase8_generation.log`. Ollama daemon at `http://localhost:11434` timed out.
+- **Integrity Compliance:** In accordance with strict anti-simulation protocols, no synthetic LLM completions or simulated generation scores were created.
+- **Unblocking Requirements:** Start host Ollama service (`ollama serve`), pull `qwen2.5:3b`, and run `scripts/eval_generation_config_f.py`."""
+
     doc = rf"""# Measured Evaluation Results & Quality Benchmarks
 
 > **Evaluation Date:** {now_utc}
@@ -260,7 +307,7 @@ M1b protocol pre-registered and committed in `eval/experiments/multihop_method.m
 | **M1 (Rule-Based)** | Regex dual-concept triggers (0/52 fired) | {m1_mh_cnt}/14 ({m1_mh_pct:.2f}%) | {m1_sh_cnt}/38 ({m1_sh_pct:.2f}%) | {m1_ov_cnt}/52 ({m1_ov_pct:.2f}%) | Identical to Live M0 |
 | **M1b (Citations & Clauses)** | Statutory citation & clause decomposition ({m1b.get("multi_query_fired_count", 44)}/52 fired) | {m1b_mh_cnt}/14 ({m1b_mh_pct:.2f}%) | {m1b_sh_cnt}/38 ({m1b_sh_pct:.2f}%) | {m1b_ov_cnt}/52 ({m1b_ov_pct:.2f}%) | Evaluated |
 | **ORACLE Upper Bound** | *oracle, not deployable* (1 query per gold section heading; **not pre-registered**) | {ora_mh_cnt}/14 ({ora_mh_pct:.2f}%) | {ora_sh_cnt}/38 ({ora_sh_pct:.2f}%) | {ora_ov_cnt}/52 ({ora_ov_pct:.2f}%) | Diagnostic Only |
-| **M2 (LLM Decomposition)** | Zero-shot prompt split (`qwen2.5:3b`) | N/A | N/A | N/A | **{m2.get("status", "BLOCKED")}** |
+{m2_row}
 
 ### Decision Rule Evaluation
 - Condition 1 (Multi-Hop All-Gold@10 gain $\ge +2$): **{dec.get("condition_1_multihop_all_gold_gain", {}).get("status", "FAILED")}** (Delta = {dec.get("condition_1_multihop_all_gold_gain", {}).get("delta", 0):+d})
@@ -269,12 +316,7 @@ M1b protocol pre-registered and committed in `eval/experiments/multihop_method.m
 
 ---
 
-## 5. End-to-End Generation & Guardrail Status (Phase 8)
-
-- **Status:** **BLOCKED (Ollama Daemon Offline)**
-- **Audit Details:** Evaluated in `eval/logs/phase8_generation.log`. Ollama daemon at `http://localhost:11434` timed out.
-- **Integrity Compliance:** In accordance with strict anti-simulation protocols, no synthetic LLM completions or simulated generation scores were created.
-- **Unblocking Requirements:** Start host Ollama service (`ollama serve`), pull `qwen2.5:3b`, and run `scripts/eval_generation_config_f.py`.
+{gen_section}
 
 ---
 
@@ -297,6 +339,7 @@ def main() -> None:
     cs600_path = eval_dir / "cs600_summary.json"
     cs900_path = eval_dir / "cs900_summary.json"
     mh_path = eval_dir / "multihop_experiment.json"
+    gen_path = eval_dir / "generation_config_f.json"
 
     print("Loading evaluation artifacts...")
     v4 = load_json(v4_path)
@@ -304,9 +347,10 @@ def main() -> None:
     cs600 = load_json(cs600_path)
     cs900 = load_json(cs900_path)
     mh = load_json(mh_path)
+    gen = load_json(gen_path) if gen_path.exists() else None
 
     print("Building documentation markdown...")
-    content = build_markdown(v4, lat, cs600, cs900, mh)
+    content = build_markdown(v4, lat, cs600, cs900, mh, gen_data=gen)
 
     out_path = base_dir / "docs" / "RESULTS.md"
     with open(out_path, "w", encoding="utf-8") as f:

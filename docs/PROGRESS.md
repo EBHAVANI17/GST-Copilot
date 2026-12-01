@@ -3,7 +3,7 @@
 **Initialized:** 2026-11-26
 **Current Branch:** `feat/retrieval-experiments` (derived from `fix/migrations`)
 **Host Environment:** Windows (AMD64), Python 3.13.5, 15.65 GB RAM (Available: 2.10 GB)
-**Delivery Note:** **Phases 6 and 8 are BLOCKED**, and **phrase-level evaluation is pending human `gold_phrase` labels** in `eval/reports/verification_sheet.csv`.
+**Delivery Note:** **Phase 6 remains BLOCKED** (manual CBIC PDF download required), and **phrase-level evaluation is pending human `gold_phrase` labels** in `eval/reports/verification_sheet.csv`. Phase 8 (`eval_generation_config_f.py`) and Phase 5 `M2` (`qwen2.5:3b`) are now complete.
 
 ---
 
@@ -82,12 +82,14 @@
   - Stale-law rule strictly enforced: all entries marked `status: unverified` and emit ZERO warnings until primary sources are fetched and verified.
   - Updated comprehensive unit tests in `tests/test_stale_law_guardrail.py` (6 unit tests, 100% passing).
 
-- [BLOCKED] **Phase 8: Generation & Guardrail Eval (Config F)**
-  - Prerequisite check failed: Ollama daemon offline on `http://localhost:11434` (connection timed out).
-  - In strict compliance with the anti-simulation directive, zero synthetic LLM generations or simulated evaluation metrics were generated.
-  - Created programmatic evaluation test harness in `scripts/eval_generation_config_f.py`, which fails loudly if Ollama is unreachable.
-  - Phase 8 formally designated as BLOCKED in `eval/logs/phase8_generation.log`.
-  - Unblocking requirements recorded: Operator must start `ollama serve` and pull `qwen2.5:3b`.
+- [x] **Phase 8: Generation & Guardrail Eval (Config F)**
+  - Evaluated via `scripts/eval_generation_config_f.py` with local Ollama (`qwen2.5:3b`) against `gst-copilot-eval-db` (port 5434):
+    - Abstain refusal accuracy: **16/17 (94.1%)**
+    - False refusal rate on answerable: **10/52 (19.2%)**
+    - Invalid citation rate: **0/38 (0.0%)**
+    - Mean uncited claim rate: **78.8%**
+    - End-to-end latency: **P50 = 8,240.42 ms, P95 = 25,757.98 ms**
+  - Results saved to `eval/results/generation_config_f.json`; log saved to `eval/logs/phase8_generation.log`.
 
 - [x] **Phase 9: Data-Driven Documentation Generation**
   - Created dynamic generator `scripts/build_results_tables.py` parsing measured evaluation artifacts (`v4_summary.json`, `latency_v4.json`, `cs600_summary.json`, `cs900_summary.json`, `multihop_experiment.json`).
@@ -97,7 +99,7 @@
 
 - [x] **Phase 10: Final Engineering Status Report**
   - Authored comprehensive status report in `docs/STATUS_REPORT.md`.
-  - Detailed Phase 0 to Phase 10 status matrix (Phases 0-5, 7, 9, 10 DONE; Phase 6 and Phase 8 BLOCKED).
+  - Detailed Phase 0 to Phase 10 status matrix (Phases 0-5, 7, 8, 9, 10 DONE; Phase 6 BLOCKED; phrase-level eval pending `gold_phrase` labels).
   - Explicit audit of Allowed Claims vs Prohibited/Caveated Claims.
   - Full evidence ledger documenting commit SHAs, file links, and measured metrics.
   - Clearly articulated 4 human tasks remaining (official corpus download, starting Ollama to unblock Phase 8, label verification, manual git push).
