@@ -14,6 +14,7 @@ Protocol:
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import csv
 import json
@@ -57,7 +58,13 @@ def percentile(values: list[float], p: float) -> float:
     return round(d0 + d1, 2)
 
 
-async def run_latency_benchmark() -> None:
+async def run_latency_benchmark(
+    configs: list[str] | None = None,
+    out_path: str = "eval/results/latency_v4.json",
+    passes: int = 3,
+) -> None:
+    if configs is None:
+        configs = ["A", "D", "P"]
     eval_db_url_sync = "postgresql://gst:gst@localhost:5434/gst_copilot"
     eval_db_url_async = "postgresql+asyncpg://gst:gst@localhost:5434/gst_copilot"
 
@@ -78,7 +85,7 @@ async def run_latency_benchmark() -> None:
     docker_mem_limit = "7.58 GiB (WSL host allocation)"
 
     system_info = {
-        "label": "indicative, laptop CPU, retrieval only",
+        "label": "indicative, laptop CPU, varies run to run",
         "timestamp": datetime.now(UTC).isoformat(),
         "cpu_model": cpu_model,
         "physical_cores": physical_cores,
@@ -129,7 +136,6 @@ async def run_latency_benchmark() -> None:
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
 
     # Stage timing collections: config -> stage -> list of ms
-    configs = ["A", "D", "P"]
     results_by_config: dict[str, dict[str, list[float]]] = {
         "A": {"embed": [], "retrieve": [], "expand": [], "total": []},
         "D": {
@@ -182,8 +188,8 @@ async def run_latency_benchmark() -> None:
     print(f"  Warm-up completed in {time.perf_counter() - t_warm:.2f}s")
 
     # 6. Measured Passes (3 passes, collected)
-    print("\n--- Executing 3 Measured Benchmark Passes ---")
-    for pass_num in range(1, 4):
+    print(f"\n--- Executing {passes} Measured Benchmark Passes (order: {configs}) ---")
+    for pass_num in range(1, passes + 1):
         t_pass = time.perf_counter()
         async with session_factory() as session:
             for q in questions:
@@ -192,7 +198,7 @@ async def run_latency_benchmark() -> None:
                     for stage, dur_ms in t_res.items():
                         results_by_config[cfg][stage].append(dur_ms)
         pass_dur = time.perf_counter() - t_pass
-        print(f"  Measured Pass {pass_num}/3 completed in {pass_dur:.2f}s")
+        print(f"  Measured Pass {pass_num}/{passes} completed in {pass_dur:.2f}s")
 
     await engine.dispose()
 
@@ -200,9 +206,10 @@ async def run_latency_benchmark() -> None:
     print("\n=== LATENCY BENCHMARK RESULTS (P50 / P95 in ms) ===")
     summary_data: dict[str, Any] = {
         "metadata": system_info,
+        "config_order": configs,
         "cohort_size": len(questions),
-        "passes": 3,
-        "samples_per_config": len(questions) * 3,
+        "passes": passes,
+        "samples_per_config": len(questions) * passes,
         "configurations": {},
     }
 
@@ -225,7 +232,7 @@ async def run_latency_benchmark() -> None:
             )
 
     # 8. Save Output JSON
-    out_file = Path("eval/results/latency_v4.json")
+    out_file = Path(out_path)
     out_file.parent.mkdir(parents=True, exist_ok=True)
     with open(out_file, "w", encoding="utf-8") as f:
         json.dump(summary_data, f, indent=2)
@@ -233,5 +240,66 @@ async def run_latency_benchmark() -> None:
     print(f"\nBenchmark metrics successfully saved to {out_file}")
 
 
+def aggregate_sessions(session_paths: list[str], out_path: str) -> None:
+    """Aggregate 3 fresh-process latency sessions into range + median summary."""
+    sessions = [json.loads(Path(p).read_text(encoding="utf-8")) for p in session_paths]
+    base = sessions[-1]
+    agg_configs: dict[str, Any] = {}
+    session_summaries: list[dict[str, Any]] = []
+
+    for idx, s in enumerate(sessions, start=1):
+        s_row: dict[str, Any] = {"session": idx, "order": s.get("config_order", [])}
+        for cfg, stages in s["configurations"].items():
+            tot = stages["total"]
+            s_row[cfg] = {"p50_ms": tot["p50_ms"], "p95_ms": tot["p95_ms"]}
+        session_summaries.append(s_row)
+
+    for cfg in ["A", "D", "P"]:
+        agg_configs[cfg] = {}
+        stages = list(sessions[0]["configurations"][cfg].keys())
+        for stage in stages:
+            p50s = [s["configurations"][cfg][stage]["p50_ms"] for s in sessions]
+            p95s = [s["configurations"][cfg][stage]["p95_ms"] for s in sessions]
+            means = [s["configurations"][cfg][stage]["mean_ms"] for s in sessions]
+            agg_configs[cfg][stage] = {
+                "p50_ms": sorted(p50s)[len(p50s) // 2],
+                "p95_ms": sorted(p95s)[len(p95s) // 2],
+                "mean_ms": round(sum(means) / len(means), 2),
+                "p50_min_ms": min(p50s),
+                "p50_max_ms": max(p50s),
+                "p95_min_ms": min(p95s),
+                "p95_max_ms": max(p95s),
+                "samples_per_session": sessions[0]["configurations"][cfg][stage]["samples"],
+            }
+
+    out_data = {
+        "metadata": {
+            **base["metadata"],
+            "label": "indicative, laptop CPU, varies run to run",
+            "session_count": len(sessions),
+        },
+        "cohort_size": base["cohort_size"],
+        "passes": base["passes"],
+        "samples_per_config": base["samples_per_config"],
+        "sessions": session_summaries,
+        "configurations": agg_configs,
+    }
+    out_file = Path(out_path)
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    out_file.write_text(json.dumps(out_data, indent=2) + "\n", encoding="utf-8")
+    print(f"Aggregated {len(sessions)} sessions to {out_file}")
+
+
 if __name__ == "__main__":
-    asyncio.run(run_latency_benchmark())
+    parser = argparse.ArgumentParser(description="Phase 3 Clean Latency Benchmark")
+    parser.add_argument("--configs", nargs="+", default=["A", "D", "P"])
+    parser.add_argument("--passes", type=int, default=3)
+    parser.add_argument("--out", default="eval/results/latency_v4.json")
+    parser.add_argument("--aggregate", nargs="+", help="Aggregate multiple session JSONs")
+    args = parser.parse_args()
+    if args.aggregate:
+        aggregate_sessions(args.aggregate, args.out)
+    else:
+        asyncio.run(
+            run_latency_benchmark(configs=args.configs, out_path=args.out, passes=args.passes)
+        )
