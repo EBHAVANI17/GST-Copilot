@@ -82,6 +82,9 @@ class AskResponse(BaseModel):
     sub_queries: list[str] = Field(default_factory=list)
     citation_completeness: float = 1.0
     uncited_claims: list[str] = Field(default_factory=list)
+    corpus_as_of: str | None = None
+    stale_law_warning: str | None = None
+    amended_register_matches: list[str] = Field(default_factory=list)
 
 
 @router.post("/ask", response_model=AskResponse)
@@ -121,6 +124,9 @@ async def ask_endpoint(
         sub_queries=result.sub_queries,
         citation_completeness=result.citation_completeness,
         uncited_claims=result.uncited_claims,
+        corpus_as_of=result.corpus_as_of,
+        stale_law_warning=result.stale_law_warning,
+        amended_register_matches=result.amended_register_matches,
     )
 
 
@@ -179,6 +185,9 @@ class StreamDone(BaseModel):
     sub_queries: list[str] = Field(default_factory=list)
     citation_completeness: float = 1.0
     uncited_claims: list[str] = Field(default_factory=list)
+    corpus_as_of: str | None = None
+    stale_law_warning: str | None = None
+    amended_register_matches: list[str] = Field(default_factory=list)
 
 
 def sse(event: str, data: BaseModel | dict[str, Any]) -> str:
@@ -264,6 +273,9 @@ async def ask_stream_endpoint(
                             sub_queries=r.sub_queries,
                             citation_completeness=r.citation_completeness,
                             uncited_claims=r.uncited_claims,
+                            corpus_as_of=r.corpus_as_of,
+                            stale_law_warning=r.stale_law_warning,
+                            amended_register_matches=r.amended_register_matches,
                         ),
                     )
         except LLMError as exc:
