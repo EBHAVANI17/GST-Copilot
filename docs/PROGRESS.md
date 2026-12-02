@@ -131,3 +131,14 @@
   - The 2025-05-26 Act PDF (maha-gst) extracts/chunks differently; section-boundary detection drops bodies.
 - ACTION: v5_post_corpus_summary.json is a DEBUG artifact only. Do NOT cite in RESULTS/README.
   Fix the chunker/section detection (or PDF extraction) for the 2025 Act, re-ingest v5, then re-run A/C/D/P.
+
+### Option 1 diagnosis: 2025 Act section detection (2026-12-02)
+- Root cause: src/gst_copilot/ingest/structure.py _HEADING regex (line ~119) requires a heading to end
+  with a dash terminator (".-" / ".--" / ".---"). The 2025-05-26 Act PDF prints headings as
+  "50. Interest on delayed payment of tax" with NO "Section" prefix and NO trailing dash, so the
+  regex does not match and section bodies are merged into the previous section / dropped.
+- The 2021/2022 Act used "Section N. Heading.-" (with prefix + dash), which the regex matches.
+- FIX (pending, needs tests): add an alternative heading form that matches "^N. Heading$" at line end
+  (multiline) WITHOUT a dash, guarded to avoid TOC lines and sub-clauses "(1)"; add unit tests on the
+  2025 Act (section 50 body present, largest sections, tail labels) before re-ingesting.
+- Until fixed, the 2025 Act is NOT used for v5 (see valid v5 = 2021 Act + 2022 Rules + 2025 IGST).
