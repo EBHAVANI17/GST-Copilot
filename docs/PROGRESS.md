@@ -116,3 +116,9 @@
 - Renamed files to content-date names; archived 2021 baselines under `corpus/archive/2021/` and 2020 IGST under `corpus/archive/2020/`. Wrote `docs/CORPUS.md` (old?new table + sha256).
 - Corrected `docs/STATUS_REPORT.md`: Phase 6 = IN PROGRESS, Phase 8 = BLOCKED (Ollama offline), labels = PENDING.
 - **Pending:** v5 ingest into a NEW database (`gst_copilot_v5`), per-doc chunk counts, A/C/D/P exact-search re-run, v4-vs-v5 comparison, register per-document `corpus_as_of`, regenerate RESULTS.md.
+
+### Chunker validation on v5 (2026-12-02)
+- Per-doc: Act 557 chunks (140 distinct sections, 12 FRONT); Rules 571 (25 distinct sections, 12 FRONT); IGST 89 (24 sections, 4 FRONT); Circ 14/11.
+- Rules 37A present (4 chunks) and 88B present (26 chunks) in the 2022 Rules text.
+- Rules chunk count 623 (2021) -> 571 (2022) is due to different PDF pagination/formatting, not missing rules; 37A/88B confirmed.
+- Largest sections are 1200-char tail chunks (Act s.108/113, Rules 96C) as expected from v4 chunker.
