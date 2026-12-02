@@ -55,6 +55,8 @@ class AskResult:
     corpus_as_of: str = "2026-11-26"
     stale_law_warning: str | None = None
     amended_register_matches: list[str] = field(default_factory=list)
+    corpus_as_of_by_doc: dict[str, str] = field(default_factory=dict)
+    rule_note: str | None = None
 
 
 async def _retrieve(
@@ -159,6 +161,8 @@ def _without_llm(
             timings_ms=timings,
             as_of=as_of,
             corpus_as_of=audit_stale.corpus_as_of,
+            corpus_as_of_by_doc=audit_stale.corpus_as_of_by_doc,
+            rule_note=audit_stale.rule_note,
             stale_law_warning=None,
             amended_register_matches=[],
             sub_queries=sub_queries or [],

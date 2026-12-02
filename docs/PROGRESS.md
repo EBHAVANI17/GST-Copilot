@@ -149,3 +149,9 @@
   or lumped schedules (39 sections, SCHEDULE-III 415k chars). Reverted to keep the chunker correct.
 - The 2025-05-26 Act needs a proper extraction/layout fix (pypdf heading rendering), not a regex tweak.
 - Valid v5 remains: 2021 Act (clean) + 2022 Rules + 2025 IGST (1,234 chunks); v5_clean A/C/D/P results stand.
+
+### Stale-law register per-document corpus_as_of (2026-12-02)
+- Added get_corpus_as_of_by_doc() (per-doc verified_as_of from manifest); get_corpus_as_of_date() = min.
+- StaleLawAudit now carries corpus_as_of_by_doc + rule_note ("Rule text may be older than statute text").
+- Exposed corpus_as_of_by_doc + rule_note in AskResponse (both blocking and streaming).
+- ruff + mypy clean; test_stale_law_guardrail 6/6 pass.

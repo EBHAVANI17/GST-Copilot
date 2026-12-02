@@ -85,6 +85,8 @@ class AskResponse(BaseModel):
     corpus_as_of: str | None = None
     stale_law_warning: str | None = None
     amended_register_matches: list[str] = Field(default_factory=list)
+    corpus_as_of_by_doc: dict[str, str] = Field(default_factory=dict)
+    rule_note: str | None = None
 
 
 @router.post("/ask", response_model=AskResponse)
@@ -127,6 +129,8 @@ async def ask_endpoint(
         corpus_as_of=result.corpus_as_of,
         stale_law_warning=result.stale_law_warning,
         amended_register_matches=result.amended_register_matches,
+        corpus_as_of_by_doc=result.corpus_as_of_by_doc,
+        rule_note=result.rule_note,
     )
 
 
@@ -188,6 +192,8 @@ class StreamDone(BaseModel):
     corpus_as_of: str | None = None
     stale_law_warning: str | None = None
     amended_register_matches: list[str] = Field(default_factory=list)
+    corpus_as_of_by_doc: dict[str, str] = Field(default_factory=dict)
+    rule_note: str | None = None
 
 
 def sse(event: str, data: BaseModel | dict[str, Any]) -> str:
@@ -276,6 +282,8 @@ async def ask_stream_endpoint(
                             corpus_as_of=r.corpus_as_of,
                             stale_law_warning=r.stale_law_warning,
                             amended_register_matches=r.amended_register_matches,
+                            corpus_as_of_by_doc=r.corpus_as_of_by_doc,
+                            rule_note=r.rule_note,
                         ),
                     )
         except LLMError as exc:

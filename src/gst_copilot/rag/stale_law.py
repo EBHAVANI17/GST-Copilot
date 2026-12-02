@@ -22,23 +22,29 @@ REGISTER_PATH = Path(__file__).parent / "amended_register.yaml"
 MANIFEST_PATH = Path(__file__).resolve().parents[3] / "corpus" / "manifest.csv"
 
 
-def get_corpus_as_of_date() -> str:
-    """Derive the corpus_as_of date from verified_as_of in corpus/manifest.csv."""
+def get_corpus_as_of_by_doc() -> dict[str, str]:
+    """Per-document corpus_as_of dates from verified_as_of in corpus/manifest.csv."""
+    out: dict[str, str] = {}
     if MANIFEST_PATH.exists():
         try:
             import csv
 
             with open(MANIFEST_PATH, encoding="utf-8") as f:
-                reader = csv.DictReader(f)
-                dates = [
-                    row["verified_as_of"].strip()
-                    for row in reader
-                    if row.get("verified_as_of") and row["verified_as_of"].strip()
-                ]
-                if dates:
-                    return min(dates)
+                for row in csv.DictReader(f):
+                    doc = (row.get("doc_id") or "").strip()
+                    as_of = (row.get("verified_as_of") or "").strip()
+                    if doc and as_of:
+                        out[doc] = as_of
         except Exception as e:
             log.warning("Could not read verified_as_of from %s: %s", MANIFEST_PATH, e)
+    return out
+
+
+def get_corpus_as_of_date() -> str:
+    """Derive the corpus_as_of date from verified_as_of in corpus/manifest.csv (min)."""
+    by_doc = get_corpus_as_of_by_doc()
+    if by_doc:
+        return min(by_doc.values())
     return "2021-08-31"
 
 
@@ -62,6 +68,8 @@ class StaleLawAudit:
     matched_sections: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     warning_banner: str | None = None
+    corpus_as_of_by_doc: dict[str, str] = field(default_factory=dict)
+    rule_note: str | None = None
 
 
 @lru_cache(maxsize=1)
@@ -100,8 +108,15 @@ def check_stale_law(chunks: list[RetrievedChunk]) -> StaleLawAudit:
     Entries marked 'unverified' do not trigger warnings.
     """
     corpus_as_of, register = load_amended_register()
+    by_doc = get_corpus_as_of_by_doc()
+    rule_note = "Rule text may be older than statute text; verify the latest notification."
     if not chunks or not register:
-        return StaleLawAudit(corpus_as_of=corpus_as_of, has_amendments=False)
+        return StaleLawAudit(
+            corpus_as_of=corpus_as_of,
+            has_amendments=False,
+            corpus_as_of_by_doc=by_doc,
+            rule_note=rule_note,
+        )
 
     matched_sections: list[str] = []
     warnings: list[str] = []
@@ -141,4 +156,6 @@ def check_stale_law(chunks: list[RetrievedChunk]) -> StaleLawAudit:
         matched_sections=matched_sections,
         warnings=warnings,
         warning_banner=warning_banner,
+        corpus_as_of_by_doc=by_doc,
+        rule_note=rule_note,
     )
