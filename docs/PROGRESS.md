@@ -42,9 +42,9 @@
   - Ran `ANALYZE chunks; ANALYZE statutory_documents;` on Eval DB (port 5434).
   - Executed 3 separate fresh-process sessions in alternating order (`A P D`, `P D A`, `D A P`; 10 warm-up queries + 1 measured pass of 52 questions per session = 156 total samples per configuration) directly through production `_retrieve`.
   - Label: `indicative, laptop CPU, varies run to run`:
-    - Config A: Total P50 = 20.65–727.20 ms, P95 = 36.61–1,261.81 ms.
-    - Config P: Total P50 = 907.50–7,368.20 ms, P95 = 1,123.86–11,339.68 ms.
-    - Config D: Total P50 = 1,530.70–11,683.15 ms, P95 = 2,006.13–19,836.67 ms.
+    - Config A: Total P50 = 20.65-727.20 ms, P95 = 36.61-1,261.81 ms.
+    - Config P: Total P50 = 907.50-7,368.20 ms, P95 = 1,123.86-11,339.68 ms.
+    - Config D: Total P50 = 1,530.70-11,683.15 ms, P95 = 2,006.13-19,836.67 ms.
     - Config P: Total P50 = 750.10 ms, P95 = 951.55 ms (Embed P50 = 11.60 ms, Retrieve P50 = 8.00 ms [dense only], Rerank P50 = 726.60 ms [top 10], Expand P50 = 4.70 ms).
   - Recorded hardware details (Intel CPU 8c/12t, 15.65 GB RAM, WSL Docker limit 7.58 GiB, Python 3.13.17) and labeled as "indicative, laptop CPU, retrieval only".
   - Metrics written to `eval/results/latency_v4.json`.
@@ -63,8 +63,8 @@
 - [x] **Phase 5: Multi-Hop Retrieval Experiment**
   - Pre-registered M1b protocol committed in `eval/experiments/multihop_method.md` (commit `6545ec9`) prior to execution. Post-run live M0 parity check and section-heading Oracle redo are documented in Section 5 (`WRITTEN AFTER THE RUN; NOT PRE-REGISTERED`).
   - Live M0 baseline (`rag_service._retrieve`, `sub_queries=[question]`): Multi-Hop all-gold@10 = 7/14 (50.00%), Single-Hop Hit@5 = 34/38 (89.47%), Overall Hit@5 = 47/52 (90.38%). (Matches M1 `0/52` fired identically across all 14 multi-hop questions; historical `v4_P.json` differed only on `q-0012` from an earlier DB state.)
-  - Method M1b (Statutory Citation & Structural Clause Decomposition): fired (`>1` sub-query) on 44/52 questions (`44/52` questions contain explicit citations — 33/38 single-hop, 11/14 multi-hop); Multi-Hop all-gold@10 = 7/14 (50.00%) [Delta: +0]; Single-Hop Hit@5 = 35/38 (92.11%) [Delta: +1]; Overall Hit@5 = 48/52 (92.31%).
-  - ORACLE heading-based redo (`oracle, not deployable`; **not pre-registered**): Multi-Hop all-gold@10 = 14/14 (100.00%), Single-Hop Hit@5 = 34/38 (89.47%), Overall Hit@5 = 48/52 (92.31%) — zero gold chunks lost at retrieval, fusion, or rerank.
+  - Method M1b (Statutory Citation & Structural Clause Decomposition): fired (`>1` sub-query) on 44/52 questions (`44/52` questions contain explicit citations - 33/38 single-hop, 11/14 multi-hop); Multi-Hop all-gold@10 = 7/14 (50.00%) [Delta: +0]; Single-Hop Hit@5 = 35/38 (92.11%) [Delta: +1]; Overall Hit@5 = 48/52 (92.31%).
+  - ORACLE heading-based redo (`oracle, not deployable`; **not pre-registered**): Multi-Hop all-gold@10 = 14/14 (100.00%), Single-Hop Hit@5 = 34/38 (89.47%), Overall Hit@5 = 48/52 (92.31%) - zero gold chunks lost at retrieval, fusion, or rerank.
   - M2 (LLM Zero-Shot Decomposition): `untested (Ollama daemon offline)`.
   - Pre-registered Decision Rule Verdict: Condition 1 FAILED (Delta = +0 vs target >= +2). Hypothesis rejected; `decomposition_mode="none"` remains default.
   - Full experiment data saved to `eval/results/multihop_experiment.json`. Execution log saved to `eval/logs/multihop_diag.log`.
@@ -103,3 +103,16 @@
   - Explicit audit of Allowed Claims vs Prohibited/Caveated Claims.
   - Full evidence ledger documenting commit SHAs, file links, and measured metrics.
   - Clearly articulated 4 human tasks remaining (official corpus download, starting Ollama to unblock Phase 8, label verification, manual git push).
+
+---
+
+## Phase 6 (v5 Re-Baseline)  IN PROGRESS (2026-12-02)
+
+- Checked CBIC/Maharashtra GST portals for newer consolidated statutes. Downloaded:
+  - CGST Act as on **2025-05-26** (`raw/cgst-act-2025-05-26.pdf`, 127 pages).
+  - IGST Act as on **2025-05-23** (`raw/igst-act-2025-05-23.pdf`, 23 pages).
+  - CGST Rules: 2022-12-26 retained (maha-gst copy was older, 2019-10-09, discarded).
+- Rebuilt `corpus/manifest.csv` with honest provenance: `source_note` + `retrieved_on`, **no guessed URLs**; sha256 recomputed; `verified_as_of` from PDF page 1.
+- Renamed files to content-date names; archived 2021 baselines under `corpus/archive/2021/` and 2020 IGST under `corpus/archive/2020/`. Wrote `docs/CORPUS.md` (old?new table + sha256).
+- Corrected `docs/STATUS_REPORT.md`: Phase 6 = IN PROGRESS, Phase 8 = BLOCKED (Ollama offline), labels = PENDING.
+- **Pending:** v5 ingest into a NEW database (`gst_copilot_v5`), per-doc chunk counts, A/C/D/P exact-search re-run, v4-vs-v5 comparison, register per-document `corpus_as_of`, regenerate RESULTS.md.
