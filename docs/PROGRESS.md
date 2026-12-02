@@ -122,3 +122,12 @@
 - Rules 37A present (4 chunks) and 88B present (26 chunks) in the 2022 Rules text.
 - Rules chunk count 623 (2021) -> 571 (2022) is due to different PDF pagination/formatting, not missing rules; 37A/88B confirmed.
 - Largest sections are 1200-char tail chunks (Act s.108/113, Rules 96C) as expected from v4 chunker.
+
+### v5 A/C/D/P run - INVALID (do not publish) (2026-12-02)
+- Ran canonical runner (same frozen 52-question cohort, section match) against gst_copilot_v5.
+- Raw result showed P hit@5 0.904 (v4) -> 0.558 (v5), but this is a CHUNKER DEFECT, not a regression:
+  - v5 has ZERO chunks containing "Section 50." (v4 has 4). Section 50 body text is missing entirely.
+  - Section labels are misaligned (e.g. q-0006 s.50 returns s.49B/s.56; q-0003 s.17 returns s.16).
+  - The 2025-05-26 Act PDF (maha-gst) extracts/chunks differently; section-boundary detection drops bodies.
+- ACTION: v5_post_corpus_summary.json is a DEBUG artifact only. Do NOT cite in RESULTS/README.
+  Fix the chunker/section detection (or PDF extraction) for the 2025 Act, re-ingest v5, then re-run A/C/D/P.
