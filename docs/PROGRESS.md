@@ -142,3 +142,10 @@
   (multiline) WITHOUT a dash, guarded to avoid TOC lines and sub-clauses "(1)"; add unit tests on the
   2025 Act (section 50 body present, largest sections, tail labels) before re-ingesting.
 - Until fixed, the 2025 Act is NOT used for v5 (see valid v5 = 2021 Act + 2022 Rules + 2025 IGST).
+
+### Option 1 outcome: 2025 Act fix reverted (2026-12-02)
+- Attempted a no-dash heading pattern in structure.py; pypdf renders 2025-Act body headings WITH a trailing
+  period ("50. ... tax.") identical to TOC lines, so period/next-line heuristics either dropped body sections
+  or lumped schedules (39 sections, SCHEDULE-III 415k chars). Reverted to keep the chunker correct.
+- The 2025-05-26 Act needs a proper extraction/layout fix (pypdf heading rendering), not a regex tweak.
+- Valid v5 remains: 2021 Act (clean) + 2022 Rules + 2025 IGST (1,234 chunks); v5_clean A/C/D/P results stand.
