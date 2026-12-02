@@ -110,3 +110,18 @@ All 52 cohort questions were triaged in `eval/reports/verification_sheet.csv` us
 - **HIGH Suspicion (4 questions):** `q-0040`, `q-0076`, `q-0004`, `q-0008` (requires prioritized human audit).
 - **MEDIUM Suspicion (16 questions):** Acceptable overlap, requires validation of exact sub-clause citations.
 - **LOW Suspicion (32 questions):** High lexical overlap and verified gold chunk placement.
+
+## v5 corpus comparison (2026-12-02, same frozen 52-question cohort, same runner, section match)
+
+v5 = CGST Act 2021-08-31 (clean chunking) + CGST Rules 2022-12-26 + IGST Act 2025-05-23 + circulars (1,234 chunks).
+v4 = frozen 2021 baseline (1,197 chunks). Delta is attributable to the Rules update + IGST addition.
+
+| Config | v4 Hit@5 | v5 Hit@5 | Delta |
+|---|---|---|---|
+| A (Dense) | 86.5% (45/52) | 73.1% (38/52) | -13.4 |
+| C (Hybrid RRF) | 82.7% (43/52) | 75.0% (39/52) | -7.7 |
+| D (Hybrid+Rerank) | 88.5% (46/52) | 78.8% (41/52) | -9.7 |
+| P (Production) | 90.4% (47/52) | 78.8% (41/52) | -11.6 |
+
+Source: eval/results/v5_clean_summary.json (v5) and eval/results/v4_summary.json (v4). The 2025-05-26 Act PDF
+was NOT used here because its text extraction drops section bodies (section 50 missing); see PROGRESS.md.
