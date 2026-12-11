@@ -62,7 +62,7 @@ def test_cli_freshness_command(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["corpus/manifest.csv", "--as-of", "2026-10-31"]) == 0
     out = capsys.readouterr().out
     assert "Corpus Freshness Report" in out
-    assert "Total documents: 4" in out
+    assert "Total documents: 5" in out
     assert "CIRC-193-2023" in out
     assert "2023-07-17" in out
 

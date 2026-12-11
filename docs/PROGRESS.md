@@ -155,3 +155,7 @@
 - StaleLawAudit now carries corpus_as_of_by_doc + rule_note ("Rule text may be older than statute text").
 - Exposed corpus_as_of_by_doc + rule_note in AskResponse (both blocking and streaming).
 - ruff + mypy clean; test_stale_law_guardrail 6/6 pass.
+
+### /ocr tests + openapi (2026-12-02)
+- Added tests/test_ocr_api.py (missing file 422, wrong type 415, valid PNG 200, oversize 413) - 4/4 pass.
+- Regenerated docs/openapi.json (28 paths).

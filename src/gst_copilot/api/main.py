@@ -24,6 +24,7 @@ from gst_copilot.api.check_invoice import router as check_invoice_router
 from gst_copilot.api.compliance import router as compliance_router
 from gst_copilot.api.documents import router as documents_router
 from gst_copilot.api.feedback import router as feedback_router
+from gst_copilot.api.health import router as health_router
 from gst_copilot.api.ocr import router as ocr_router
 from gst_copilot.api.reconcile import router as reconcile_router
 from gst_copilot.api.review import router as review_router
@@ -62,6 +63,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    app.include_router(health_router)
     app.include_router(ocr_router)
     app.include_router(ask_router)
     app.include_router(feedback_router)
