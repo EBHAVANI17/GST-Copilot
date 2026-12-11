@@ -8,12 +8,15 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Any
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from gst_copilot.config import get_settings
+from gst_copilot.governance.audit import AuditLog, get_audit_log, sha256_hex
+from gst_copilot.governance.tenant import get_tenant
 from gst_copilot.invoice.check import InvoiceIn, check
 from gst_copilot.invoice.extract import extract_invoice_from_pdf
+from gst_copilot.logging import request_id_var
 
 log = logging.getLogger("gst_copilot.invoice")
 router = APIRouter(tags=["invoice"])
@@ -52,13 +55,26 @@ class CheckResponse(BaseModel):
     extracted_invoice: dict[str, Any] | None = None
 
 
+async def _audit(
+    audit: AuditLog | None, tenant: str, action: str, digest: str, failed: list[str]
+) -> None:
+    if audit is not None:
+        detail = {"invoice_sha256": digest, "ok": not failed, "failed_rules": failed}
+        await audit.record(tenant, action, detail, request_id_var.get())
+
+
 @router.post("/check-invoice", response_model=CheckResponse)
-async def check_invoice(body: InvoiceRequest) -> CheckResponse:
+async def check_invoice(
+    body: InvoiceRequest,
+    tenant: Annotated[str, Depends(get_tenant)],
+    audit: Annotated[AuditLog | None, Depends(get_audit_log)],
+) -> CheckResponse:
     inv = InvoiceIn(**body.model_dump())
     tolerance = Decimal(str(get_settings().recon_tolerance_rupees))
     checks = check(inv, tolerance)
     failed = [c.rule for c in checks if not c.ok]
     log.info("invoice checked", extra={"fields": {"failed": failed}})
+    await _audit(audit, tenant, "check_invoice", sha256_hex(body.model_dump_json()), failed)
     return CheckResponse(
         ok=not failed,
         checks=[CheckResult(**vars(c)) for c in checks],
@@ -69,6 +85,8 @@ async def check_invoice(body: InvoiceRequest) -> CheckResponse:
 @router.post("/check-invoice/upload", response_model=CheckResponse)
 async def check_invoice_upload(
     invoice_file: Annotated[UploadFile, File(description="PDF Invoice document")],
+    tenant: Annotated[str, Depends(get_tenant)],
+    audit: Annotated[AuditLog | None, Depends(get_audit_log)],
 ) -> CheckResponse:
     data = await invoice_file.read(5 * 1024 * 1024 + 1)
     if len(data) > 5 * 1024 * 1024:
@@ -81,6 +99,7 @@ async def check_invoice_upload(
     checks = check(inv, tolerance)
     failed = [c.rule for c in checks if not c.ok]
     log.info("invoice pdf uploaded and checked", extra={"fields": {"failed": failed}})
+    await _audit(audit, tenant, "check_invoice_pdf", sha256_hex(data), failed)
     return CheckResponse(
         ok=not failed,
         checks=[CheckResult(**vars(c)) for c in checks],

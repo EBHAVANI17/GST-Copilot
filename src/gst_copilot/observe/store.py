@@ -18,14 +18,22 @@ log = logging.getLogger("gst_copilot.observe")
 
 class AskRecorder(Protocol):
     async def record(
-        self, session: AsyncSession, question: str, result: AskResult, request_id: str | None
+        self,
+        session: AsyncSession,
+        question: str,
+        result: AskResult,
+        request_id: str | None,
+        tenant_id: str,
     ) -> int | None: ...
 
 
-def to_row(question: str, result: AskResult, request_id: str | None) -> AskLog:
+def to_row(
+    question: str, result: AskResult, request_id: str | None, tenant_id: str = "default"
+) -> AskLog:
     s = get_settings()
     return AskLog(
         request_id=request_id,
+        tenant_id=tenant_id,
         question=question,
         search_query=result.search_query,
         mode=result.mode,
@@ -69,10 +77,15 @@ def to_row(question: str, result: AskResult, request_id: str | None) -> AskLog:
 
 class DbAskRecorder:
     async def record(
-        self, session: AsyncSession, question: str, result: AskResult, request_id: str | None
+        self,
+        session: AsyncSession,
+        question: str,
+        result: AskResult,
+        request_id: str | None,
+        tenant_id: str = "default",
     ) -> int | None:
         try:
-            row = to_row(question, result, request_id)
+            row = to_row(question, result, request_id, tenant_id)
             session.add(row)
             await session.flush()  # assigns the id
             ask_id = row.id  # read it now: after commit the row is expired
@@ -91,10 +104,17 @@ def get_ask_recorder() -> AskRecorder | None:
     return DbAskRecorder() if get_settings().ask_log_enabled else None
 
 
-async def set_feedback(session: AsyncSession, ask_id: int, rating: int, note: str | None) -> bool:
-    """Record 👍 (+1) or 👎 (-1) on a logged answer. False if the id does not exist."""
+async def set_feedback(
+    session: AsyncSession,
+    ask_id: int,
+    rating: int,
+    note: str | None,
+    tenant_id: str = "default",
+) -> bool:
+    """Record 👍 (+1) or 👎 (-1) on a logged answer. False if the id does not exist
+    or belongs to another tenant: the caller can't tell the two apart (ADR 0030)."""
     row = await session.get(AskLog, ask_id)
-    if row is None:
+    if row is None or row.tenant_id != tenant_id:
         return False
     row.feedback = rating
     row.feedback_note = note

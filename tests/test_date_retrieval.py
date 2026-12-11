@@ -1,5 +1,6 @@
 """Unit tests for date-aware retrieval (Milestone M5, ADR 0028)."""
 
+from collections.abc import AsyncIterator
 from datetime import date
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
@@ -8,10 +9,18 @@ from httpx import ASGITransport, AsyncClient
 
 from gst_copilot.api.ask import AskRequest
 from gst_copilot.api.main import create_app
+from gst_copilot.db.session import get_session
+from gst_copilot.embeddings import FakeEmbedder, get_embedder
 from gst_copilot.evals.golden import load_golden
 from gst_copilot.observe.store import get_ask_recorder
 from gst_copilot.rag import service
+from gst_copilot.rag.llm import get_llm
+from gst_copilot.rag.rerank import get_reranker
 from gst_copilot.rag.retriever import RetrievedChunk, _base
+
+
+async def _no_session() -> AsyncIterator[None]:
+    yield None
 
 
 def test_ask_request_as_of_validation() -> None:
@@ -88,6 +97,11 @@ async def test_ask_endpoint_accepts_and_returns_as_of() -> None:
 
     app = create_app()
     app.dependency_overrides[get_ask_recorder] = lambda: None
+    # Hermetic: no database, no model downloads (the answer itself is mocked below).
+    app.dependency_overrides[get_session] = _no_session
+    app.dependency_overrides[get_embedder] = lambda: FakeEmbedder(384)
+    app.dependency_overrides[get_reranker] = lambda: None
+    app.dependency_overrides[get_llm] = lambda: None
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         with patch("gst_copilot.api.ask.ask", new_callable=AsyncMock) as mock_ask:
             mock_ask.return_value = service.AskResult(

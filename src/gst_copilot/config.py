@@ -91,6 +91,20 @@ class Settings(BaseSettings):
     # long question is more room for instructions aimed at the model, and more tokens.
     ask_max_question_chars: int = 1000
 
+    # --- Governance (M7, ADR 0030) ---
+    # Mask personal data (PAN, Aadhaar, phone, email, bank account and card numbers) in
+    # questions before they reach the model or ask_logs. GSTINs are kept: they identify
+    # businesses and the law questions need them.
+    pii_masking: bool = True
+    # Append-only, hash-chained audit trail of every /ask, /reconcile, /check-invoice
+    # and /close call, per tenant. Stores counts and SHA-256 digests, never the data.
+    audit_log_enabled: bool = True
+    # Tenant used when a request sends no X-Tenant-ID header.
+    default_tenant: str = "default"
+    # Claim grounding (ADR 0032): share of a sentence's content words that must appear
+    # in the passages it cites for the sentence to count as supported.
+    grounding_min_overlap: float = 0.5
+
     # --- ITC reconciliation (M4, ADR 0019) ---
     # Differences up to this many rupees (taxable value or total tax) are rounding,
     # not mismatches.

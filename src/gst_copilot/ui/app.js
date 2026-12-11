@@ -489,6 +489,7 @@ askForm.addEventListener('submit', async (e) => {
   askModelMeta.textContent = '';
   feedbackStatus.textContent = '';
   document.getElementById('ask-timings').classList.add('hidden');
+  document.getElementById('ask-grounding').classList.add('hidden');
   const subqueriesContainer = document.getElementById('ask-subqueries-container');
   const subqueriesList = document.getElementById('ask-subqueries-list');
   if (subqueriesContainer) {
@@ -584,6 +585,7 @@ askForm.addEventListener('submit', async (e) => {
             }
 
             renderTimings(data.timings_ms);
+            renderGrounding(data.grounding, data.pii_masked);
             askDisclaimer.textContent = data.disclaimer || 'Information, not tax advice.';
           } else if (eventType === 'error') {
             throw new Error(data.detail || 'Language model inference error.');
@@ -623,6 +625,7 @@ askForm.addEventListener('submit', async (e) => {
         askModelMeta.textContent = `${data.model || 'Local Model'} • Prompt: ${data.prompt_version || 'standard'}`;
       }
       renderTimings(data.timings_ms);
+      renderGrounding(data.grounding, data.pii_masked);
       askDisclaimer.textContent = data.disclaimer || 'Information, not tax advice.';
     } catch (fbErr) {
       askErrorEl.textContent = `Error: ${err.message || 'Unable to process question'}`;
@@ -874,8 +877,8 @@ function renderReconciliation(data) {
   renderInvoicesTable(data.results || [], data.explanations || {});
 }
 
-function renderTable4(draft3b) {
-  const tbody = document.getElementById('table4-body');
+function renderTable4(draft3b, tbodyId = 'table4-body') {
+  const tbody = document.getElementById(tbodyId);
   if (!draft3b) {
     tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No draft generated</td></tr>';
     return;
@@ -1266,3 +1269,388 @@ function renderInvoiceChecks(data) {
   // 3. Disclaimer
   checkDisclaimer.textContent = data.disclaimer || 'Format and arithmetic checks only, not tax advice.';
 }
+
+// ==========================================
+// 9. Claim-level grounding badge (ADR 0032)
+// ==========================================
+
+const GROUNDING_TEXT = {
+  supported: 'Backed by the cited passage',
+  weak: 'Partly backed by the cited passage',
+  unsupported: 'Not backed by the cited passage',
+  uncited: 'No citation',
+};
+
+function renderGrounding(grounding, piiMasked) {
+  const el = document.getElementById('ask-grounding');
+  if (!el) return;
+  const masked = Object.entries(piiMasked || {}).filter(([, n]) => n > 0);
+  const hasClaims = grounding && grounding.claims && grounding.claims.length > 0;
+  if (!hasClaims && masked.length === 0) {
+    el.classList.add('hidden');
+    return;
+  }
+  let html = '';
+  if (hasClaims) {
+    const pct = Math.round((grounding.score || 0) * 100);
+    const tone = pct >= 80 ? 'badge-success' : pct >= 50 ? 'badge-warning' : 'badge-error';
+    html += `
+      <div class="grounding-head">
+        <span class="badge ${tone}">Grounding ${pct}%</span>
+        <span class="text-muted">${grounding.supported} backed, ${grounding.weak} partly, ${grounding.unsupported} not backed, ${grounding.uncited} without a citation</span>
+        <button type="button" class="text-link" id="grounding-toggle">Show claims ${ICONS.chevronDown}</button>
+      </div>
+      <ul class="grounding-claims hidden" id="grounding-claims">
+        ${grounding.claims
+          .map(
+            (c) => `
+          <li class="grounding-claim grounding-${escapeHtml(c.status)}">
+            <span class="grounding-dot" aria-hidden="true"></span>
+            <span class="grounding-text">${escapeHtml(c.text)}
+              <span class="text-muted">${escapeHtml(GROUNDING_TEXT[c.status] || c.status)}${
+                c.missing_numbers && c.missing_numbers.length
+                  ? `; figures not in the source: ${c.missing_numbers.map(escapeHtml).join(', ')}`
+                  : ''
+              }</span>
+            </span>
+          </li>`,
+          )
+          .join('')}
+      </ul>`;
+  }
+  if (masked.length > 0) {
+    const names = { EMAIL: 'email', CARD: 'card number', AADHAAR: 'Aadhaar', BANK_ACCOUNT: 'bank account', PHONE: 'phone', PAN: 'PAN' };
+    const parts = masked.map(([k, n]) => `${n} ${escapeHtml(names[k] || k)}`);
+    html += `<div class="grounding-pii">Personal data masked before the question was answered or logged: ${parts.join(', ')}.</div>`;
+  }
+  el.innerHTML = html;
+  el.classList.remove('hidden');
+  const toggle = document.getElementById('grounding-toggle');
+  if (toggle) {
+    toggle.addEventListener('click', () => {
+      document.getElementById('grounding-claims').classList.toggle('hidden');
+    });
+  }
+}
+
+// ==========================================
+// 10. Month-end close (ADR 0031)
+// ==========================================
+
+const closeEls = {
+  demoBtn: document.getElementById('close-run-demo'),
+  filesBtn: document.getElementById('close-run-files'),
+  error: document.getElementById('close-error'),
+  steps: document.getElementById('close-steps'),
+  results: document.getElementById('close-results'),
+};
+
+const STEP_ORDER = [
+  ['validate', 'Validate both files'],
+  ['reconcile', 'Reconcile books with GSTR-2B'],
+  ['assess', 'Size the ITC at risk'],
+  ['draft', 'Draft GSTR-3B Table 4'],
+  ['plan', 'Plan fixes and supplier follow-ups'],
+  ['summarise', 'Write the close summary'],
+];
+
+function resetCloseSteps() {
+  closeEls.steps.innerHTML = STEP_ORDER.map(
+    ([name, title], i) => `
+      <li class="close-step ${i === 0 ? 'running' : 'pending'}" data-step="${name}">
+        <span class="close-step-dot" aria-hidden="true"></span>
+        <div class="close-step-body">
+          <div class="close-step-title">${escapeHtml(title)}</div>
+          <div class="close-step-summary text-muted">${i === 0 ? 'Working...' : 'Waiting'}</div>
+        </div>
+        <span class="close-step-time text-muted"></span>
+      </li>`,
+  ).join('');
+  closeEls.steps.classList.remove('hidden');
+}
+
+function markCloseStep(step) {
+  const li = closeEls.steps.querySelector(`[data-step="${step.name}"]`);
+  if (!li) return;
+  li.className = `close-step ${step.status === 'warning' ? 'warning' : 'done'}`;
+  li.querySelector('.close-step-title').textContent = step.title;
+  li.querySelector('.close-step-summary').textContent = step.summary;
+  li.querySelector('.close-step-time').textContent = `${Math.round(step.duration_ms)} ms`;
+  const next = li.nextElementSibling;
+  if (next && next.classList.contains('pending')) {
+    next.className = 'close-step running';
+    next.querySelector('.close-step-summary').textContent = 'Working...';
+  }
+}
+
+function formatDueDate(iso) {
+  const d = new Date(`${iso}T00:00:00`);
+  if (isNaN(d)) return iso;
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+const DUE_LABELS = {
+  gstr1_suppliers: 'Suppliers file GSTR-1',
+  gstr2b_generated: 'GSTR-2B generated',
+  gstr3b_due: 'GSTR-3B due',
+  itc_time_limit_s16_4: 'Last date to claim this ITC, s.16(4)',
+};
+
+const PRIORITY_TONE = { high: 'badge-error', medium: 'badge-warning', low: 'badge-gray' };
+
+function renderCloseKpis(data) {
+  const risk = Number(data.risk_pct || 0);
+  const riskTone = risk >= 20 ? 'kpi-danger' : risk >= 5 ? 'kpi-warning' : 'kpi-success';
+  document.getElementById('close-kpis').innerHTML = `
+    <div class="close-kpi"><span class="close-kpi-label">Period</span><span class="close-kpi-value">${escapeHtml(data.period)}</span><span class="close-kpi-sub">${data.books_rows} books rows, ${data.gstr2b_rows} GSTR-2B rows</span></div>
+    <div class="close-kpi"><span class="close-kpi-label">ITC in books</span><span class="close-kpi-value">&#8377; ${formatRupees(data.books_itc)}</span><span class="close-kpi-sub">Tax on every purchase invoice</span></div>
+    <div class="close-kpi"><span class="close-kpi-label">Net ITC, Table 4(C)</span><span class="close-kpi-value">&#8377; ${formatRupees(data.net_itc)}</span><span class="close-kpi-sub">What the draft claims this month</span></div>
+    <div class="close-kpi ${riskTone}"><span class="close-kpi-label">ITC at risk</span><span class="close-kpi-value">&#8377; ${formatRupees(data.itc_at_risk)}</span><span class="close-kpi-sub">${risk.toFixed(1)}% of books ITC</span></div>
+  `;
+}
+
+function renderCloseNarrative(data) {
+  const source =
+    data.narrative_source === 'llm'
+      ? '<span class="badge badge-indigo">Written by the model, every figure checked</span>'
+      : '<span class="badge badge-gray">Template summary</span>';
+  const demo = data.demo ? '<span class="badge badge-amber">Demo data</span>' : '';
+  const audit = data.audit_seq ? `<span class="badge badge-gray">Audit entry #${data.audit_seq}</span>` : '';
+  const rejected = data.narrative_rejected
+    ? `<div class="text-muted close-rejected">The model's summary was not used: ${escapeHtml(data.narrative_rejected)}</div>`
+    : '';
+  document.getElementById('close-narrative').innerHTML = `
+    <div class="close-narrative-head"><h3 class="panel-subtitle">Close Summary</h3>${source}${demo}${audit}</div>
+    <p class="close-narrative-text">${escapeHtml(data.narrative)}</p>${rejected}`;
+
+  const due = data.due_dates || {};
+  document.getElementById('close-due').innerHTML = `
+    <div class="close-due-grid">${Object.entries(due)
+      .map(
+        ([k, v]) =>
+          `<div class="close-due-item"><span class="text-muted">${escapeHtml(DUE_LABELS[k] || k)}</span><strong>${escapeHtml(formatDueDate(v))}</strong></div>`,
+      )
+      .join('')}</div>
+    <div class="text-muted close-due-note">${escapeHtml(data.due_dates_note || '')}</div>`;
+}
+
+function renderCloseActions(actions) {
+  document.getElementById('close-actions-body').innerHTML = actions.length
+    ? actions
+        .map(
+          (a) => `
+        <tr>
+          <td><span class="badge ${PRIORITY_TONE[a.priority] || 'badge-gray'}">${escapeHtml(a.priority)}</span></td>
+          <td><strong>${escapeHtml(a.title)}</strong><br><span class="text-muted">${escapeHtml(a.gstr3b_row)} &bull; ${escapeHtml(a.citation)}</span></td>
+          <td class="text-center">${a.invoices}</td>
+          <td class="font-mono text-right">&#8377; ${formatRupees(a.tax)}</td>
+          <td>${escapeHtml(a.owner)}</td>
+          <td>${escapeHtml(a.action)}</td>
+        </tr>`,
+        )
+        .join('')
+    : '<tr><td colspan="6" class="text-center text-muted">Nothing to fix: every invoice matched.</td></tr>';
+}
+
+function renderCloseFollowUps(follow) {
+  const el = document.getElementById('close-followups');
+  el.innerHTML = follow.length
+    ? follow
+        .map((f, i) => {
+          const n = f.invoices.length;
+          const shown = f.invoices
+            .slice(0, 4)
+            .map((inv) => `${escapeHtml(inv.invoice_no)} (${escapeHtml(inv.issue)})`)
+            .join('; ');
+          return `
+        <div class="close-followup">
+          <div class="close-followup-top">
+            <div>
+              <strong>${escapeHtml(f.supplier_name || f.supplier_gstin)}</strong>
+              <span class="font-mono text-muted">${escapeHtml(f.supplier_gstin)}</span>
+            </div>
+            <span class="badge badge-warning">&#8377; ${formatRupees(f.tax_at_stake)} at stake</span>
+          </div>
+          <div class="text-muted">${n} invoice${n === 1 ? '' : 's'}: ${shown}${n > 4 ? '; ...' : ''}</div>
+          <div class="close-followup-actions">
+            <button type="button" class="text-link" data-followup="${i}">View draft message</button>
+            <button type="button" class="text-link" data-copy="${i}">Copy draft</button>
+          </div>
+        </div>`;
+        })
+        .join('')
+    : '<div class="text-muted">No supplier follow-ups needed.</div>';
+
+  el.querySelectorAll('[data-followup]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const f = follow[Number(btn.getAttribute('data-followup'))];
+      openDrawer(
+        f.supplier_name || f.supplier_gstin,
+        'DRAFT, NOT SENT',
+        `<pre class="close-draft">${escapeHtml(f.draft_message)}</pre>`,
+      );
+    });
+  });
+  el.querySelectorAll('[data-copy]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const f = follow[Number(btn.getAttribute('data-copy'))];
+      try {
+        await navigator.clipboard.writeText(f.draft_message);
+        btn.textContent = 'Copied';
+      } catch {
+        btn.textContent = 'Copy failed';
+      }
+    });
+  });
+}
+
+function renderClose(data) {
+  renderCloseKpis(data);
+  renderCloseNarrative(data);
+  renderCloseActions(data.actions || []);
+  renderCloseFollowUps(data.follow_ups || []);
+  renderTable4(data.draft_3b, 'close-table4-body');
+  document.getElementById('close-disclaimer').textContent = data.disclaimer || '';
+  closeEls.results.classList.remove('hidden');
+}
+
+async function responseError(res) {
+  try {
+    const j = await res.json();
+    return typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail);
+  } catch {
+    return `HTTP ${res.status}`;
+  }
+}
+
+async function runClose(url, body) {
+  closeEls.error.classList.add('hidden');
+  closeEls.results.classList.add('hidden');
+  closeEls.demoBtn.disabled = true;
+  closeEls.filesBtn.disabled = true;
+  resetCloseSteps();
+  try {
+    const res = await fetch(url, { method: 'POST', body });
+    if (!res.ok) throw new Error(await responseError(res));
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let finished = false;
+    while (!finished) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split('\n\n');
+      buffer = blocks.pop();
+      for (const block of blocks) {
+        let eventType = 'message';
+        let dataStr = '';
+        for (const line of block.split('\n')) {
+          if (line.startsWith('event:')) eventType = line.slice(6).trim();
+          else if (line.startsWith('data:')) dataStr += line.slice(5).trim();
+        }
+        if (!dataStr) continue;
+        const data = JSON.parse(dataStr);
+        if (eventType === 'step') {
+          markCloseStep(data);
+        } else if (eventType === 'done') {
+          renderClose(data);
+          finished = true;
+        } else if (eventType === 'error') {
+          throw new Error(data.detail || 'Close failed');
+        }
+      }
+    }
+  } catch (err) {
+    closeEls.error.textContent = `Error: ${err.message || 'Unable to run the close'}`;
+    closeEls.error.classList.remove('hidden');
+  } finally {
+    closeEls.demoBtn.disabled = false;
+    closeEls.filesBtn.disabled = false;
+  }
+}
+
+closeEls.demoBtn.addEventListener('click', () => {
+  runClose('/close/demo?stream=true', null);
+});
+
+closeEls.filesBtn.addEventListener('click', () => {
+  const books = document.getElementById('input-books').files[0];
+  const twob = document.getElementById('input-twob').files[0];
+  if (!books || !twob) {
+    closeEls.error.textContent =
+      'Choose the purchase register and GSTR-2B files on the Reconcile ITC tab first.';
+    closeEls.error.classList.remove('hidden');
+    return;
+  }
+  const fd = new FormData();
+  fd.append('purchase_register', books);
+  fd.append('gstr2b', twob);
+  const tol = document.getElementById('recon-tolerance').value || '1';
+  runClose(`/close/stream?tolerance=${encodeURIComponent(tol)}`, fd);
+});
+
+// ==========================================
+// 11. Audit trail (ADR 0030)
+// ==========================================
+
+const auditStatus = document.getElementById('audit-status');
+
+function showAuditStatus(text, tone) {
+  auditStatus.className = `alert ${tone}`;
+  auditStatus.textContent = text;
+}
+
+async function auditFetch(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(await responseError(res));
+  return res.json();
+}
+
+function auditDetail(detail) {
+  return Object.entries(detail || {})
+    .filter(([, v]) => v !== null && typeof v !== 'object')
+    .slice(0, 4)
+    .map(([k, v]) => `${escapeHtml(k)}: ${escapeHtml(String(v).slice(0, 24))}`)
+    .join(' &bull; ');
+}
+
+async function loadAudit() {
+  const tbody = document.getElementById('audit-body');
+  try {
+    const data = await auditFetch('/audit?limit=50');
+    const entries = data.entries || [];
+    tbody.innerHTML = entries.length
+      ? entries
+          .map(
+            (e) => `
+            <tr>
+              <td class="font-mono">${e.seq}</td>
+              <td>${escapeHtml(new Date(e.created_at).toLocaleString('en-IN'))}</td>
+              <td><span class="badge badge-indigo">${escapeHtml(e.action)}</span></td>
+              <td class="text-muted">${auditDetail(e.detail)}</td>
+              <td class="font-mono" title="${escapeHtml(e.hash)}">${escapeHtml(e.hash.slice(0, 12))}</td>
+            </tr>`,
+          )
+          .join('')
+      : '<tr><td colspan="5" class="text-center text-muted">No entries yet for this tenant.</td></tr>';
+  } catch (err) {
+    showAuditStatus(err.message, 'alert-warning');
+  }
+}
+
+document.getElementById('audit-refresh').addEventListener('click', loadAudit);
+document.getElementById('audit-verify').addEventListener('click', async () => {
+  try {
+    const v = await auditFetch('/audit/verify');
+    if (v.ok) {
+      const head = v.head_hash ? v.head_hash.slice(0, 16) : 'none';
+      showAuditStatus(`Chain intact: ${v.entries} entries verified. Head hash ${head}.`, 'alert-success');
+    } else {
+      showAuditStatus(`Chain broken at entry #${v.first_bad_seq}: ${v.reason}.`, 'alert-error');
+    }
+  } catch (err) {
+    showAuditStatus(err.message, 'alert-warning');
+  }
+  loadAudit();
+});

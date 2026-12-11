@@ -34,6 +34,8 @@ async def test_ui_index_served(client: AsyncClient) -> None:
     assert "Ask Law" in text
     assert "Reconcile ITC" in text
     assert "Check Invoice" in text
+    assert "Month-end Close" in text
+    assert "Audit Trail" in text
     assert "Strict In-Memory Processing" in text
 
 

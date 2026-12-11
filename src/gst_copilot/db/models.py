@@ -91,7 +91,9 @@ class AskLog(Base):
         DateTime(timezone=True), server_default=func.now(), index=True
     )
     request_id: Mapped[str | None] = mapped_column(String(64))
-    question: Mapped[str] = mapped_column(Text)
+    # Whose question this is (M7, ADR 0030): feedback and reports stay within a tenant.
+    tenant_id: Mapped[str] = mapped_column(String(64), default="default", index=True)
+    question: Mapped[str] = mapped_column(Text)  # with personal data masked (ADR 0030)
     search_query: Mapped[str | None] = mapped_column(Text)  # after glossary expansion
     mode: Mapped[str] = mapped_column(String(20))
     answer: Mapped[str | None] = mapped_column(Text)
@@ -111,3 +113,26 @@ class AskLog(Base):
     config: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
     feedback: Mapped[int | None] = mapped_column(Integer)  # +1 helpful, -1 not helpful
     feedback_note: Mapped[str | None] = mapped_column(Text)
+
+
+class AuditEvent(Base):
+    """One row per audited action, per tenant, in a hash chain (M7, ADR 0030).
+
+    Each row stores the SHA-256 of the row before it in the same tenant, and its own
+    hash over (tenant, seq, time, request, action, detail, prev_hash). Changing or
+    deleting any row breaks every hash after it, which GET /audit/verify detects.
+    `detail` holds counts and SHA-256 digests of inputs, never the inputs themselves.
+    """
+
+    __tablename__ = "audit_events"
+    __table_args__ = (UniqueConstraint("tenant_id", "seq", name="uq_audit_tenant_seq"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), index=True)
+    seq: Mapped[int] = mapped_column(Integer)  # 1, 2, 3... within the tenant
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    request_id: Mapped[str | None] = mapped_column(String(64))
+    action: Mapped[str] = mapped_column(String(40))
+    detail: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
+    prev_hash: Mapped[str] = mapped_column(String(64))
+    hash: Mapped[str] = mapped_column(String(64))

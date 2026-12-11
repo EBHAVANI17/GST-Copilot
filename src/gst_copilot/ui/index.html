@@ -83,6 +83,21 @@
         </svg>
         <span>Check Invoice</span>
       </button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-close">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <rect x="3" y="4" width="14" height="13" rx="1.5"/>
+          <path d="M3 8h14M7 2.5v3M13 2.5v3M7 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Month-end Close</span>
+      </button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-audit">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <path d="M6 9V6a4 4 0 118 0v3" stroke-linecap="round"/>
+          <rect x="4" y="9" width="12" height="9" rx="1.5"/>
+          <path d="M10 12.5v2" stroke-linecap="round"/>
+        </svg>
+        <span>Audit Trail</span>
+      </button>
     </nav>
 
     <!-- Main Content Area -->
@@ -164,6 +179,9 @@
             </div>
 
             <div id="ask-timings" class="timings-panel hidden"></div>
+
+            <!-- Claim-level grounding (ADR 0032) -->
+            <div id="ask-grounding" class="grounding-panel hidden"></div>
 
             <!-- Sources List -->
             <div class="sources-panel">
@@ -387,6 +405,109 @@
         </div>
       </section>
 
+
+      <!-- ==================== TAB 4: MONTH-END CLOSE ==================== -->
+      <section id="tab-close" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="card-intro">
+            <div>
+              <h2 class="card-title">Month-end ITC Close</h2>
+              <p class="card-desc">One run from raw files to a reviewed close pack: validate, reconcile, size the ITC at risk, draft GSTR-3B Table 4, plan the fixes and write supplier follow-ups. Every number in the summary is checked against the computed figures.</p>
+            </div>
+            <div class="sample-actions">
+              <button type="button" id="close-run-demo" class="btn btn-primary">
+                <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M4 3l9 5-9 5V3z" stroke-linejoin="round"/>
+                </svg>
+                <span>Run Demo Close</span>
+              </button>
+              <button type="button" id="close-run-files" class="btn btn-secondary" title="Uses the two files chosen on the Reconcile ITC tab">Close My Files</button>
+            </div>
+          </div>
+          <p class="section-desc">The demo runs on generated invoices with realistic problems. "Close My Files" uses the purchase register and GSTR-2B chosen on the Reconcile ITC tab. Supplier messages are drafts for you to review; nothing is sent.</p>
+
+          <div id="close-error" class="alert alert-error hidden" role="alert"></div>
+
+          <ol id="close-steps" class="close-steps hidden" aria-live="polite"></ol>
+
+          <div id="close-results" class="hidden">
+            <div id="close-kpis" class="close-kpis"></div>
+            <div id="close-narrative" class="close-narrative"></div>
+            <div id="close-due" class="close-due"></div>
+
+            <h3 class="panel-subtitle">Action Plan</h3>
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Priority</th>
+                    <th>Issue</th>
+                    <th>Invoices</th>
+                    <th>Tax (&#8377;)</th>
+                    <th>Owner</th>
+                    <th>What to do</th>
+                  </tr>
+                </thead>
+                <tbody id="close-actions-body"></tbody>
+              </table>
+            </div>
+
+            <h3 class="panel-subtitle">Supplier Follow-ups</h3>
+            <div id="close-followups" class="close-followups"></div>
+
+            <h3 class="panel-subtitle">Draft Form GSTR-3B: Table 4 (ITC)</h3>
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Table 4 Section</th>
+                    <th>IGST (&#8377;)</th>
+                    <th>CGST (&#8377;)</th>
+                    <th>SGST (&#8377;)</th>
+                    <th>Total (&#8377;)</th>
+                    <th>Invoices</th>
+                  </tr>
+                </thead>
+                <tbody id="close-table4-body"></tbody>
+              </table>
+            </div>
+            <div class="disclaimer-footer" id="close-disclaimer"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: AUDIT TRAIL ==================== -->
+      <section id="tab-audit" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="card-intro">
+            <div>
+              <h2 class="card-title">Tamper-evident Audit Trail</h2>
+              <p class="card-desc">Every question, reconciliation, invoice check and close is recorded per tenant in a hash chain. Questions are stored as hashes after PII masking; uploads as file digests. Changing any past entry breaks the chain.</p>
+            </div>
+            <div class="sample-actions">
+              <button type="button" id="audit-refresh" class="btn btn-secondary">Refresh</button>
+              <button type="button" id="audit-verify" class="btn btn-primary">Verify Chain</button>
+            </div>
+          </div>
+          <div id="audit-status" class="alert hidden" role="status"></div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>When</th>
+                  <th>Action</th>
+                  <th>Detail</th>
+                  <th>Hash</th>
+                </tr>
+              </thead>
+              <tbody id="audit-body">
+                <tr><td colspan="5" class="text-center text-muted">Press Refresh to load the latest entries.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- Side Slide-over Drawer (Passage / Explanation Inspection) -->

@@ -18,8 +18,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gst_copilot.config import get_settings
 from gst_copilot.db.session import get_session
 from gst_copilot.embeddings import Embedder, get_embedder
+from gst_copilot.governance.audit import AuditLog, get_audit_log, sha256_hex
+from gst_copilot.governance.pii import MaskResult, mask
+from gst_copilot.governance.tenant import get_tenant
 from gst_copilot.logging import request_id_var
 from gst_copilot.observe.store import AskRecorder, get_ask_recorder
+from gst_copilot.rag.grounding import GroundingReport, check_grounding
 from gst_copilot.rag.llm import LLMClient, LLMError, get_llm
 from gst_copilot.rag.rerank import Reranker, get_reranker
 from gst_copilot.rag.service import AskResult, Retrieved, Token, ask, ask_stream
@@ -65,6 +69,25 @@ class Passage(BaseModel):
     text: str
 
 
+class GroundingClaim(BaseModel):
+    text: str
+    refs: list[str]
+    status: Literal["supported", "weak", "unsupported", "uncited"]
+    overlap: float
+    missing_numbers: list[str]
+
+
+class Grounding(BaseModel):
+    """Is each sentence of the answer backed by the passage it cites? (ADR 0032)"""
+
+    score: float
+    supported: int
+    weak: int
+    unsupported: int
+    uncited: int
+    claims: list[GroundingClaim]
+
+
 class AskResponse(BaseModel):
     ask_id: int | None = None  # send it to POST /feedback; null if logging is off or failed
     mode: Literal["generated", "retrieval_only", "no_results"]
@@ -80,6 +103,8 @@ class AskResponse(BaseModel):
     disclaimer: str = "Information, not tax advice."
     as_of: date | None = None
     sub_queries: list[str] = Field(default_factory=list)
+    grounding: Grounding | None = None  # null when there is no generated answer
+    pii_masked: dict[str, int] = Field(default_factory=dict)  # kind -> count (ADR 0030)
 
 
 @router.post("/ask", response_model=AskResponse)
@@ -90,18 +115,25 @@ async def ask_endpoint(
     llm: Annotated[LLMClient | None, Depends(get_llm)],
     reranker: Annotated[Reranker | None, Depends(get_reranker)],
     recorder: Annotated[AskRecorder | None, Depends(get_ask_recorder)],
+    tenant: Annotated[str, Depends(get_tenant)],
+    audit: Annotated[AuditLog | None, Depends(get_audit_log)],
 ) -> AskResponse:
     k = body.top_k or get_settings().retrieval_top_k
+    masked = _mask(body.question)
+    question = masked.text
     try:
-        result = await ask(body.question, session, embedder, llm, k, reranker, as_of=body.as_of)
+        result = await ask(question, session, embedder, llm, k, reranker, as_of=body.as_of)
     except LLMError as exc:
         # Don't leak provider details to the caller; they are in the logs.
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, LLM_UNAVAILABLE) from exc
+    request_id = request_id_var.get()
     ask_id = (
-        await recorder.record(session, body.question, result, request_id_var.get())
+        await recorder.record(session, question, result, request_id, tenant)
         if recorder is not None
         else None
     )
+    grounding = _grounding(result)
+    await _audit(audit, tenant, request_id, question, result, grounding, masked, ask_id)
     return AskResponse(
         ask_id=ask_id,
         mode=result.mode,
@@ -117,6 +149,66 @@ async def ask_endpoint(
         disclaimer=_build_disclaimer(result),
         as_of=result.as_of,
         sub_queries=result.sub_queries,
+        grounding=_grounding_out(grounding),
+        pii_masked=masked.found,
+    )
+
+
+def _mask(question: str) -> MaskResult:
+    """Personal data never reaches the model, ask_logs or the audit trail (ADR 0030)."""
+    return mask(question) if get_settings().pii_masking else MaskResult(question)
+
+
+def _grounding(result: AskResult) -> GroundingReport | None:
+    if result.mode != "generated" or not result.answer or result.refused:
+        return None
+    return check_grounding(
+        result.answer, result.context or result.retrieved, get_settings().grounding_min_overlap
+    )
+
+
+def _grounding_out(report: GroundingReport | None) -> Grounding | None:
+    if report is None:
+        return None
+    return Grounding(
+        score=report.score,
+        supported=report.supported,
+        weak=report.weak,
+        unsupported=report.unsupported,
+        uncited=report.uncited,
+        claims=[GroundingClaim(**vars(c)) for c in report.claims],
+    )
+
+
+async def _audit(
+    audit: AuditLog | None,
+    tenant: str,
+    request_id: str | None,
+    question: str,
+    result: AskResult,
+    grounding: GroundingReport | None,
+    masked: MaskResult,
+    ask_id: int | None,
+) -> None:
+    if audit is None:
+        return
+    await audit.record(
+        tenant,
+        "ask",
+        {
+            "ask_id": ask_id,
+            "question_sha256": sha256_hex(question),
+            "mode": result.mode,
+            "refused": result.refused,
+            "cited": result.cited,
+            "invalid_citations": len(result.invalid_citations),
+            "grounding_score": grounding.score if grounding else None,
+            "unsupported_claims": grounding.unsupported if grounding else 0,
+            "pii_masked": masked.found,
+            "as_of": result.as_of.isoformat() if result.as_of else None,
+            "streamed": result.streamed,
+        },
+        request_id,
     )
 
 
@@ -173,6 +265,8 @@ class StreamDone(BaseModel):
     disclaimer: str = "Information, not tax advice."
     as_of: date | None = None
     sub_queries: list[str] = Field(default_factory=list)
+    grounding: Grounding | None = None  # null when there is no generated answer
+    pii_masked: dict[str, int] = Field(default_factory=dict)  # kind -> count (ADR 0030)
 
 
 def sse(event: str, data: BaseModel | dict[str, Any]) -> str:
@@ -208,16 +302,20 @@ async def ask_stream_endpoint(
     llm: Annotated[LLMClient | None, Depends(get_llm)],
     reranker: Annotated[Reranker | None, Depends(get_reranker)],
     recorder: Annotated[AskRecorder | None, Depends(get_ask_recorder)],
+    tenant: Annotated[str, Depends(get_tenant)],
+    audit: Annotated[AuditLog | None, Depends(get_audit_log)],
 ) -> StreamingResponse:
     k = body.top_k or get_settings().retrieval_top_k
     # The body is sent after the request middleware has finished, so keep the ID now.
     request_id = request_id_var.get()
+    masked = _mask(body.question)
+    question = masked.text
 
     async def events() -> AsyncIterator[str]:
         token = request_id_var.set(request_id)
         try:
             async for event in ask_stream(
-                body.question, session, embedder, llm, k, reranker, as_of=body.as_of
+                question, session, embedder, llm, k, reranker, as_of=body.as_of
             ):
                 if isinstance(event, Token):
                     yield sse("token", {"text": event.text})
@@ -235,10 +333,12 @@ async def ask_stream_endpoint(
                 else:
                     r = event.result
                     ask_id = (
-                        await recorder.record(session, body.question, r, request_id)
+                        await recorder.record(session, question, r, request_id, tenant)
                         if recorder is not None
                         else None
                     )
+                    grounding = _grounding(r)
+                    await _audit(audit, tenant, request_id, question, r, grounding, masked, ask_id)
                     yield sse(
                         "done",
                         StreamDone(
@@ -256,6 +356,8 @@ async def ask_stream_endpoint(
                             disclaimer=_build_disclaimer(r),
                             as_of=r.as_of,
                             sub_queries=r.sub_queries,
+                            grounding=_grounding_out(grounding),
+                            pii_masked=masked.found,
                         ),
                     )
         except LLMError as exc:

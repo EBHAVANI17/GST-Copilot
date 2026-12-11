@@ -145,7 +145,9 @@ async def stream_events(client: AsyncClient, question: str) -> list[tuple[str, d
 
 async def test_stream_endpoint_sends_passages_tokens_done(client: AsyncClient) -> None:
     class Recorder:
-        async def record(self, session: Any, question: str, result: Any, rid: str | None) -> int:
+        async def record(
+            self, session: Any, question: str, result: Any, rid: str | None, tenant_id: str
+        ) -> int:
             assert result.streamed and result.answer == "".join(PIECES)
             return 7
 

@@ -13,6 +13,8 @@ from gst_copilot.api.main import create_app
 from gst_copilot.db.session import get_session
 from gst_copilot.embeddings import FakeEmbedder, get_embedder
 from gst_copilot.observe.store import get_ask_recorder
+from gst_copilot.rag.llm import get_llm
+from gst_copilot.rag.rerank import get_reranker
 from gst_copilot.rag.retriever import RetrievedChunk
 from gst_copilot.rag.service import AskResult
 
@@ -32,6 +34,9 @@ def app() -> FastAPI:
     application.dependency_overrides[get_ask_recorder] = lambda: None
     application.dependency_overrides[get_session] = no_session
     application.dependency_overrides[get_embedder] = lambda: FakeEmbedder(384)
+    # No model downloads in unit tests: the real reranker and LLM are tested locally.
+    application.dependency_overrides[get_reranker] = lambda: None
+    application.dependency_overrides[get_llm] = lambda: None
     return application
 
 

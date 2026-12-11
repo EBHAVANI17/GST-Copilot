@@ -32,6 +32,9 @@ the tag was shown to the model, not that the claim is in that passage. Fixing it
 (e.g. removing tag-like text from questions, or checking claims against passages) is a
 change to measure with an eval run first, so it is not done here.
 
+**Update (ADR 0032):** the claim-level grounding check now reports such a claim as
+unsupported in the response's `grounding` field. The tag check itself is unchanged.
+
 **No prompt change.** Prompts are versioned and each change needs a golden run (ADR 0007).
 
 **Owner's eval set.** `evals/safety.jsonl` is created empty, in the golden format with
