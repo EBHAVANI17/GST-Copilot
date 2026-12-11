@@ -9,11 +9,14 @@ from collections import Counter
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from gst_copilot.config import get_settings
+from gst_copilot.governance.audit import AuditLog, get_audit_log, sha256_hex
+from gst_copilot.governance.tenant import get_tenant
+from gst_copilot.logging import request_id_var
 from gst_copilot.recon.csvio import parse_invoices
 from gst_copilot.recon.explain import EXPLANATIONS
 from gst_copilot.recon.gstr3b import Table4Row, compile_table4
@@ -83,7 +86,8 @@ class ReconcileResponse(BaseModel):
     disclaimer: str = "Reconciliation aid, not tax advice. Check results before filing."
 
 
-async def _read(upload: UploadFile, source: Source) -> list[Invoice]:
+async def read_upload(upload: UploadFile, source: Source) -> tuple[list[Invoice], str]:
+    """Parse an uploaded CSV; also return its SHA-256 for the audit trail."""
     name = upload.filename or source
     data = await upload.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
@@ -96,7 +100,7 @@ async def _read(upload: UploadFile, source: Source) -> list[Invoice]:
         raise HTTPException(422, str(exc)) from None
     if len(rows) > MAX_ROWS:
         raise HTTPException(413, f"{name}: over {MAX_ROWS} rows.")
-    return rows
+    return rows, sha256_hex(data)
 
 
 @router.post(
@@ -107,11 +111,13 @@ async def _read(upload: UploadFile, source: Source) -> list[Invoice]:
 async def reconcile_endpoint(
     purchase_register: Annotated[UploadFile, File(description="Your purchase register CSV")],
     gstr2b: Annotated[UploadFile, File(description="GSTR-2B (B2B invoices) CSV")],
+    tenant: Annotated[str, Depends(get_tenant)],
+    audit: Annotated[AuditLog | None, Depends(get_audit_log)],
     tolerance: Annotated[float | None, Query(ge=0, le=100, description="Rupees")] = None,
     format: Annotated[Literal["json", "csv"], Query()] = "json",
 ) -> ReconcileResponse | Response:
-    books = await _read(purchase_register, "books")
-    twob = await _read(gstr2b, "gstr2b")
+    books, books_sha = await read_upload(purchase_register, "books")
+    twob, twob_sha = await read_upload(gstr2b, "gstr2b")
     tol = Decimal(
         str(tolerance if tolerance is not None else get_settings().recon_tolerance_rupees)
     )
@@ -122,6 +128,21 @@ async def reconcile_endpoint(
         extra={"fields": {"books_rows": len(books), "gstr2b_rows": len(twob),
                           **summary}},
     )  # fmt: skip
+    if audit is not None:
+        await audit.record(
+            tenant,
+            "reconcile",
+            {
+                "purchase_register_sha256": books_sha,
+                "gstr2b_sha256": twob_sha,
+                "books_rows": len(books),
+                "gstr2b_rows": len(twob),
+                "tolerance_rupees": f"{tol:.2f}",
+                "summary": {label: summary[label] for label in LABELS if summary[label]},
+                "format": format,
+            },
+            request_id_var.get(),
+        )
 
     if format == "csv":
         return Response(

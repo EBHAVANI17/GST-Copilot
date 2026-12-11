@@ -246,7 +246,12 @@ async def test_ask_records_the_call_and_returns_ask_id(client: AsyncClient) -> N
 
     class FakeRecorder:
         async def record(
-            self, session: Any, question: str, result: Any, request_id: str | None
+            self,
+            session: Any,
+            question: str,
+            result: Any,
+            request_id: str | None,
+            tenant_id: str,
         ) -> int:
             recorded.append((question, result.search_query, result.mode))
             return 42
