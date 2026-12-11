@@ -6,6 +6,9 @@ A date-aware GST compliance assistant for small businesses and their accountants
 - **ITC reconciliation:** purchase register vs GSTR-2B, with explained mismatches
 - **Invoice checker:** GSTIN, tax type, rate on date, totals
 - **Return preparation:** a traceable draft GSTR-3B (drafts only; it never files returns)
+- **Month-end close:** one run from two CSV files to a close pack: ITC at risk, due dates, an action plan with citations, draft supplier follow-ups and Table 4, shown step by step as it runs
+- **Governance built in:** PII masked before it reaches a model or a log, records separated per tenant, and a tamper-evident hash-chained audit trail
+- **Claims checked against sources:** every sentence of an answer is checked against the passage it cites; invented rates or day counts are flagged
 
 > Information, not tax advice. Built on public law documents and synthetic transaction data.
 
@@ -21,6 +24,7 @@ A date-aware GST compliance assistant for small businesses and their accountants
 | M4b | Return preparation | ✅ |
 | M5 | Data freshness + safety | ✅ |
 | M6 | Hardening + launch | ✅ |
+| M7 | Governance, claim-level grounding, month-end close | ✅ |
 
 Milestone summaries: [M3](docs/milestones/m3.md), [M4](docs/milestones/m4.md), [M5](docs/milestones/m5.md), [M6](docs/milestones/m6.md)
 
@@ -37,14 +41,30 @@ Milestone summaries: [M3](docs/milestones/m3.md), [M4](docs/milestones/m4.md), [
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  subgraph Ingest
+    M["corpus/manifest.csv"] --> X[extract + repair] --> C[section chunks] --> E[embed]
+  end
+  E --> DB[(Postgres + pgvector)]
+  U["Web UI / API client"] -->|X-Tenant-ID| G["PII masking + tenant"]
+  G --> ASK["/ask, /ask/stream"]
+  ASK --> R["glossary expansion, vector search, rerank, whole sections"]
+  R --> DB
+  R --> L["LLM, any OpenAI-compatible API"]
+  L --> V["citation + refusal checks, claim-level grounding"]
+  G --> REC["/reconcile, /check-invoice"]
+  G --> CLOSE["/close: validate, reconcile, assess, draft, plan, summarise"]
+  CLOSE --> REC
+  CLOSE -. summary only, numbers verified .-> L
+  V --> LOG[(ask_logs)]
+  ASK --> AUD[("audit_events: hash chain per tenant")]
+  REC --> AUD
+  CLOSE --> AUD
+  AUD --> VER["/audit, /audit/verify"]
 ```
-corpus/manifest.csv ─→ ingest: extract → repair → section chunks → embed ─→ Postgres + pgvector
-client ─→ FastAPI /ask, /ask/stream:
-          glossary expansion → vector search → cross-encoder rerank → whole sections
-          → grounded prompt → LLM (any OpenAI-compatible API) → citation + refusal checks
-          → ask_logs (answers, timings, tokens) ← /feedback
-          /health, /ready (waits for model warm-up)
-```
+
+Rules decide every amount and status; a model only explains, and its numbers are checked.
 
 Design decisions are recorded in [docs/adr](docs/adr). Key architectural choices include:
 
@@ -52,6 +72,7 @@ Design decisions are recorded in [docs/adr](docs/adr). Key architectural choices
 - **Ingestion & Text Processing:** [ADR 0004](docs/adr/0004-structure-aware-chunking.md) (Statutory section-boundary chunking), [ADR 0010](docs/adr/0010-pdf-text-repair.md) (Official PDF repair and OCR artifact cleanup).
 - **Retrieval Precision:** [ADR 0005](docs/adr/0005-hybrid-retrieval.md) (Hybrid dense/sparse search), [ADR 0006](docs/adr/0006-cross-encoder-reranker.md) (Cross-encoder reranking), [ADR 0008](docs/adr/0008-section-expansion.md) (Full section context expansion), [ADR 0028](docs/adr/0028-date-aware-retrieval.md) (Date-aware temporal SQL filtering).
 - **Deterministic Core vs Model Role:** [ADR 0019](docs/adr/0019-itc-reconciliation-data.md) (*"Deterministic rules decide; a model only explains"*), [ADR 0020](docs/adr/0020-reconciliation-matcher.md) / [ADR 0022](docs/adr/0022-hard-reconciliation-data.md) (Deterministic 10-category reconciliation engine), [ADR 0023](docs/adr/0023-invoice-checker.md) (Format, Mod-36 GSTIN checksum, and arithmetic checks), [ADR 0026](docs/adr/0026-reconciliation-explanations.md) (Statutory citations and action guidance), [ADR 0027](docs/adr/0027-draft-gstr3b-table4.md) (Auditable Form GSTR-3B Table 4 return compilation).
+- **Governance & Month-end Close (M7):** [ADR 0030](docs/adr/0030-governance-pii-tenants-audit.md) (PII masking, tenants, hash-chained audit trail), [ADR 0031](docs/adr/0031-month-end-close-workflow.md) (Traced month-end close workflow), [ADR 0032](docs/adr/0032-claim-level-grounding.md) (Claim-level grounding check).
 - **Safety, Freshness & Observability:** [ADR 0012](docs/adr/0012-ask-logs-and-feedback.md) (AskLog and feedback tracing), [ADR 0024](docs/adr/0024-notification-watcher.md) (24-hour gazette SLA and `/ready` freshness checks), [ADR 0025](docs/adr/0025-ask-safety.md) (Input boundaries and prompt injection defense).
 
 ### Statutory Corpus Coverage
@@ -72,6 +93,24 @@ curl http://localhost:8000/ready  # {"status":"ready", ...}
 ```
 
 Open http://localhost:8000/docs for the interactive API docs.
+Open http://localhost:8000/ui for the web app.
+
+### Two-minute demo (no data needed)
+
+1. Open http://localhost:8000/ui and go to **Month-end Close**.
+2. Press **Run Demo Close**: six steps run live on generated invoices with realistic
+   problems, then the close pack appears: ITC at risk, due dates, an action plan with
+   citations, draft supplier follow-ups and the GSTR-3B Table 4 draft.
+3. Go to **Audit Trail** and press **Verify Chain**: the run is in a hash-chained trail.
+4. Ask a question on **Ask Law** with a PAN or phone number in it: the answer shows
+   what was masked and how well each claim is grounded in its sources.
+
+```bash
+curl -X POST "http://localhost:8000/close/demo"          # the same close as JSON
+curl -X POST http://localhost:8000/close \
+     -F purchase_register=@books.csv -F gstr2b=@gstr2b.csv  # your own files
+curl http://localhost:8000/audit/verify -H "X-Tenant-ID: acme"
+```
 
 ### Load documents and ask a question
 
@@ -190,13 +229,20 @@ src/gst_copilot/
   api/health.py      /health (liveness) and /ready (readiness, waits for warm-up)
   api/ask.py         POST /ask and POST /ask/stream (server-sent events)
   api/feedback.py    POST /feedback
+  api/reconcile.py   POST /reconcile (+ CSV); api/check_invoice.py POST /check-invoice (+ PDF)
+  api/close.py       POST /close, /close/stream, /close/demo
+  api/audit.py       GET /audit and GET /audit/verify
+  governance/        PII masking, tenant header, hash-chained audit trail
+  agent/close.py     month-end close workflow (traced steps, verified summary)
+  recon/             matcher, explanations, GSTR-3B Table 4, synthetic data, GSTIN checks
+  ui/                web app (Ask Law, Reconcile ITC, Check Invoice, Month-end Close, Audit Trail)
   config.py          settings from environment variables
   logging.py         JSON logs with request IDs
   db/                async SQLAlchemy engine, sessions, tables
   worker.py          arq background worker (ping, ingest jobs)
   embeddings.py      Embedder interface: fastembed (local) and fake (tests)
   ingest/            manifest → extract → repair → section chunks → embed → store
-  rag/               retriever, reranker, glossary, section expansion, prompt, LLM, ask service
+  rag/               retriever, reranker, glossary, section expansion, prompt, LLM, grounding, ask service
   observe/           ask logs, usage report, tokens and cost
   evals/             golden sets, metrics, checker, LLM judge, evaluation CLI
   client.py          terminal client for streamed answers
