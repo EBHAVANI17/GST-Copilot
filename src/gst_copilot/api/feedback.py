@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.db.session import get_session
 from gst_copilot.observe.store import set_feedback
+from gst_copilot.workspace.deps import ToolUser
 
 router = APIRouter(tags=["feedback"])
 
@@ -24,8 +25,11 @@ class FeedbackResponse(BaseModel):
 
 @router.post("/feedback", response_model=FeedbackResponse)
 async def feedback_endpoint(
-    body: FeedbackRequest, session: Annotated[AsyncSession, Depends(get_session)]
+    body: FeedbackRequest,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    principal: ToolUser,
 ) -> FeedbackResponse:
-    if not await set_feedback(session, body.ask_id, body.rating, body.note):
+    org_id = principal.org.id if principal else None
+    if not await set_feedback(session, body.ask_id, body.rating, body.note, org_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No answer with ask_id {body.ask_id}.")
     return FeedbackResponse()

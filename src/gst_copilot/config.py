@@ -32,6 +32,23 @@ class Settings(BaseSettings):
     # How long a readiness check may wait on a dependency before reporting it down.
     dependency_timeout_seconds: float = 2.0
 
+    # --- Multi-user firm workspace (M7, ADR 0030) ---
+    # Signs login tokens. MUST be set to a long random value outside local dev:
+    # python -c "import secrets; print(secrets.token_urlsafe(48))"
+    secret_key: str = "dev-insecure-change-me"  # noqa: S105 (refused in staging/production)
+    # True: every tool endpoint (/ask, /reconcile, /check-invoice...) needs a signed-in
+    # user. False keeps the old anonymous single-user mode (tests, local demos).
+    auth_required: bool = True
+    access_token_ttl_minutes: int = 12 * 60
+    # Anyone may create a new firm account at POST /auth/signup. Turn off for a
+    # private deployment and create firms with `python -m gst_copilot.workspace`.
+    allow_signup: bool = True
+    # Seats (active users) a new firm gets. 0 = unlimited.
+    default_seat_limit: int = 25
+    # Wrong passwords allowed per email before login is locked for a while.
+    login_max_failures: int = 10
+    login_lockout_minutes: int = 15
+
     # --- Embeddings (M1) ---
     # "fastembed" runs a small open model locally on CPU (downloaded on first use).
     # "fake" is a deterministic word-hashing embedder for tests and CI: no download.

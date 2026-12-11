@@ -10,11 +10,13 @@ from datetime import date, datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    JSON,
     Boolean,
     Computed,
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -111,3 +113,162 @@ class AskLog(Base):
     config: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
     feedback: Mapped[int | None] = mapped_column(Integer)  # +1 helpful, -1 not helpful
     feedback_note: Mapped[str | None] = mapped_column(Text)
+    # Who asked (M7). Null for anonymous calls and rows from before migration 0006.
+    org_id: Mapped[int | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    client_id: Mapped[int | None] = mapped_column(ForeignKey("clients.id", ondelete="SET NULL"))
+
+
+# ---------------------------------------------------------------------------
+# M7: multi-user firm workspace (ADR 0030)
+#
+# A tax firm (organization) has any number of employees (users, up to its seat
+# limit), a portfolio of taxpayer clients, compliance tasks per client, and an
+# activity trail. Every row below carries org_id and every query filters on it:
+# one firm can never read another firm's data.
+# ---------------------------------------------------------------------------
+
+# JSON everywhere, JSONB on Postgres (tests run the workspace on SQLite).
+JSONType = JSON().with_variant(JSONB(), "postgresql")
+
+ROLES = ("owner", "admin", "manager", "staff")
+TASK_KINDS = ("gstr1", "gstr3b", "gstr9", "itc_recon", "invoice_review", "notice", "other")
+TASK_STATUSES = ("todo", "in_progress", "review", "done")
+TASK_PRIORITIES = ("low", "normal", "high")
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    slug: Mapped[str] = mapped_column(String(80), unique=True)
+    gstin: Mapped[str | None] = mapped_column(String(15))  # the firm's own, optional
+    seat_limit: Mapped[int] = mapped_column(Integer, default=25)  # 0 = unlimited
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    email: Mapped[str] = mapped_column(String(254), unique=True)  # stored lower-case
+    full_name: Mapped[str] = mapped_column(String(200))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(20), default="staff")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Bumped on password change / deactivation: every older token stops working.
+    token_version: Mapped[int] = mapped_column(Integer, default=0)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
+    failed_logins: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Client(Base):
+    """A taxpayer the firm files for."""
+
+    __tablename__ = "clients"
+    __table_args__ = (UniqueConstraint("org_id", "gstin", name="uq_clients_org_gstin"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(200))  # legal name
+    trade_name: Mapped[str | None] = mapped_column(String(200))
+    gstin: Mapped[str] = mapped_column(String(15))
+    state_code: Mapped[str] = mapped_column(String(2))
+    filing_frequency: Mapped[str] = mapped_column(String(10), default="monthly")  # | quarterly
+    contact_name: Mapped[str | None] = mapped_column(String(200))
+    contact_email: Mapped[str | None] = mapped_column(String(254))
+    contact_phone: Mapped[str | None] = mapped_column(String(30))
+    notes: Mapped[str | None] = mapped_column(Text)
+    assigned_to: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ComplianceTask(Base):
+    """One piece of work for a client: a return to file, a reconciliation, a notice."""
+
+    __tablename__ = "compliance_tasks"
+    __table_args__ = (
+        Index("ix_tasks_org_status_due", "org_id", "status", "due_date"),
+        UniqueConstraint("client_id", "kind", "period", name="uq_tasks_client_kind_period"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    kind: Mapped[str] = mapped_column(String(20), default="other")
+    # "2026-11" (month), "2026-Q3" or "FY2025-26"; free text for kind "other".
+    period: Mapped[str | None] = mapped_column(String(20))
+    due_date: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(20), default="todo")
+    priority: Mapped[str] = mapped_column(String(10), default="normal")
+    assignee_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TaskComment(Base):
+    __tablename__ = "task_comments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("compliance_tasks.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Activity(Base):
+    """Audit trail: who did what, for which client. Never holds invoice contents."""
+
+    __tablename__ = "activities"
+    __table_args__ = (Index("ix_activities_org_created", "org_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    client_id: Mapped[int | None] = mapped_column(
+        ForeignKey("clients.id", ondelete="SET NULL"), index=True
+    )
+    task_id: Mapped[int | None] = mapped_column(
+        ForeignKey("compliance_tasks.id", ondelete="SET NULL")
+    )
+    kind: Mapped[str] = mapped_column(String(40))  # "ask", "reconcile", "task.updated", ...
+    summary: Mapped[str] = mapped_column(String(500))
+    details: Mapped[dict[str, object]] = mapped_column(JSONType, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# Tables of the workspace, in creation order (used by tests that run on SQLite).
+WORKSPACE_TABLES = [
+    Organization.__table__,
+    User.__table__,
+    Client.__table__,
+    ComplianceTask.__table__,
+    TaskComment.__table__,
+    Activity.__table__,
+]

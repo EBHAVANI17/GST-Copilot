@@ -1,0 +1,523 @@
+"""Multi-user firm workspace (M7, ADR 0030): accounts, roles, seats, clients, tasks, audit.
+
+Runs on SQLite (aiosqlite) with only the workspace tables, so no Postgres is needed.
+"""
+
+import io
+import os
+from collections.abc import AsyncIterator
+from datetime import date, timedelta
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import event
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from gst_copilot.api.main import create_app
+from gst_copilot.config import get_settings
+from gst_copilot.db.models import WORKSPACE_TABLES, Base
+from gst_copilot.db.session import get_session
+from gst_copilot.recon.gstin import check_char
+from gst_copilot.workspace import security
+from gst_copilot.workspace.duedates import annual_item, monthly_items, quarter_of
+
+PASSWORD = "correct-horse-42"
+
+
+def gstin(state: str, pan: str) -> str:
+    first14 = f"{state}{pan}1Z"
+    return first14 + check_char(first14)
+
+
+GSTIN_A = gstin("27", "AAPFU0939F")
+GSTIN_B = gstin("29", "ABCCE1234F")
+GSTIN_C = gstin("07", "AAACR5055K")
+
+
+@pytest.fixture
+async def app(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> AsyncIterator[FastAPI]:
+    monkeypatch.setattr(get_settings(), "auth_required", True)
+    monkeypatch.setattr(get_settings(), "allow_signup", True)
+    # Set WORKSPACE_TEST_DATABASE_URL to an empty Postgres database to run these on Postgres.
+    url = os.environ.get("WORKSPACE_TEST_DATABASE_URL") or f"sqlite+aiosqlite:///{tmp_path}/ws.db"
+    engine = create_async_engine(url)
+
+    if url.startswith("sqlite"):
+
+        @event.listens_for(engine.sync_engine, "connect")
+        def _fk(dbapi_conn: Any, _: Any) -> None:
+            dbapi_conn.execute("PRAGMA foreign_keys=ON")
+
+    async with engine.begin() as conn:
+        await conn.run_sync(lambda c: Base.metadata.drop_all(c, tables=WORKSPACE_TABLES))
+        await conn.run_sync(lambda c: Base.metadata.create_all(c, tables=WORKSPACE_TABLES))
+    maker = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def session() -> AsyncIterator[AsyncSession]:
+        async with maker() as s:
+            yield s
+
+    application = create_app()
+    application.dependency_overrides[get_session] = session
+    yield application
+    await engine.dispose()
+
+
+@pytest.fixture
+async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+        yield c
+
+
+def auth(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+async def signup(
+    client: AsyncClient, firm: str = "Sharma & Co", email: str = "owner@sharma.in"
+) -> str:
+    r = await client.post(
+        "/auth/signup",
+        json={"firm_name": firm, "full_name": "Priya Sharma", "email": email, "password": PASSWORD},
+    )
+    assert r.status_code == 201, r.text
+    return str(r.json()["token"])
+
+
+async def add_member(
+    client: AsyncClient, token: str, email: str, role: str = "staff"
+) -> tuple[int, str]:
+    r = await client.post(
+        "/org/users",
+        headers=auth(token),
+        json={"email": email, "full_name": email.split("@")[0], "role": role},
+    )
+    assert r.status_code == 201, r.text
+    body = r.json()
+    login = await client.post(
+        "/auth/login", json={"email": email, "password": body["temporary_password"]}
+    )
+    assert login.status_code == 200
+    return body["user"]["id"], login.json()["token"]
+
+
+# --- security units ---------------------------------------------------------
+
+
+def test_password_hash_round_trip() -> None:
+    h = security.hash_password(PASSWORD)
+    assert h.startswith("scrypt$") and PASSWORD not in h
+    assert security.verify_password(PASSWORD, h)
+    assert not security.verify_password("wrong-password-1", h)
+    assert not security.verify_password(PASSWORD, "garbage")
+
+
+def test_weak_passwords_rejected() -> None:
+    assert security.password_problem("short1") is not None
+    assert security.password_problem("onlyletterslong") is not None
+    assert security.password_problem(PASSWORD) is None
+
+
+def test_token_tamper_and_expiry() -> None:
+    t = security.create_token(5, 2, 0, ttl_seconds=60)
+    claims = security.decode_token(t)
+    assert claims is not None and (claims.user_id, claims.org_id) == (5, 2)
+    body, sig = t.split(".")
+    forged = security._b64(b'{"sub":1,"org":2,"ver":0,"exp":9999999999}')
+    assert security.decode_token(f"{forged}.{sig}") is None
+    assert security.decode_token(security.create_token(5, 2, 0, ttl_seconds=-1)) is None
+    assert security.decode_token("not-a-token") is None
+
+
+def test_due_dates() -> None:
+    items = {i.kind: i for i in monthly_items(2026, 11, "monthly")}
+    assert items["gstr1"].due_date == date(2026, 12, 11)
+    assert items["gstr3b"].due_date == date(2026, 12, 20)
+    dec = {i.kind: i for i in monthly_items(2026, 12, "monthly")}
+    assert dec["gstr3b"].due_date == date(2027, 1, 20)
+    assert monthly_items(2026, 11, "quarterly") == []
+    q = {i.kind: i for i in monthly_items(2026, 12, "quarterly")}
+    assert q["gstr1"].period == "FY2026-27-Q3" and q["gstr3b"].due_date == date(2027, 1, 22)
+    assert (quarter_of(4), quarter_of(3), quarter_of(12)) == (1, 4, 3)
+    assert annual_item(2025).due_date == date(2026, 12, 31)
+
+
+# --- accounts -----------------------------------------------------------------
+
+
+async def test_signup_login_me(client: AsyncClient) -> None:
+    token = await signup(client)
+    me = (await client.get("/auth/me", headers=auth(token))).json()
+    assert me["user"]["role"] == "owner"
+    assert me["org"]["name"] == "Sharma & Co" and me["org"]["slug"] == "sharma-co"
+    assert me["org"]["seats_used"] == 1
+    assert me["permissions"]["manage_team"] is True
+
+    r = await client.post("/auth/login", json={"email": "OWNER@sharma.in ", "password": PASSWORD})
+    assert r.status_code == 200
+    bad = await client.post(
+        "/auth/login", json={"email": "owner@sharma.in", "password": "nope-nope-1"}
+    )
+    assert bad.status_code == 401
+    unknown = await client.post("/auth/login", json={"email": "x@y.in", "password": "nope-nope-1"})
+    assert unknown.status_code == 401 and unknown.json() == bad.json()
+
+    dup = await client.post(
+        "/auth/signup",
+        json={
+            "firm_name": "Other",
+            "full_name": "X Y",
+            "email": "owner@sharma.in",
+            "password": PASSWORD,
+        },
+    )
+    assert dup.status_code == 409
+
+
+async def test_tools_need_sign_in_when_auth_required(client: AsyncClient) -> None:
+    assert (await client.get("/auth/me")).status_code == 401
+    assert (await client.get("/clients")).status_code == 401
+    r = await client.post("/check-invoice", json={})
+    assert r.status_code in (401, 422)
+    assert (await client.get("/clients", headers=auth("bad.token"))).status_code == 401
+
+
+async def test_signup_can_be_closed(client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(get_settings(), "allow_signup", False)
+    r = await client.post(
+        "/auth/signup",
+        json={"firm_name": "XY Firm", "full_name": "X Y", "email": "a@b.in", "password": PASSWORD},
+    )
+    assert r.status_code == 403
+
+
+async def test_lockout_after_repeated_failures(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "login_max_failures", 3)
+    await signup(client)
+    for _ in range(3):
+        r = await client.post(
+            "/auth/login", json={"email": "owner@sharma.in", "password": "bad-pass-1"}
+        )
+        assert r.status_code == 401
+    r = await client.post("/auth/login", json={"email": "owner@sharma.in", "password": PASSWORD})
+    assert r.status_code == 429
+
+
+async def test_password_change_revokes_old_tokens(client: AsyncClient) -> None:
+    token = await signup(client)
+    r = await client.post(
+        "/auth/password",
+        headers=auth(token),
+        json={"current_password": PASSWORD, "new_password": "brand-new-pass-7"},
+    )
+    assert r.status_code == 200
+    assert (await client.get("/auth/me", headers=auth(token))).status_code == 401
+    assert (await client.get("/auth/me", headers=auth(r.json()["token"]))).status_code == 200
+
+
+# --- team and seats -----------------------------------------------------------
+
+
+async def test_add_employees_temp_password_and_seat_limit(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    token = await signup(client)
+    uid, staff_token = await add_member(client, token, "ravi@sharma.in")
+    me = (await client.get("/auth/me", headers=auth(staff_token))).json()
+    assert me["user"]["must_change_password"] is True
+    assert me["permissions"]["manage_team"] is False
+
+    # Staff cannot add people
+    r = await client.post(
+        "/org/users", headers=auth(staff_token), json={"email": "z@sharma.in", "full_name": "Z Z"}
+    )
+    assert r.status_code == 403
+
+    # Bulk add, then hit the seat limit
+    bulk = await client.post(
+        "/org/users/bulk",
+        headers=auth(token),
+        json=[{"email": f"emp{i}@sharma.in", "full_name": f"Employee {i}"} for i in range(5)]
+        + [{"email": "ravi@sharma.in", "full_name": "Duplicate"}],
+    )
+    assert bulk.status_code == 200
+    assert len(bulk.json()["created"]) == 5 and len(bulk.json()["errors"]) == 1
+    users = (await client.get("/org/users", headers=auth(token))).json()
+    assert len(users) == 7
+
+    org = (await client.get("/org", headers=auth(token))).json()
+    assert org["seats_used"] == 7
+    from gst_copilot.db.models import Organization
+
+    session_dep = app.dependency_overrides[get_session]
+    async for s in session_dep():
+        o = await s.get(Organization, org["id"])
+        assert o is not None
+        o.seat_limit = 7
+        await s.commit()
+    r = await client.post(
+        "/org/users", headers=auth(token), json={"email": "full@sharma.in", "full_name": "No Seat"}
+    )
+    assert r.status_code == 402
+    # Deactivating frees a seat and signs the user out
+    r = await client.patch(f"/org/users/{uid}", headers=auth(token), json={"is_active": False})
+    assert r.status_code == 200
+    assert (await client.get("/auth/me", headers=auth(staff_token))).status_code == 401
+    r = await client.post(
+        "/org/users", headers=auth(token), json={"email": "full@sharma.in", "full_name": "Now Fits"}
+    )
+    assert r.status_code == 201
+
+
+async def test_role_rules(client: AsyncClient) -> None:
+    owner = await signup(client)
+    admin_id, admin = await add_member(client, owner, "admin@sharma.in", "admin")
+    other_admin_id, _ = await add_member(client, owner, "admin2@sharma.in", "admin")
+    staff_id, _ = await add_member(client, owner, "staff@sharma.in")
+    # Admin cannot create admins, nor change an equal-rank admin
+    r = await client.post(
+        "/org/users",
+        headers=auth(admin),
+        json={"email": "a3@sharma.in", "full_name": "A Three", "role": "admin"},
+    )
+    assert r.status_code == 403
+    r = await client.patch(
+        f"/org/users/{other_admin_id}", headers=auth(admin), json={"is_active": False}
+    )
+    assert r.status_code == 403
+    # ...but can promote staff to manager, and reset their password
+    r = await client.patch(f"/org/users/{staff_id}", headers=auth(admin), json={"role": "manager"})
+    assert r.status_code == 200 and r.json()["role"] == "manager"
+    r = await client.post(f"/org/users/{staff_id}/reset-password", headers=auth(admin))
+    assert r.status_code == 200 and r.json()["temporary_password"]
+    # Nobody changes their own role; the last owner cannot be removed
+    me = (await client.get("/auth/me", headers=auth(owner))).json()["user"]["id"]
+    r = await client.patch(f"/org/users/{me}", headers=auth(owner), json={"role": "staff"})
+    assert r.status_code == 400
+    assert admin_id
+
+
+async def test_firms_are_isolated(client: AsyncClient) -> None:
+    a = await signup(client, "Firm A", "a@a.in")
+    b = await signup(client, "Firm B", "b@b.in")
+    r = await client.post(
+        "/clients", headers=auth(a), json={"name": "Acme Traders", "gstin": GSTIN_A}
+    )
+    cid = r.json()["id"]
+    assert (await client.get(f"/clients/{cid}", headers=auth(b))).status_code == 404
+    assert (await client.get("/clients", headers=auth(b))).json() == []
+    r = await client.patch(f"/clients/{cid}", headers=auth(b), json={"notes": "x"})
+    assert r.status_code == 404
+    r = await client.post("/tasks", headers=auth(b), json={"client_id": cid, "title": "Sneaky"})
+    assert r.status_code == 404
+    # Firm B may hold the same GSTIN as its own client
+    r = await client.post(
+        "/clients", headers=auth(b), json={"name": "Acme Traders", "gstin": GSTIN_A}
+    )
+    assert r.status_code == 201
+    users_b = (await client.get("/org/users", headers=auth(b))).json()
+    assert [u["email"] for u in users_b] == ["b@b.in"]
+
+
+# --- clients ------------------------------------------------------------------
+
+
+async def test_clients_crud_and_import(client: AsyncClient) -> None:
+    owner = await signup(client)
+    staff_id, staff = await add_member(client, owner, "ravi@sharma.in")
+    r = await client.post(
+        "/clients", headers=auth(owner), json={"name": "Bad", "gstin": "27AAPFU0939F1ZX"}
+    )
+    assert r.status_code == 422
+    r = await client.post(
+        "/clients",
+        headers=auth(owner),
+        json={"name": "Acme Traders", "gstin": GSTIN_A.lower(), "assigned_to": staff_id},
+    )
+    assert r.status_code == 201
+    acme = r.json()
+    assert acme["gstin"] == GSTIN_A and acme["state_code"] == "27"
+    assert (
+        await client.post("/clients", headers=auth(owner), json={"name": "Again", "gstin": GSTIN_A})
+    ).status_code == 409
+    # Staff cannot create clients, but the assignee can update notes
+    assert (
+        await client.post("/clients", headers=auth(staff), json={"name": "S", "gstin": GSTIN_B})
+    ).status_code == 403
+    r = await client.patch(
+        f"/clients/{acme['id']}", headers=auth(staff), json={"notes": "Calls after 5pm"}
+    )
+    assert r.status_code == 200 and r.json()["notes"] == "Calls after 5pm"
+    r = await client.patch(f"/clients/{acme['id']}", headers=auth(staff), json={"name": "Renamed"})
+    assert r.status_code == 403
+
+    csv_text = (
+        "name,gstin,filing_frequency,assigned_email,contact_email\n"
+        f"Bharat Steel,{GSTIN_B},quarterly,ravi@sharma.in,ac@bharat.in\n"
+        f"Delhi Foods,{GSTIN_C},,,\n"
+        "Broken,123,,,\n"
+        f"Dup,{GSTIN_A},,,\n"
+        f"Unknown Person,{gstin('33', 'AAACT2727Q')},,ghost@sharma.in,\n"
+    )
+    r = await client.post(
+        "/clients/import",
+        headers=auth(owner),
+        files={"file": ("c.csv", io.BytesIO(csv_text.encode()), "text/csv")},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["created"] == 2
+    assert [e["line"] for e in r.json()["errors"]] == ["4", "5", "6"]
+    mine = (await client.get("/clients?assigned=me", headers=auth(staff))).json()
+    assert {c["name"] for c in mine} == {"Acme Traders", "Bharat Steel"}
+    found = (await client.get("/clients?q=delhi", headers=auth(staff))).json()
+    assert [c["name"] for c in found] == ["Delhi Foods"]
+
+
+# --- tasks --------------------------------------------------------------------
+
+
+async def test_task_workflow_and_generation(client: AsyncClient) -> None:
+    owner = await signup(client)
+    staff_id, staff = await add_member(client, owner, "ravi@sharma.in")
+    other_id, other = await add_member(client, owner, "meena@sharma.in")
+    acme = (
+        await client.post(
+            "/clients",
+            headers=auth(owner),
+            json={"name": "Acme", "gstin": GSTIN_A, "assigned_to": staff_id},
+        )
+    ).json()
+    q = (
+        await client.post(
+            "/clients",
+            headers=auth(owner),
+            json={"name": "Q Ltd", "gstin": GSTIN_B, "filing_frequency": "quarterly"},
+        )
+    ).json()
+
+    r = await client.post("/tasks/generate", headers=auth(owner), json={"year": 2026, "month": 12})
+    assert r.status_code == 200
+    assert r.json()["created"] == 3 + 2  # monthly: 1, 3B, recon; quarterly: 1, 3B
+    again = await client.post(
+        "/tasks/generate", headers=auth(owner), json={"year": 2026, "month": 12}
+    )
+    assert again.json() == {**again.json(), "created": 0, "skipped_existing": 5}
+
+    my_tasks = (await client.get("/tasks?assignee=me", headers=auth(staff))).json()
+    assert len(my_tasks) == 3 and all(t["client_id"] == acme["id"] for t in my_tasks)
+    g3b = next(t for t in my_tasks if t["kind"] == "gstr3b")
+    assert g3b["due_date"] == "2027-01-20"
+
+    # Staff move their own task along, but cannot mark a return done without review
+    r = await client.patch(
+        f"/tasks/{g3b['id']}", headers=auth(staff), json={"status": "in_progress"}
+    )
+    assert r.status_code == 200
+    r = await client.patch(f"/tasks/{g3b['id']}", headers=auth(staff), json={"status": "done"})
+    assert r.status_code == 403
+    r = await client.patch(f"/tasks/{g3b['id']}", headers=auth(staff), json={"status": "review"})
+    assert r.status_code == 200
+    r = await client.patch(f"/tasks/{g3b['id']}", headers=auth(owner), json={"status": "done"})
+    assert r.status_code == 200 and r.json()["completed_at"] is not None
+    # Someone else's task is off limits to staff
+    r = await client.patch(f"/tasks/{g3b['id']}", headers=auth(other), json={"notes": "x"})
+    assert r.status_code == 403
+    # An unassigned task can be picked up
+    q_task = (await client.get(f"/tasks?client_id={q['id']}", headers=auth(other))).json()[0]
+    r = await client.patch(
+        f"/tasks/{q_task['id']}", headers=auth(other), json={"assignee_id": other_id}
+    )
+    assert r.status_code == 200 and r.json()["assignee_id"] == other_id
+
+    # Staff-created tasks are their own; overdue detection
+    r = await client.post(
+        "/tasks",
+        headers=auth(staff),
+        json={
+            "client_id": acme["id"],
+            "title": "Reply to notice",
+            "kind": "notice",
+            "due_date": str(date.today() - timedelta(days=1)),
+            "assignee_id": other_id,
+        },
+    )
+    assert r.status_code == 403
+    r = await client.post(
+        "/tasks",
+        headers=auth(staff),
+        json={
+            "client_id": acme["id"],
+            "title": "Reply to notice",
+            "kind": "notice",
+            "due_date": str(date.today() - timedelta(days=1)),
+        },
+    )
+    assert r.status_code == 201 and r.json()["assignee_id"] == staff_id and r.json()["overdue"]
+    notice = r.json()["id"]
+    overdue = (await client.get("/tasks?overdue=true", headers=auth(owner))).json()
+    assert [t["id"] for t in overdue] == [notice]
+
+    # Comments
+    r = await client.post(
+        f"/tasks/{notice}/comments", headers=auth(owner), json={"body": "Draft by Friday"}
+    )
+    assert r.status_code == 201
+    comments = (await client.get(f"/tasks/{notice}/comments", headers=auth(staff))).json()
+    assert comments[0]["body"] == "Draft by Friday" and comments[0]["user_name"] == "Priya Sharma"
+
+    # Only managers delete
+    assert (await client.delete(f"/tasks/{notice}", headers=auth(staff))).status_code == 403
+    assert (await client.delete(f"/tasks/{notice}", headers=auth(owner))).status_code == 204
+
+
+# --- dashboard, activity, tools -------------------------------------------------
+
+
+async def test_dashboard_activity_and_tool_audit(client: AsyncClient) -> None:
+    owner = await signup(client)
+    staff_id, staff = await add_member(client, owner, "ravi@sharma.in")
+    acme = (
+        await client.post(
+            "/clients",
+            headers=auth(owner),
+            json={"name": "Acme", "gstin": GSTIN_A, "assigned_to": staff_id},
+        )
+    ).json()
+    await client.post("/tasks/generate", headers=auth(owner), json={"year": 2026, "month": 12})
+
+    inv = {
+        "invoice_no": "INV-9",
+        "invoice_date": "2026-10-15",
+        "supplier_gstin": GSTIN_A,
+        "recipient_gstin": GSTIN_B,
+        "place_of_supply": "29",
+        "taxable_value": "100.00",
+        "igst": "18.00",
+        "invoice_total": "118.00",
+    }
+    r = await client.post(f"/check-invoice?client_id={acme['id']}", headers=auth(staff), json=inv)
+    assert r.status_code == 200 and r.json()["ok"] is True
+    r = await client.post("/check-invoice?client_id=99999", headers=auth(staff), json=inv)
+    assert r.status_code == 404
+
+    dash = (await client.get("/dashboard", headers=auth(owner))).json()
+    assert dash["clients"] == 1 and dash["seats_used"] == 2
+    assert dash["tasks_by_status"]["todo"] == 3
+    assert {w["full_name"] for w in dash["team"]} == {"Priya Sharma", "ravi"}
+    ravi = next(w for w in dash["team"] if w["user_id"] == staff_id)
+    assert ravi["open_tasks"] == 3 and ravi["clients"] == 1
+
+    staff_dash = (await client.get("/dashboard", headers=auth(staff))).json()
+    assert staff_dash["team"] == [] and len(staff_dash["my_open_tasks"]) == 3
+    # Staff see only their own activity; the owner sees the firm's
+    kinds_staff = {a["kind"] for a in staff_dash["recent_activity"]}
+    assert "invoice_check" in kinds_staff and "client.created" not in kinds_staff
+    detail = (await client.get(f"/clients/{acme['id']}", headers=auth(owner))).json()
+    assert any(a["kind"] == "invoice_check" for a in detail["activity"])
+    assert len(detail["tasks"]) == 3
+    checks = (await client.get("/activity?kind=invoice", headers=auth(owner))).json()
+    assert len(checks) == 1 and "INV-9" in checks[0]["summary"]

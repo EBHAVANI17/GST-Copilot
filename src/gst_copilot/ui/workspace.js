@@ -1,0 +1,865 @@
+/* GST Copilot: multi-user firm workspace (M7, ADR 0030).
+ *
+ * Loaded before app.js. It:
+ *  - signs people in (or creates a firm account) and keeps the token in localStorage,
+ *  - wraps window.fetch so every API call carries the token, and tool calls
+ *    (/ask, /reconcile, /check-invoice) carry the selected client,
+ *  - renders the Dashboard, Tasks, Clients, Team and Activity tabs.
+ */
+(function () {
+  'use strict';
+
+  const TOKEN_KEY = 'gstc_token';
+  const CLIENT_KEY = 'gstc_client';
+  const TOOL_PATHS = ['/ask', '/ask/stream', '/reconcile', '/check-invoice', '/check-invoice/upload'];
+  const STATUS_LABEL = { todo: 'To do', in_progress: 'In progress', review: 'In review', done: 'Done' };
+  const STATUS_BADGE = { todo: 'badge-gray', in_progress: 'badge-indigo', review: 'badge-amber', done: 'badge-green' };
+  const KIND_LABEL = {
+    gstr1: 'GSTR-1', gstr3b: 'GSTR-3B', gstr9: 'GSTR-9', itc_recon: 'ITC recon',
+    invoice_review: 'Invoice review', notice: 'Notice', other: 'Other',
+  };
+  const ROLE_LABEL = { owner: 'Owner', admin: 'Admin', manager: 'Manager', staff: 'Staff' };
+
+  const ws = {
+    config: null,
+    me: null,
+    users: [],
+    clients: [],
+  };
+
+  // ---------------------------------------------------------------- helpers
+
+  function h(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '-';
+    const d = new Date(iso.length === 10 ? iso + 'T00:00:00' : iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+
+  function fmtWhen(iso) {
+    if (!iso) return '';
+    const d = new Date(iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z');
+    const mins = Math.round((Date.now() - d.getTime()) / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return `${mins} min ago`;
+    if (mins < 1440) return `${Math.round(mins / 60)} h ago`;
+    return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function initials(name) {
+    return (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
+  }
+
+  function token() { return localStorage.getItem(TOKEN_KEY); }
+  function can(perm) { return !!(ws.me && ws.me.permissions[perm]); }
+  function userName(id) {
+    const u = ws.users.find((x) => x.id === id);
+    return u ? u.full_name : '';
+  }
+
+  function toast(message, kind) {
+    let el = document.getElementById('ws-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ws-toast';
+      el.className = 'ws-toast';
+      el.setAttribute('role', 'status');
+      document.body.appendChild(el);
+    }
+    el.textContent = message;
+    el.className = `ws-toast show ${kind === 'error' ? 'ws-toast-error' : ''}`;
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), 3500);
+  }
+
+  async function api(path, opts = {}) {
+    const init = { method: opts.method || 'GET', headers: {} };
+    if (opts.json !== undefined) {
+      init.headers['content-type'] = 'application/json';
+      init.body = JSON.stringify(opts.json);
+    } else if (opts.body) {
+      init.body = opts.body;
+    }
+    const res = await fetch(path, init);
+    if (res.status === 204) return null;
+    let data = null;
+    try { data = await res.json(); } catch (_) { data = null; }
+    if (!res.ok) {
+      let detail = data && data.detail;
+      if (Array.isArray(detail)) {
+        detail = detail.map((d) => `${(d.loc || []).slice(-1)[0]}: ${d.msg}`).join('; ');
+      }
+      const err = new Error(detail || `Request failed (${res.status})`);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  // ------------------------------------------------- fetch: token + client
+
+  const rawFetch = window.fetch.bind(window);
+  window.fetch = async function (input, init) {
+    let url = typeof input === 'string' ? input : input.url;
+    const sameOrigin = url.startsWith('/');
+    if (!sameOrigin) return rawFetch(input, init);
+    init = Object.assign({}, init || {});
+    const headers = new Headers(init.headers || (typeof input !== 'string' ? input.headers : undefined));
+    const t = token();
+    if (t && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${t}`);
+    init.headers = headers;
+
+    const path = url.split('?')[0];
+    const clientId = localStorage.getItem(CLIENT_KEY);
+    if (t && clientId && TOOL_PATHS.includes(path)) {
+      if (path.startsWith('/ask') && typeof init.body === 'string') {
+        try {
+          const body = JSON.parse(init.body);
+          body.client_id = Number(clientId);
+          init.body = JSON.stringify(body);
+        } catch (_) { /* not JSON: leave it */ }
+      } else if (!path.startsWith('/ask')) {
+        url += (url.includes('?') ? '&' : '?') + `client_id=${encodeURIComponent(clientId)}`;
+      }
+    }
+    const res = await rawFetch(url, init);
+    if (res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/password')) {
+      if (t) {
+        localStorage.removeItem(TOKEN_KEY);
+        showAuth('Your session ended. Please sign in again.');
+      } else if (ws.config && ws.config.auth_required) {
+        showAuth();
+      }
+    }
+    return res;
+  };
+
+  // ------------------------------------------------------------ auth screen
+
+  function showAuth(message) {
+    document.getElementById('auth-screen').classList.remove('hidden');
+    const err = document.getElementById('auth-error');
+    if (message) { err.textContent = message; err.classList.remove('hidden'); } else { err.classList.add('hidden'); }
+  }
+
+  function hideAuth() { document.getElementById('auth-screen').classList.add('hidden'); }
+
+  function setAuthMode(mode) {
+    document.querySelectorAll('.auth-switch-btn').forEach((b) => b.classList.toggle('active', b.dataset.authMode === mode));
+    document.getElementById('login-form').classList.toggle('hidden', mode !== 'login');
+    document.getElementById('signup-form').classList.toggle('hidden', mode !== 'signup');
+    document.getElementById('auth-error').classList.add('hidden');
+  }
+
+  function bindAuth() {
+    document.querySelectorAll('.auth-switch-btn').forEach((b) => b.addEventListener('click', () => setAuthMode(b.dataset.authMode)));
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button[type=submit]');
+      btn.disabled = true;
+      try {
+        const data = await api('/auth/login', {
+          method: 'POST',
+          json: { email: document.getElementById('login-email').value, password: document.getElementById('login-password').value },
+        });
+        localStorage.setItem(TOKEN_KEY, data.token);
+        document.getElementById('login-password').value = '';
+        await start();
+      } catch (err) {
+        showAuth(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('signup-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button[type=submit]');
+      btn.disabled = true;
+      try {
+        const data = await api('/auth/signup', {
+          method: 'POST',
+          json: {
+            firm_name: document.getElementById('signup-firm').value,
+            firm_gstin: document.getElementById('signup-firm-gstin').value || null,
+            full_name: document.getElementById('signup-name').value,
+            email: document.getElementById('signup-email').value,
+            password: document.getElementById('signup-password').value,
+          },
+        });
+        localStorage.setItem(TOKEN_KEY, data.token);
+        await start();
+        toast('Firm created. Add your team from the Team tab.');
+      } catch (err) {
+        showAuth(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    const menuBtn = document.getElementById('user-menu-btn');
+    const dropdown = document.getElementById('user-dropdown');
+    menuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = dropdown.classList.toggle('hidden') === false;
+      menuBtn.setAttribute('aria-expanded', String(open));
+    });
+    document.addEventListener('click', () => dropdown.classList.add('hidden'));
+
+    document.getElementById('btn-logout').addEventListener('click', () => signOut());
+    document.getElementById('btn-logout-all').addEventListener('click', async () => {
+      try { await api('/auth/logout-all', { method: 'POST' }); } catch (_) { /* signing out anyway */ }
+      signOut();
+    });
+    document.getElementById('btn-change-password').addEventListener('click', () => openPasswordDrawer(false));
+
+    document.getElementById('client-context-select').addEventListener('change', (e) => {
+      if (e.target.value) localStorage.setItem(CLIENT_KEY, e.target.value);
+      else localStorage.removeItem(CLIENT_KEY);
+      const c = ws.clients.find((x) => String(x.id) === e.target.value);
+      toast(c ? `Tool results will be filed under ${c.name}.` : 'No client selected for tool results.');
+    });
+  }
+
+  function signOut() {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(CLIENT_KEY);
+    window.location.reload();
+  }
+
+  function openPasswordDrawer(forced) {
+    openDrawer('Change password', forced ? 'REQUIRED' : 'ACCOUNT', `
+      ${forced ? '<div class="alert alert-warning">You signed in with a one-time password. Choose your own to continue.</div>' : ''}
+      <form id="pw-form" class="ws-form">
+        <div class="form-group"><label for="pw-current">Current password</label>
+          <input type="password" id="pw-current" class="text-input" required autocomplete="current-password"></div>
+        <div class="form-group"><label for="pw-new">New password (10+ characters, letters and numbers)</label>
+          <input type="password" id="pw-new" class="text-input" required minlength="10" autocomplete="new-password"></div>
+        <div id="pw-error" class="alert alert-error hidden"></div>
+        <button type="submit" class="btn btn-primary">Save password</button>
+      </form>`);
+    document.getElementById('pw-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const data = await api('/auth/password', {
+          method: 'POST',
+          json: { current_password: document.getElementById('pw-current').value, new_password: document.getElementById('pw-new').value },
+        });
+        localStorage.setItem(TOKEN_KEY, data.token);
+        ws.me.user = data.user;
+        closeDrawer();
+        toast('Password changed. Other devices were signed out.');
+      } catch (err) {
+        const el = document.getElementById('pw-error');
+        el.textContent = err.message;
+        el.classList.remove('hidden');
+      }
+    });
+  }
+
+  // ------------------------------------------------------------- workspace
+
+  async function start() {
+    try {
+      ws.me = await api('/auth/me');
+    } catch (err) {
+      localStorage.removeItem(TOKEN_KEY);
+      showAuth(err.status === 401 ? null : err.message);
+      return;
+    }
+    hideAuth();
+    const { user, org } = ws.me;
+    document.getElementById('user-menu').classList.remove('hidden');
+    document.getElementById('client-context').classList.remove('hidden');
+    document.getElementById('user-avatar').textContent = initials(user.full_name);
+    document.getElementById('user-name').textContent = user.full_name;
+    document.getElementById('user-firm').textContent = org.name;
+    document.getElementById('user-dropdown-meta').innerHTML =
+      `<strong>${h(user.email)}</strong><span>${h(ROLE_LABEL[user.role])} at ${h(org.name)}</span>`;
+    const signInBtn = document.getElementById('header-signin');
+    if (signInBtn) signInBtn.remove();
+
+    document.querySelectorAll('.ws-only').forEach((el) => el.classList.remove('hidden'));
+    document.querySelectorAll('.mgr-only').forEach((el) => el.classList.toggle('hidden', !can('manage_clients')));
+    document.querySelectorAll('.admin-only').forEach((el) => el.classList.toggle('hidden', !can('manage_team')));
+
+    await Promise.all([loadUsers(), loadClientOptions()]);
+    goto('tab-dashboard');
+    if (user.must_change_password) openPasswordDrawer(true);
+  }
+
+  function goto(tabId) {
+    const tab = document.querySelector(`.nav-tab[data-tab="${tabId}"]`);
+    if (tab) tab.click();
+  }
+
+  async function loadUsers() {
+    try { ws.users = await api('/org/users'); } catch (_) { ws.users = []; }
+  }
+
+  async function loadClientOptions() {
+    try { ws.clients = await api('/clients'); } catch (_) { ws.clients = []; }
+    const sel = document.getElementById('client-context-select');
+    const saved = localStorage.getItem(CLIENT_KEY);
+    sel.innerHTML = '<option value="">No client selected</option>' +
+      ws.clients.map((c) => `<option value="${c.id}">${h(c.name)} (${h(c.gstin)})</option>`).join('');
+    if (saved && ws.clients.some((c) => String(c.id) === saved)) sel.value = saved;
+    else localStorage.removeItem(CLIENT_KEY);
+  }
+
+  function userOptions(selected, { includeNone = true } = {}) {
+    const active = ws.users.filter((u) => u.is_active);
+    return (includeNone ? `<option value="">Unassigned</option>` : '') +
+      active.map((u) => `<option value="${u.id}" ${u.id === selected ? 'selected' : ''}>${h(u.full_name)}</option>`).join('');
+  }
+
+  function bindTabs() {
+    document.querySelectorAll('.nav-tab').forEach((tab) => tab.addEventListener('click', () => {
+      if (!ws.me) return;
+      const loaders = {
+        'tab-dashboard': renderDashboard,
+        'tab-tasks': renderTasks,
+        'tab-clients': renderClients,
+        'tab-team': renderTeam,
+        'tab-activity': renderActivity,
+      };
+      const fn = loaders[tab.dataset.tab];
+      if (fn) fn().catch((err) => toast(err.message, 'error'));
+    }));
+    document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => goto(b.dataset.goto)));
+  }
+
+  // -------------------------------------------------------------- dashboard
+
+  function taskRowsCompact(tasks) {
+    if (!tasks.length) return '<p class="ws-empty">Nothing open. Well done.</p>';
+    return `<ul class="ws-task-list">${tasks.map((t) => `
+      <li class="ws-task-item" data-task="${t.id}">
+        <div><span class="ws-task-title">${h(t.title)}</span>
+        <span class="ws-task-sub">${h(t.client_name || '')}</span></div>
+        <div class="ws-task-meta">
+          <span class="badge ${STATUS_BADGE[t.status]}">${STATUS_LABEL[t.status]}</span>
+          <span class="${t.overdue ? 'ws-overdue' : 'ws-due'}">${t.overdue ? 'Overdue ' : 'Due '}${fmtDate(t.due_date)}</span>
+        </div>
+      </li>`).join('')}</ul>`;
+  }
+
+  function feed(items) {
+    if (!items.length) return '<p class="ws-empty">No activity yet.</p>';
+    return items.map((a) => `
+      <div class="ws-feed-item">
+        <span class="avatar avatar-sm">${h(initials(a.user_name || 'System'))}</span>
+        <div><div class="ws-feed-text">${h(a.summary)}</div>
+        <div class="ws-feed-when">${fmtWhen(a.created_at)}${a.client_id ? ` &middot; ${h((ws.clients.find((c) => c.id === a.client_id) || {}).name || 'client')}` : ''}</div></div>
+      </div>`).join('');
+  }
+
+  async function renderDashboard() {
+    const d = await api('/dashboard');
+    const seats = d.seat_limit ? `${d.seats_used} / ${d.seat_limit}` : `${d.seats_used}`;
+    const open = d.tasks_by_status.todo + d.tasks_by_status.in_progress + d.tasks_by_status.review;
+    const cards = [
+      ['Open tasks', open, `${d.tasks_by_status.review} waiting for review`, ''],
+      ['Overdue', d.overdue, 'past their due date', d.overdue ? 'ws-stat-danger' : ''],
+      ['Due in 7 days', d.due_next_7_days, 'plan the week', d.due_next_7_days ? 'ws-stat-warn' : ''],
+      ['Clients', d.clients, 'active in portfolio', ''],
+      ['Team seats', seats, d.seat_limit ? 'used of plan' : 'unlimited plan', ''],
+    ];
+    document.getElementById('dash-cards').innerHTML = cards.map(([label, value, sub, cls]) => `
+      <div class="ws-stat ${cls}"><span class="ws-stat-label">${label}</span>
+      <span class="ws-stat-value">${h(value)}</span><span class="ws-stat-sub">${sub}</span></div>`).join('');
+    document.getElementById('dash-my-tasks').innerHTML = taskRowsCompact(d.my_open_tasks);
+    document.getElementById('dash-activity').innerHTML = feed(d.recent_activity);
+    bindTaskLinks(document.getElementById('dash-my-tasks'));
+    const teamCard = document.getElementById('dash-team-card');
+    teamCard.classList.toggle('hidden', !d.team.length);
+    if (d.team.length) {
+      document.getElementById('dash-team').innerHTML = `
+        <thead><tr><th>Member</th><th>Role</th><th>Clients</th><th>Open</th><th>Overdue</th><th>Done (30 days)</th></tr></thead>
+        <tbody>${d.team.map((w) => `<tr>
+          <td><span class="ws-person"><span class="avatar avatar-sm">${h(initials(w.full_name))}</span>${h(w.full_name)}</span></td>
+          <td>${ROLE_LABEL[w.role]}</td><td>${w.clients}</td><td>${w.open_tasks}</td>
+          <td>${w.overdue_tasks ? `<span class="badge badge-red">${w.overdue_tasks}</span>` : '0'}</td>
+          <td>${w.done_last_30_days}</td></tr>`).join('')}</tbody>`;
+    }
+  }
+
+  // ------------------------------------------------------------------ tasks
+
+  function bindTaskLinks(root) {
+    root.querySelectorAll('[data-task]').forEach((el) => el.addEventListener('click', (e) => {
+      if (e.target.closest('select, button, input')) return;
+      openTask(Number(el.dataset.task));
+    }));
+  }
+
+  async function renderTasks() {
+    const params = new URLSearchParams();
+    const assignee = document.getElementById('task-filter-assignee').value;
+    const status = document.getElementById('task-filter-status').value;
+    if (assignee) params.set('assignee', assignee);
+    if (status) params.set('status', status);
+    if (document.getElementById('task-filter-overdue').checked) params.set('overdue', 'true');
+    const tasks = await api(`/tasks?${params}`);
+    const mgr = can('assign_tasks');
+    const table = document.getElementById('tasks-table');
+    table.innerHTML = `
+      <thead><tr><th>Task</th><th>Client</th><th>Type</th><th>Due</th><th>Status</th><th>Assignee</th></tr></thead>
+      <tbody>${tasks.length ? tasks.map((t) => `
+        <tr data-task="${t.id}" class="ws-clickable ${t.overdue ? 'ws-row-overdue' : ''}">
+          <td><span class="font-bold">${h(t.title)}</span>${t.priority === 'high' ? ' <span class="badge badge-red">High</span>' : ''}</td>
+          <td>${h(t.client_name)}</td>
+          <td><span class="badge badge-gray">${KIND_LABEL[t.kind] || h(t.kind)}</span></td>
+          <td class="${t.overdue ? 'ws-overdue' : ''}">${fmtDate(t.due_date)}</td>
+          <td><select class="select-input ws-inline-select" data-status="${t.id}">
+            ${Object.entries(STATUS_LABEL).map(([k, v]) => `<option value="${k}" ${k === t.status ? 'selected' : ''}>${v}</option>`).join('')}
+          </select></td>
+          <td>${mgr || t.assignee_id === null
+            ? `<select class="select-input ws-inline-select" data-assignee="${t.id}">${mgr ? userOptions(t.assignee_id) : `<option value="">Unassigned</option><option value="${ws.me.user.id}">Assign to me</option>`}</select>`
+            : h(userName(t.assignee_id) || '-')}</td>
+        </tr>`).join('') : '<tr><td colspan="6" class="ws-empty">No tasks match. Managers can fill the calendar with "Generate return calendar".</td></tr>'}
+      </tbody>`;
+    table.querySelectorAll('[data-status]').forEach((sel) => sel.addEventListener('change', () =>
+      updateTask(Number(sel.dataset.status), { status: sel.value })));
+    table.querySelectorAll('[data-assignee]').forEach((sel) => sel.addEventListener('change', () =>
+      updateTask(Number(sel.dataset.assignee), { assignee_id: sel.value ? Number(sel.value) : null })));
+    bindTaskLinks(table);
+  }
+
+  async function updateTask(id, patch, rerender = renderTasks) {
+    try {
+      await api(`/tasks/${id}`, { method: 'PATCH', json: patch });
+      toast('Task updated.');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+    await rerender();
+  }
+
+  async function openTask(id) {
+    const t = await api(`/tasks/${id}`);
+    const comments = await api(`/tasks/${id}/comments`);
+    openDrawer(t.title, KIND_LABEL[t.kind] || 'TASK', `
+      <dl class="ws-dl">
+        <dt>Client</dt><dd>${h(t.client_name)}</dd>
+        <dt>Period</dt><dd>${h(t.period || '-')}</dd>
+        <dt>Due</dt><dd class="${t.overdue ? 'ws-overdue' : ''}">${fmtDate(t.due_date)}</dd>
+        <dt>Status</dt><dd><span class="badge ${STATUS_BADGE[t.status]}">${STATUS_LABEL[t.status]}</span></dd>
+        <dt>Assignee</dt><dd>${h(userName(t.assignee_id) || 'Unassigned')}</dd>
+        ${t.completed_at ? `<dt>Completed</dt><dd>${fmtWhen(t.completed_at)}</dd>` : ''}
+      </dl>
+      <form id="task-notes-form" class="ws-form">
+        <div class="form-group"><label for="task-notes">Working notes</label>
+        <textarea id="task-notes" class="ask-textarea" rows="4" maxlength="5000">${h(t.notes || '')}</textarea></div>
+        <button type="submit" class="btn btn-secondary">Save notes</button>
+      </form>
+      <h4 class="panel-subtitle ws-mt">Discussion</h4>
+      <div class="ws-comments">${comments.length ? comments.map((c) => `
+        <div class="ws-comment"><span class="avatar avatar-sm">${h(initials(c.user_name))}</span>
+        <div><div class="ws-comment-head"><strong>${h(c.user_name || 'Former member')}</strong> <span>${fmtWhen(c.created_at)}</span></div>
+        <div class="ws-comment-body">${h(c.body)}</div></div></div>`).join('') : '<p class="ws-empty">No comments yet.</p>'}</div>
+      <form id="task-comment-form" class="ws-form">
+        <textarea id="task-comment" class="ask-textarea" rows="2" maxlength="5000" placeholder="Write a comment for the team..." required></textarea>
+        <button type="submit" class="btn btn-primary">Comment</button>
+      </form>
+      ${can('assign_tasks') ? '<button type="button" class="btn btn-outline ws-danger ws-mt" id="task-delete">Delete task</button>' : ''}`);
+    document.getElementById('task-notes-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await updateTask(id, { notes: document.getElementById('task-notes').value }, async () => {});
+    });
+    document.getElementById('task-comment-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await api(`/tasks/${id}/comments`, { method: 'POST', json: { body: document.getElementById('task-comment').value } });
+        openTask(id);
+      } catch (err) { toast(err.message, 'error'); }
+    });
+    const del = document.getElementById('task-delete');
+    if (del) del.addEventListener('click', async () => {
+      if (!confirm('Delete this task for good?')) return;
+      try { await api(`/tasks/${id}`, { method: 'DELETE' }); closeDrawer(); toast('Task deleted.'); renderTasks(); } catch (err) { toast(err.message, 'error'); }
+    });
+  }
+
+  function openNewTask(clientId) {
+    const mgr = can('assign_tasks');
+    openDrawer('New task', 'TASK', `
+      <form id="new-task-form" class="ws-form">
+        <div class="form-group"><label for="nt-client">Client</label>
+          <select id="nt-client" class="select-input" required>${ws.clients.map((c) => `<option value="${c.id}" ${c.id === clientId ? 'selected' : ''}>${h(c.name)}</option>`).join('')}</select></div>
+        <div class="form-group"><label for="nt-title">Title</label><input id="nt-title" class="text-input" required minlength="2" maxlength="300"></div>
+        <div class="form-grid">
+          <div class="form-group"><label for="nt-kind">Type</label><select id="nt-kind" class="select-input">
+            ${Object.entries(KIND_LABEL).map(([k, v]) => `<option value="${k}" ${k === 'other' ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+          <div class="form-group"><label for="nt-period">Period (e.g. 2026-11)</label><input id="nt-period" class="text-input" maxlength="20"></div>
+          <div class="form-group"><label for="nt-due">Due date</label><input type="date" id="nt-due" class="date-input"></div>
+          <div class="form-group"><label for="nt-priority">Priority</label><select id="nt-priority" class="select-input">
+            <option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select></div>
+        </div>
+        ${mgr ? `<div class="form-group"><label for="nt-assignee">Assignee</label><select id="nt-assignee" class="select-input">${userOptions(null)}</select></div>` : '<p class="section-desc">The task will be assigned to you.</p>'}
+        <div class="form-group"><label for="nt-notes">Notes</label><textarea id="nt-notes" class="ask-textarea" rows="3" maxlength="5000"></textarea></div>
+        <button type="submit" class="btn btn-primary">Create task</button>
+      </form>`);
+    document.getElementById('new-task-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const assigneeEl = document.getElementById('nt-assignee');
+      try {
+        await api('/tasks', {
+          method: 'POST',
+          json: {
+            client_id: Number(document.getElementById('nt-client').value),
+            title: document.getElementById('nt-title').value,
+            kind: document.getElementById('nt-kind').value,
+            period: document.getElementById('nt-period').value || null,
+            due_date: document.getElementById('nt-due').value || null,
+            priority: document.getElementById('nt-priority').value,
+            assignee_id: assigneeEl && assigneeEl.value ? Number(assigneeEl.value) : null,
+            notes: document.getElementById('nt-notes').value || null,
+          },
+        });
+        closeDrawer();
+        toast('Task created.');
+        renderTasks();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  }
+
+  function openGenerate() {
+    const now = new Date();
+    const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    openDrawer('Generate return calendar', 'CALENDAR', `
+      <p class="section-desc">Creates GSTR-1, GSTR-3B and ITC reconciliation tasks for every active client for the chosen tax period,
+      using standard statutory due dates (quarterly filers get QRMP tasks at quarter end). Each task goes to the client's assigned employee.
+      Tasks that already exist are skipped, so it is safe to run again.</p>
+      <form id="gen-form" class="ws-form">
+        <div class="form-grid">
+          <div class="form-group"><label for="gen-month">Tax period</label>
+            <input type="month" id="gen-month" class="date-input" required value="${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}"></div>
+          <div class="form-group"><label class="ws-check"><input type="checkbox" id="gen-annual"> Also add GSTR-9 for the previous financial year</label></div>
+        </div>
+        <div class="alert alert-warning">Due dates are often extended by notification. Confirm before relying on a date.</div>
+        <button type="submit" class="btn btn-primary">Generate tasks</button>
+      </form>`);
+    document.getElementById('gen-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const [year, month] = document.getElementById('gen-month').value.split('-').map(Number);
+      try {
+        const r = await api('/tasks/generate', { method: 'POST', json: { year, month, include_annual: document.getElementById('gen-annual').checked } });
+        closeDrawer();
+        toast(`${r.created} tasks created, ${r.skipped_existing} already existed.`);
+        renderTasks();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  }
+
+  // ---------------------------------------------------------------- clients
+
+  async function renderClients() {
+    const params = new URLSearchParams();
+    const q = document.getElementById('client-search').value.trim();
+    const assigned = document.getElementById('client-filter-assigned').value;
+    if (q) params.set('q', q);
+    if (assigned) params.set('assigned', assigned);
+    const clients = await api(`/clients?${params}`);
+    const table = document.getElementById('clients-table');
+    table.innerHTML = `
+      <thead><tr><th>Client</th><th>GSTIN</th><th>Filing</th><th>Assigned to</th><th>Open tasks</th><th>Overdue</th></tr></thead>
+      <tbody>${clients.length ? clients.map((c) => `
+        <tr data-client="${c.id}" class="ws-clickable">
+          <td><span class="font-bold">${h(c.name)}</span>${c.trade_name ? `<div class="ws-task-sub">${h(c.trade_name)}</div>` : ''}</td>
+          <td><code>${h(c.gstin)}</code></td>
+          <td>${c.filing_frequency === 'quarterly' ? 'Quarterly (QRMP)' : 'Monthly'}</td>
+          <td>${h(userName(c.assigned_to) || '-')}</td>
+          <td>${c.open_tasks}</td>
+          <td>${c.overdue_tasks ? `<span class="badge badge-red">${c.overdue_tasks}</span>` : '0'}</td>
+        </tr>`).join('') : `<tr><td colspan="6" class="ws-empty">No clients yet.${can('manage_clients') ? ' Add one, or import a CSV.' : ''}</td></tr>`}
+      </tbody>`;
+    table.querySelectorAll('[data-client]').forEach((row) => row.addEventListener('click', () => openClient(Number(row.dataset.client))));
+  }
+
+  function clientForm(c) {
+    const mgr = can('manage_clients');
+    const dis = mgr ? '' : 'disabled';
+    return `
+      <form id="client-form" class="ws-form">
+        <div class="form-grid">
+          <div class="form-group"><label for="cf-name">Legal name</label><input id="cf-name" class="text-input" required minlength="2" maxlength="200" value="${h(c ? c.name : '')}" ${dis}></div>
+          <div class="form-group"><label for="cf-trade">Trade name</label><input id="cf-trade" class="text-input" maxlength="200" value="${h(c ? c.trade_name : '')}" ${dis}></div>
+          <div class="form-group"><label for="cf-gstin">GSTIN</label><input id="cf-gstin" class="text-input" required maxlength="15" value="${h(c ? c.gstin : '')}" ${c ? 'disabled' : ''}></div>
+          <div class="form-group"><label for="cf-freq">Filing frequency</label><select id="cf-freq" class="select-input" ${dis}>
+            <option value="monthly" ${c && c.filing_frequency === 'quarterly' ? '' : 'selected'}>Monthly</option>
+            <option value="quarterly" ${c && c.filing_frequency === 'quarterly' ? 'selected' : ''}>Quarterly (QRMP)</option></select></div>
+          <div class="form-group"><label for="cf-contact">Contact person</label><input id="cf-contact" class="text-input" maxlength="200" value="${h(c ? c.contact_name : '')}"></div>
+          <div class="form-group"><label for="cf-email">Contact email</label><input id="cf-email" type="email" class="text-input" maxlength="254" value="${h(c ? c.contact_email : '')}"></div>
+          <div class="form-group"><label for="cf-phone">Contact phone</label><input id="cf-phone" class="text-input" maxlength="30" value="${h(c ? c.contact_phone : '')}"></div>
+          <div class="form-group"><label for="cf-assigned">Assigned to</label><select id="cf-assigned" class="select-input" ${dis}>${userOptions(c ? c.assigned_to : null)}</select></div>
+        </div>
+        <div class="form-group"><label for="cf-notes">Notes</label><textarea id="cf-notes" class="ask-textarea" rows="3" maxlength="5000">${h(c ? c.notes : '')}</textarea></div>
+        <button type="submit" class="btn btn-primary">${c ? 'Save changes' : 'Add client'}</button>
+      </form>`;
+  }
+
+  function readClientForm(isNew) {
+    const val = (id) => document.getElementById(id).value.trim();
+    const body = {
+      contact_name: val('cf-contact') || null,
+      contact_email: val('cf-email') || null,
+      contact_phone: val('cf-phone') || null,
+      notes: val('cf-notes') || null,
+    };
+    if (can('manage_clients')) {
+      Object.assign(body, {
+        name: val('cf-name'),
+        trade_name: val('cf-trade') || null,
+        filing_frequency: val('cf-freq'),
+        assigned_to: val('cf-assigned') ? Number(val('cf-assigned')) : null,
+      });
+    }
+    if (isNew) body.gstin = val('cf-gstin');
+    return body;
+  }
+
+  function openNewClient() {
+    openDrawer('Add client', 'CLIENT', clientForm(null));
+    document.getElementById('client-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await api('/clients', { method: 'POST', json: readClientForm(true) });
+        closeDrawer();
+        toast('Client added.');
+        await loadClientOptions();
+        renderClients();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  }
+
+  async function openClient(id) {
+    const d = await api(`/clients/${id}`);
+    const c = d.client;
+    const open = d.tasks.filter((t) => t.status !== 'done');
+    openDrawer(c.name, `GSTIN ${c.gstin}`, `
+      <div class="ws-drawer-actions">
+        <button type="button" class="btn btn-secondary" id="cl-use">Work on this client</button>
+        <button type="button" class="btn btn-secondary" id="cl-task">New task</button>
+        ${can('manage_clients') ? `<button type="button" class="btn btn-outline" id="cl-archive">${c.is_active ? 'Archive' : 'Restore'}</button>` : ''}
+      </div>
+      ${clientForm(c)}
+      <h4 class="panel-subtitle ws-mt">Open tasks (${open.length})</h4>
+      <div id="cl-tasks">${taskRowsCompact(open)}</div>
+      <h4 class="panel-subtitle ws-mt">Client history</h4>
+      <div class="ws-feed">${feed(d.activity)}</div>`);
+    bindTaskLinks(document.getElementById('cl-tasks'));
+    document.getElementById('client-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await api(`/clients/${id}`, { method: 'PATCH', json: readClientForm(false) });
+        toast('Client saved.');
+        await loadClientOptions();
+        renderClients();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+    document.getElementById('cl-use').addEventListener('click', () => {
+      localStorage.setItem(CLIENT_KEY, String(id));
+      document.getElementById('client-context-select').value = String(id);
+      closeDrawer();
+      toast(`Now working for ${c.name}. Ask Law, Reconcile ITC and Check Invoice results are filed under this client.`);
+      goto('tab-reconcile');
+    });
+    document.getElementById('cl-task').addEventListener('click', () => openNewTask(id));
+    const arch = document.getElementById('cl-archive');
+    if (arch) arch.addEventListener('click', async () => {
+      try {
+        await api(`/clients/${id}`, { method: 'PATCH', json: { is_active: !c.is_active } });
+        closeDrawer();
+        toast(c.is_active ? 'Client archived.' : 'Client restored.');
+        await loadClientOptions();
+        renderClients();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  }
+
+  async function importClients(file) {
+    const form = new FormData();
+    form.append('file', file);
+    try {
+      const r = await api('/clients/import', { method: 'POST', body: form });
+      const errs = r.errors.map((e) => `<li>Line ${h(e.line)}: ${h(e.error)}</li>`).join('');
+      openDrawer('Import finished', 'CLIENTS', `
+        <p><strong>${r.created}</strong> clients added.</p>
+        ${errs ? `<div class="alert alert-warning">Some rows were skipped:</div><ul class="ws-list">${errs}</ul>` : ''}`);
+      await loadClientOptions();
+      renderClients();
+    } catch (err) { toast(err.message, 'error'); }
+  }
+
+  // ------------------------------------------------------------------- team
+
+  async function renderTeam() {
+    await loadUsers();
+    const org = await api('/org');
+    document.getElementById('team-seats').textContent = org.seat_limit
+      ? `${org.seats_used} of ${org.seat_limit} seats in use. Deactivated members do not use a seat.`
+      : `${org.seats_used} active members. Your plan has unlimited seats.`;
+    const admin = can('manage_team');
+    const meId = ws.me.user.id;
+    const table = document.getElementById('team-table');
+    table.innerHTML = `
+      <thead><tr><th>Member</th><th>Email</th><th>Role</th><th>Open tasks</th><th>Last sign-in</th><th>Status</th>${admin ? '<th></th>' : ''}</tr></thead>
+      <tbody>${ws.users.map((u) => `
+        <tr class="${u.is_active ? '' : 'ws-muted'}">
+          <td><span class="ws-person"><span class="avatar avatar-sm">${h(initials(u.full_name))}</span>${h(u.full_name)}${u.id === meId ? ' <span class="badge badge-gray">You</span>' : ''}</span></td>
+          <td>${h(u.email)}</td>
+          <td>${admin && u.id !== meId
+            ? `<select class="select-input ws-inline-select" data-role="${u.id}">${Object.entries(ROLE_LABEL).map(([k, v]) => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${v}</option>`).join('')}</select>`
+            : ROLE_LABEL[u.role]}</td>
+          <td>${u.open_tasks}${u.overdue_tasks ? ` <span class="badge badge-red">${u.overdue_tasks} overdue</span>` : ''}</td>
+          <td>${u.last_login_at ? fmtWhen(u.last_login_at) : '<span class="ws-task-sub">Never</span>'}</td>
+          <td>${u.is_active ? (u.must_change_password ? '<span class="badge badge-amber">Invited</span>' : '<span class="badge badge-green">Active</span>') : '<span class="badge badge-gray">Deactivated</span>'}</td>
+          ${admin ? `<td class="ws-actions">${u.id === meId ? '' : `
+            <button type="button" class="text-link" data-reset="${u.id}">Reset password</button>
+            <button type="button" class="text-link" data-toggle="${u.id}" data-active="${u.is_active}">${u.is_active ? 'Deactivate' : 'Reactivate'}</button>`}</td>` : ''}
+        </tr>`).join('')}</tbody>`;
+    table.querySelectorAll('[data-role]').forEach((sel) => sel.addEventListener('change', async () => {
+      try { await api(`/org/users/${sel.dataset.role}`, { method: 'PATCH', json: { role: sel.value } }); toast('Role changed.'); } catch (err) { toast(err.message, 'error'); }
+      renderTeam();
+    }));
+    table.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
+      const active = b.dataset.active === 'true';
+      if (active && !confirm('Deactivate this member? They are signed out at once and their seat is freed.')) return;
+      try { await api(`/org/users/${b.dataset.toggle}`, { method: 'PATCH', json: { is_active: !active } }); toast(active ? 'Member deactivated.' : 'Member reactivated.'); } catch (err) { toast(err.message, 'error'); }
+      renderTeam();
+    }));
+    table.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('Give this member a new one-time password? They are signed out everywhere.')) return;
+      try {
+        const r = await api(`/org/users/${b.dataset.reset}/reset-password`, { method: 'POST' });
+        showCredentials([r]);
+      } catch (err) { toast(err.message, 'error'); }
+    }));
+  }
+
+  function showCredentials(created) {
+    openDrawer('Share these sign-in details', 'ONE-TIME', `
+      <div class="alert alert-warning">These one-time passwords are shown only now. Share each one privately; the member must choose a new password at first sign-in.</div>
+      <div class="table-wrapper"><table class="data-table">
+        <thead><tr><th>Member</th><th>Email</th><th>One-time password</th></tr></thead>
+        <tbody>${created.map((c) => `<tr><td>${h(c.user.full_name)}</td><td>${h(c.user.email)}</td><td><code>${h(c.temporary_password || '(set by admin)')}</code></td></tr>`).join('')}</tbody>
+      </table></div>
+      <p class="section-desc ws-mt">Sign-in page: <code>${h(window.location.origin)}/ui</code></p>`);
+  }
+
+  function openNewUser() {
+    const owner = ws.me.user.role === 'owner';
+    openDrawer('Add employee', 'TEAM', `
+      <form id="nu-form" class="ws-form">
+        <div class="form-group"><label for="nu-name">Full name</label><input id="nu-name" class="text-input" required minlength="2" maxlength="200"></div>
+        <div class="form-group"><label for="nu-email">Work email</label><input id="nu-email" type="email" class="text-input" required></div>
+        <div class="form-group"><label for="nu-role">Role</label><select id="nu-role" class="select-input">
+          <option value="staff">Staff: works on own tasks and clients</option>
+          <option value="manager">Manager: manages clients, assigns and reviews tasks</option>
+          ${owner ? '<option value="admin">Admin: also manages the team</option><option value="owner">Owner: full control</option>' : ''}
+        </select></div>
+        <p class="section-desc">A one-time password is generated. You will see it once, to share with the employee.</p>
+        <button type="submit" class="btn btn-primary">Add employee</button>
+      </form>`);
+    document.getElementById('nu-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api('/org/users', {
+          method: 'POST',
+          json: { full_name: document.getElementById('nu-name').value, email: document.getElementById('nu-email').value, role: document.getElementById('nu-role').value },
+        });
+        showCredentials([r]);
+        renderTeam();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  }
+
+  function openBulkUsers() {
+    openDrawer('Add many employees', 'TEAM', `
+      <p class="section-desc">One employee per line: <code>Full name, email, role</code>. Role is optional (staff, manager${ws.me.user.role === 'owner' ? ', admin, owner' : ''}).</p>
+      <form id="bulk-form" class="ws-form">
+        <textarea id="bulk-text" class="ask-textarea" rows="10" required placeholder="Ravi Kumar, ravi@firm.in, staff&#10;Meena Iyer, meena@firm.in, manager"></textarea>
+        <button type="submit" class="btn btn-primary">Add all</button>
+      </form>`);
+    document.getElementById('bulk-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const rows = document.getElementById('bulk-text').value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+        const [full_name, email, role] = l.split(',').map((x) => (x || '').trim());
+        return { full_name, email, role: (role || 'staff').toLowerCase() };
+      });
+      try {
+        const r = await api('/org/users/bulk', { method: 'POST', json: rows });
+        showCredentials(r.created);
+        if (r.errors.length) toast(`${r.errors.length} rows skipped: ${r.errors.map((x) => `${x.email}: ${x.error}`).join('; ')}`, 'error');
+        renderTeam();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  }
+
+  // --------------------------------------------------------------- activity
+
+  async function renderActivity() {
+    const kind = document.getElementById('activity-filter-kind').value;
+    const items = await api(`/activity?limit=200${kind ? `&kind=${encodeURIComponent(kind)}` : ''}`);
+    document.getElementById('activity-scope').textContent = can('view_all_activity')
+      ? 'Everything your firm did: sign-ins, tool runs, client and task changes. Invoice contents are never stored.'
+      : 'Your own activity. Managers see the whole firm.';
+    document.getElementById('activity-list').innerHTML = feed(items);
+  }
+
+  // ------------------------------------------------------------------- boot
+
+  function bindWorkspace() {
+    document.getElementById('btn-new-task').addEventListener('click', () => openNewTask(null));
+    document.getElementById('btn-generate-tasks').addEventListener('click', openGenerate);
+    ['task-filter-assignee', 'task-filter-status', 'task-filter-overdue'].forEach((id) =>
+      document.getElementById(id).addEventListener('change', () => renderTasks().catch((e) => toast(e.message, 'error'))));
+    let searchTimer;
+    document.getElementById('client-search').addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => renderClients().catch((e) => toast(e.message, 'error')), 250);
+    });
+    document.getElementById('client-filter-assigned').addEventListener('change', () => renderClients());
+    document.getElementById('btn-new-client').addEventListener('click', openNewClient);
+    const input = document.getElementById('input-import-clients');
+    document.getElementById('btn-import-clients').addEventListener('click', () => input.click());
+    input.addEventListener('change', () => { if (input.files[0]) importClients(input.files[0]); input.value = ''; });
+    document.getElementById('btn-new-user').addEventListener('click', openNewUser);
+    document.getElementById('btn-bulk-users').addEventListener('click', openBulkUsers);
+    document.getElementById('activity-filter-kind').addEventListener('change', () => renderActivity());
+  }
+
+  async function boot() {
+    bindAuth();
+    bindTabs();
+    bindWorkspace();
+    try { ws.config = await api('/auth/config'); } catch (_) { ws.config = { auth_required: true, allow_signup: true }; }
+    if (!ws.config.allow_signup) document.getElementById('auth-signup-tab').classList.add('hidden');
+    if (token()) {
+      await start();
+    } else if (ws.config.auth_required) {
+      showAuth();
+    } else {
+      // Anonymous mode: tools work without an account; offer sign-in for the workspace.
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'header-signin';
+      btn.className = 'btn btn-secondary';
+      btn.textContent = 'Sign in';
+      btn.addEventListener('click', () => showAuth());
+      document.querySelector('.header-status').prepend(btn);
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

@@ -6,6 +6,7 @@
   <title>GST Copilot - Statutory Compliance Engine</title>
   <link rel="icon" type="image/svg+xml" href="/ui/favicon.svg">
   <link rel="stylesheet" href="/ui/app.css">
+  <link rel="stylesheet" href="/ui/workspace.css">
 </head>
 <body>
   <!-- Ambient Motion Graphic Background -->
@@ -20,6 +21,63 @@
   <div id="cursor-glow" class="cursor-glow" aria-hidden="true"></div>
   <div id="custom-cursor-ring" class="cursor-ring" aria-hidden="true"></div>
   <div id="custom-cursor-dot" class="cursor-dot" aria-hidden="true"></div>
+
+  <!-- ==================== SIGN IN / FIRM SIGN-UP (M7) ==================== -->
+  <div id="auth-screen" class="auth-screen hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="auth-card panel-card">
+      <div class="brand auth-brand">
+        <svg class="brand-icon" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="32" height="32" rx="8" fill="#1e293b"/>
+          <path d="M16 5L7 9v8c0 6.075 3.84 11.41 9 12.8 5.16-1.39 9-6.725 9-12.8V9l-9-4z" fill="#0f172a" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M11 16l3.5 3.5 7-7" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <h1 class="brand-title" id="auth-title">GST Copilot for Firms</h1>
+          <p class="brand-tagline">One workspace for your whole tax team</p>
+        </div>
+      </div>
+      <div class="auth-switch" role="tablist">
+        <button type="button" class="auth-switch-btn active" data-auth-mode="login">Sign in</button>
+        <button type="button" class="auth-switch-btn" data-auth-mode="signup" id="auth-signup-tab">Create firm account</button>
+      </div>
+      <form id="login-form" class="auth-form">
+        <div class="form-group">
+          <label for="login-email">Work email</label>
+          <input type="email" id="login-email" class="text-input" autocomplete="username" required>
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" class="text-input" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn btn-primary auth-submit">Sign in</button>
+      </form>
+      <form id="signup-form" class="auth-form hidden">
+        <div class="form-group">
+          <label for="signup-firm">Firm name</label>
+          <input type="text" id="signup-firm" class="text-input" placeholder="e.g. Sharma &amp; Associates" required minlength="2" maxlength="200">
+        </div>
+        <div class="form-group">
+          <label for="signup-firm-gstin">Firm GSTIN (optional)</label>
+          <input type="text" id="signup-firm-gstin" class="text-input" maxlength="15">
+        </div>
+        <div class="form-group">
+          <label for="signup-name">Your full name</label>
+          <input type="text" id="signup-name" class="text-input" required minlength="2" maxlength="200">
+        </div>
+        <div class="form-group">
+          <label for="signup-email">Work email</label>
+          <input type="email" id="signup-email" class="text-input" autocomplete="username" required>
+        </div>
+        <div class="form-group">
+          <label for="signup-password">Password (10+ characters, letters and numbers)</label>
+          <input type="password" id="signup-password" class="text-input" autocomplete="new-password" required minlength="10">
+        </div>
+        <button type="submit" class="btn btn-primary auth-submit">Create firm and sign in</button>
+      </form>
+      <div id="auth-error" class="alert alert-error hidden" role="alert"></div>
+      <p class="auth-footnote">Information, not tax advice. Your firm's data is visible only to members of your firm.</p>
+    </div>
+  </div>
 
   <div class="app-layout">
     <!-- Header -->
@@ -37,6 +95,27 @@
           </div>
         </div>
         <div class="header-status">
+          <div class="client-context hidden" id="client-context">
+            <label for="client-context-select">Working for</label>
+            <select id="client-context-select" class="select-input">
+              <option value="">No client selected</option>
+            </select>
+          </div>
+          <div class="user-menu hidden" id="user-menu">
+            <button type="button" class="user-menu-btn" id="user-menu-btn" aria-haspopup="true" aria-expanded="false">
+              <span class="avatar" id="user-avatar">--</span>
+              <span class="user-menu-text">
+                <span class="user-name" id="user-name"></span>
+                <span class="user-firm" id="user-firm"></span>
+              </span>
+            </button>
+            <div class="user-dropdown hidden" id="user-dropdown" role="menu">
+              <div class="user-dropdown-meta" id="user-dropdown-meta"></div>
+              <button type="button" role="menuitem" id="btn-change-password">Change password</button>
+              <button type="button" role="menuitem" id="btn-logout-all">Sign out on all devices</button>
+              <button type="button" role="menuitem" id="btn-logout">Sign out</button>
+            </div>
+          </div>
           <div class="status-indicator" id="system-status">
             <span class="status-dot status-unknown" id="status-dot"></span>
             <span class="status-label" id="status-label">Checking system...</span>
@@ -63,6 +142,26 @@
 
     <!-- Navigation Tabs -->
     <nav class="app-nav" role="tablist">
+      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-dashboard">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="4" rx="1"/>
+          <rect x="11" y="9" width="6" height="8" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/>
+        </svg>
+        <span>Dashboard</span>
+      </button>
+      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-tasks">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <path d="M8 5h9M8 10h9M8 15h9" stroke-linecap="round"/>
+          <path d="M3 5l1 1 2-2M3 10l1 1 2-2M3 15l1 1 2-2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Tasks</span>
+      </button>
+      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-clients">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <path d="M3 17V6l7-3 7 3v11M7 17v-5h6v5M3 17h14" stroke-linejoin="round"/>
+        </svg>
+        <span>Clients</span>
+      </button>
       <button class="nav-tab active" role="tab" aria-selected="true" data-tab="tab-ask">
         <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
           <circle cx="8.5" cy="8.5" r="5.5"/>
@@ -83,10 +182,141 @@
         </svg>
         <span>Check Invoice</span>
       </button>
+      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-team" id="nav-team">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <circle cx="7.5" cy="7" r="3"/><path d="M2 17c0-3 2.5-5 5.5-5s5.5 2 5.5 5" stroke-linecap="round"/>
+          <circle cx="14.5" cy="7.5" r="2.25"/><path d="M14 12c2.5 0 4 1.7 4 4.5" stroke-linecap="round"/>
+        </svg>
+        <span>Team</span>
+      </button>
+      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-activity">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <path d="M2 10h4l2-6 4 12 2-6h4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Activity</span>
+      </button>
     </nav>
 
     <!-- Main Content Area -->
     <main class="app-content">
+
+      <!-- ==================== WORKSPACE: DASHBOARD (M7) ==================== -->
+      <section id="tab-dashboard" class="tab-pane" role="tabpanel">
+        <div id="dash-cards" class="ws-stat-grid"></div>
+        <div class="ws-two-col">
+          <div class="panel-card">
+            <div class="ws-card-head">
+              <h3 class="panel-subtitle">My open tasks</h3>
+              <button type="button" class="text-link" data-goto="tab-tasks">View all tasks</button>
+            </div>
+            <div id="dash-my-tasks"></div>
+          </div>
+          <div class="panel-card">
+            <h3 class="panel-subtitle">Recent activity</h3>
+            <div id="dash-activity" class="ws-feed"></div>
+          </div>
+        </div>
+        <div class="panel-card ws-section hidden" id="dash-team-card">
+          <h3 class="panel-subtitle">Team workload</h3>
+          <div class="table-wrapper"><table class="data-table" id="dash-team"></table></div>
+        </div>
+      </section>
+
+      <!-- ==================== WORKSPACE: TASKS (M7) ==================== -->
+      <section id="tab-tasks" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="table-header-controls">
+            <h3 class="panel-subtitle">Compliance tasks</h3>
+            <div class="table-filters">
+              <select id="task-filter-assignee" class="select-input">
+                <option value="me">Assigned to me</option>
+                <option value="">Everyone</option>
+                <option value="none">Unassigned</option>
+              </select>
+              <select id="task-filter-status" class="select-input">
+                <option value="todo,in_progress,review">Open</option>
+                <option value="todo">To do</option>
+                <option value="in_progress">In progress</option>
+                <option value="review">In review</option>
+                <option value="done">Done</option>
+                <option value="">All</option>
+              </select>
+              <label class="ws-check"><input type="checkbox" id="task-filter-overdue"> Overdue only</label>
+              <button type="button" class="btn btn-secondary" id="btn-new-task">New task</button>
+              <button type="button" class="btn btn-primary mgr-only hidden" id="btn-generate-tasks">Generate return calendar</button>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table" id="tasks-table"></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== WORKSPACE: CLIENTS (M7) ==================== -->
+      <section id="tab-clients" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="table-header-controls">
+            <h3 class="panel-subtitle">Client portfolio</h3>
+            <div class="table-filters">
+              <input type="text" id="client-search" class="search-input" placeholder="Search name or GSTIN...">
+              <select id="client-filter-assigned" class="select-input">
+                <option value="">All clients</option>
+                <option value="me">My clients</option>
+                <option value="none">Unassigned</option>
+              </select>
+              <button type="button" class="btn btn-secondary mgr-only hidden" id="btn-import-clients">Import CSV</button>
+              <input type="file" id="input-import-clients" accept=".csv" class="visually-hidden">
+              <button type="button" class="btn btn-primary mgr-only hidden" id="btn-new-client">Add client</button>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table" id="clients-table"></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== WORKSPACE: TEAM (M7) ==================== -->
+      <section id="tab-team" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="table-header-controls">
+            <div>
+              <h3 class="panel-subtitle">Team members</h3>
+              <p class="section-desc" id="team-seats"></p>
+            </div>
+            <div class="table-filters admin-only hidden">
+              <button type="button" class="btn btn-secondary" id="btn-bulk-users">Add many</button>
+              <button type="button" class="btn btn-primary" id="btn-new-user">Add employee</button>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table" id="team-table"></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== WORKSPACE: ACTIVITY (M7) ==================== -->
+      <section id="tab-activity" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="table-header-controls">
+            <div>
+              <h3 class="panel-subtitle">Activity trail</h3>
+              <p class="section-desc" id="activity-scope"></p>
+            </div>
+            <div class="table-filters">
+              <select id="activity-filter-kind" class="select-input">
+                <option value="">Everything</option>
+                <option value="ask">Law questions</option>
+                <option value="reconcile">Reconciliations</option>
+                <option value="invoice">Invoice checks</option>
+                <option value="task">Tasks</option>
+                <option value="client">Clients</option>
+                <option value="user">Team and sign-ins</option>
+              </select>
+            </div>
+          </div>
+          <div id="activity-list" class="ws-feed"></div>
+        </div>
+      </section>
 
       <!-- ==================== TAB 1: ASK LAW ==================== -->
       <section id="tab-ask" class="tab-pane active" role="tabpanel">
@@ -410,6 +640,7 @@
 
   </div>
 
+  <script src="/ui/workspace.js"></script>
   <script src="/ui/app.js"></script>
 </body>
 </html>

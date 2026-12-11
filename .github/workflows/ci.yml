@@ -63,6 +63,11 @@ jobs:
         run: alembic upgrade head
       - name: Integration tests (real Postgres + pgvector)
         run: pytest -q -m integration
+      - name: Firm workspace tests on Postgres (M7)
+        run: |
+          PGPASSWORD=gst psql -h localhost -U gst -d gst_copilot -c "CREATE DATABASE ws_test"
+          WORKSPACE_TEST_DATABASE_URL=postgresql+asyncpg://gst:gst@localhost:5432/ws_test \
+            pytest -q tests/test_workspace.py
       - name: RAG Triad automated evaluation & quality gates
         run: |
           python -m gst_copilot.ingest tests/fixtures/sample_corpus/manifest.csv

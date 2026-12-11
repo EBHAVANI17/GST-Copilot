@@ -35,6 +35,9 @@ async def test_ui_index_served(client: AsyncClient) -> None:
     assert "Reconcile ITC" in text
     assert "Check Invoice" in text
     assert "Strict In-Memory Processing" in text
+    # M7 workspace: sign-in screen and team tabs
+    for marker in ("auth-screen", "tab-dashboard", "tab-tasks", "tab-clients", "tab-team"):
+        assert marker in text
 
 
 async def test_ui_static_assets_served(client: AsyncClient) -> None:
@@ -42,6 +45,8 @@ async def test_ui_static_assets_served(client: AsyncClient) -> None:
         ("favicon.svg", "image/svg+xml"),
         ("app.css", "text/css"),
         ("app.js", "javascript"),
+        ("workspace.js", "javascript"),
+        ("workspace.css", "text/css"),
     ]:
         res = await client.get(f"/ui/{filename}")
         assert res.status_code == 200, f"Failed to fetch {filename}"
@@ -61,7 +66,8 @@ def test_no_emojis_in_frontend_assets() -> None:
         r"\U0001FA70-\U0001FAFF]"  # symbols extended
     )
 
-    for asset in ["index.html", "app.css", "app.js", "favicon.svg"]:
+    assets = ["index.html", "app.css", "app.js", "favicon.svg", "workspace.js", "workspace.css"]
+    for asset in assets:
         path = UI_DIR / asset
         assert path.exists(), f"{asset} does not exist"
         content = path.read_text(encoding="utf-8")

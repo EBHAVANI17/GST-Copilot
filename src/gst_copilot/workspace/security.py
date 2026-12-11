@@ -1,0 +1,111 @@
+"""Passwords and login tokens, with the standard library only.
+
+Passwords: scrypt (memory-hard), random 16-byte salt, stored as
+``scrypt$n$r$p$salt$hash`` so the cost can be raised later without breaking old hashes.
+
+Tokens: ``base64url(payload).base64url(HMAC-SHA256(secret, payload))``. The payload holds
+the user id, organization id, the user's token_version and an expiry. Bumping
+token_version (password change, deactivation, "sign out everywhere") revokes every
+older token without a token store.
+"""
+
+import base64
+import hashlib
+import hmac
+import json
+import secrets
+import time
+from dataclasses import dataclass
+
+from gst_copilot.config import get_settings
+
+_N, _R, _P = 2**14, 8, 1
+MIN_PASSWORD_CHARS = 10
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(password.encode(), salt=salt, n=_N, r=_R, p=_P, dklen=32)
+    return f"scrypt${_N}${_R}${_P}${salt.hex()}${digest.hex()}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        algo, n, r, p, salt_hex, hash_hex = stored.split("$")
+        if algo != "scrypt":
+            return False
+        digest = hashlib.scrypt(
+            password.encode(),
+            salt=bytes.fromhex(salt_hex),
+            n=int(n),
+            r=int(r),
+            p=int(p),
+            dklen=len(hash_hex) // 2,
+        )
+    except (ValueError, TypeError):
+        return False
+    return hmac.compare_digest(digest.hex(), hash_hex)
+
+
+def password_problem(password: str) -> str | None:
+    """A reason the password is too weak, or None."""
+    if len(password) < MIN_PASSWORD_CHARS:
+        return f"Password must have at least {MIN_PASSWORD_CHARS} characters."
+    if len(password) > 200:
+        return "Password must have at most 200 characters."
+    if password.isdigit() or password.isalpha():
+        return "Password must mix letters with numbers or symbols."
+    return None
+
+
+def temporary_password() -> str:
+    """A one-time password an admin hands to a new employee."""
+    return secrets.token_urlsafe(12) + "-1a"
+
+
+def _b64(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def _unb64(text: str) -> bytes:
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def _sign(body: str) -> str:
+    key = get_settings().secret_key.encode()
+    return _b64(hmac.new(key, body.encode(), hashlib.sha256).digest())
+
+
+@dataclass(frozen=True)
+class TokenClaims:
+    user_id: int
+    org_id: int
+    version: int
+    expires_at: int
+
+
+def create_token(user_id: int, org_id: int, version: int, ttl_seconds: int | None = None) -> str:
+    ttl = ttl_seconds if ttl_seconds is not None else get_settings().access_token_ttl_minutes * 60
+    payload = {"sub": user_id, "org": org_id, "ver": version, "exp": int(time.time()) + ttl}
+    body = _b64(json.dumps(payload, separators=(",", ":")).encode())
+    return f"{body}.{_sign(body)}"
+
+
+def decode_token(token: str) -> TokenClaims | None:
+    """The claims of a valid, unexpired token signed with our key; otherwise None."""
+    try:
+        body, signature = token.split(".")
+        if not hmac.compare_digest(signature, _sign(body)):
+            return None
+        data = json.loads(_unb64(body))
+        claims = TokenClaims(
+            user_id=int(data["sub"]),
+            org_id=int(data["org"]),
+            version=int(data["ver"]),
+            expires_at=int(data["exp"]),
+        )
+    except (ValueError, KeyError, TypeError):
+        return None
+    if claims.expires_at < time.time():
+        return None
+    return claims

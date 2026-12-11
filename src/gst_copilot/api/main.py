@@ -19,10 +19,15 @@ from fastapi.staticfiles import StaticFiles
 
 from gst_copilot import __version__
 from gst_copilot.api.ask import router as ask_router
+from gst_copilot.api.auth import router as auth_router
 from gst_copilot.api.check_invoice import router as check_invoice_router
+from gst_copilot.api.clients import router as clients_router
+from gst_copilot.api.dashboard import router as dashboard_router
 from gst_copilot.api.feedback import router as feedback_router
 from gst_copilot.api.health import router as health_router
 from gst_copilot.api.reconcile import router as reconcile_router
+from gst_copilot.api.tasks import router as tasks_router
+from gst_copilot.api.team import router as team_router
 from gst_copilot.api.warmup import warm_up
 from gst_copilot.config import get_settings
 from gst_copilot.db.session import get_engine
@@ -36,6 +41,8 @@ def create_app() -> FastAPI:
     """App factory: tests and production build the app the same way."""
     settings = get_settings()
     configure_logging(settings.log_level)
+    if settings.app_env in ("staging", "production") and settings.secret_key.startswith("dev-"):
+        raise RuntimeError("Set SECRET_KEY to a long random value before running in production.")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -63,6 +70,12 @@ def create_app() -> FastAPI:
     app.include_router(feedback_router)
     app.include_router(reconcile_router)
     app.include_router(check_invoice_router)
+    # M7: multi-user firm workspace (ADR 0030)
+    app.include_router(auth_router)
+    app.include_router(team_router)
+    app.include_router(clients_router)
+    app.include_router(tasks_router)
+    app.include_router(dashboard_router)
 
     if UI_DIR.exists():
         app.mount("/ui", StaticFiles(directory=UI_DIR, html=True), name="ui")

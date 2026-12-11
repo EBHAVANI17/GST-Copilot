@@ -6,6 +6,10 @@ A date-aware GST compliance assistant for small businesses and their accountants
 - **ITC reconciliation:** purchase register vs GSTR-2B, with explained mismatches
 - **Invoice checker:** GSTIN, tax type, rate on date, totals
 - **Return preparation:** a traceable draft GSTR-3B (drafts only; it never files returns)
+- **Firm workspace (multi-user):** each tax firm gets its own workspace with any number of
+  employees (seat limit per firm), roles (owner, admin, manager, staff), a client
+  portfolio, a compliance calendar of GSTR-1/3B/9 tasks with assignment, review and
+  comments, a team workload dashboard and an audit trail of who did what for which client
 
 > Information, not tax advice. Built on public law documents and synthetic transaction data.
 
@@ -21,8 +25,9 @@ A date-aware GST compliance assistant for small businesses and their accountants
 | M4b | Return preparation | ✅ |
 | M5 | Data freshness + safety | ✅ |
 | M6 | Hardening + launch | ✅ |
+| M7 | Multi-user firm workspace: accounts, roles, seats, clients, tasks, audit | ✅ |
 
-Milestone summaries: [M3](docs/milestones/m3.md), [M4](docs/milestones/m4.md), [M5](docs/milestones/m5.md), [M6](docs/milestones/m6.md)
+Milestone summaries: [M3](docs/milestones/m3.md), [M4](docs/milestones/m4.md), [M5](docs/milestones/m5.md), [M6](docs/milestones/m6.md), [M7](docs/milestones/m7.md)
 
 ## Targets (SLOs)
 
@@ -67,8 +72,29 @@ Requirements: Python 3.11+, Docker Desktop, Git.
 
 ```bash
 cp .env.example .env              # Windows PowerShell: copy .env.example .env
+# set SECRET_KEY in .env:  python -c "import secrets; print(secrets.token_urlsafe(48))"
 docker compose up --build         # db, redis, migrations, api, worker
 curl http://localhost:8000/ready  # {"status":"ready", ...}
+```
+
+Open http://localhost:8000/ui and choose **Create firm account**: you become the firm's
+owner. Then:
+
+1. **Team** tab: add employees one by one or many at once; each gets a one-time
+   password to change at first sign-in.
+2. **Clients** tab: add clients or import a CSV
+   (`name,gstin,trade_name,filing_frequency,contact_name,contact_email,contact_phone,assigned_email,notes`).
+3. **Tasks** tab: *Generate return calendar* creates GSTR-1, GSTR-3B and ITC
+   reconciliation tasks for every client, assigned to the client's employee.
+4. Employees pick a client in **Working for**, then use Ask Law, Reconcile ITC and
+   Check Invoice; every run is filed under that client in the activity trail.
+
+For a private deployment set `ALLOW_SIGNUP=false` and create firms yourself:
+
+```bash
+python -m gst_copilot.workspace create-firm "Sharma & Associates" owner@sharma.in "Priya Sharma" --seats 50
+python -m gst_copilot.workspace set-seats sharma-associates 0   # 0 = unlimited
+python -m gst_copilot.workspace list-firms
 ```
 
 Open http://localhost:8000/docs for the interactive API docs.
@@ -190,6 +216,12 @@ src/gst_copilot/
   api/health.py      /health (liveness) and /ready (readiness, waits for warm-up)
   api/ask.py         POST /ask and POST /ask/stream (server-sent events)
   api/feedback.py    POST /feedback
+  api/auth.py        sign-up, sign-in, /auth/me, password change (M7)
+  api/team.py        firm, employees, seats, roles (M7)
+  api/clients.py     client portfolio, CSV import (M7)
+  api/tasks.py       compliance tasks, return calendar, comments (M7)
+  api/dashboard.py   /dashboard and /activity (M7)
+  workspace/         passwords and tokens, role checks, due dates, audit, operator CLI (M7)
   config.py          settings from environment variables
   logging.py         JSON logs with request IDs
   db/                async SQLAlchemy engine, sessions, tables

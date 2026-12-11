@@ -5,6 +5,7 @@ the user still gets the answer (with ask_id = null).
 """
 
 import logging
+from contextvars import ContextVar
 from typing import Protocol
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +16,11 @@ from gst_copilot.rag.service import AskResult
 
 log = logging.getLogger("gst_copilot.observe")
 
+# (org_id, user_id, client_id) of the signed-in caller, set by the /ask routes (M7).
+ask_owner_var: ContextVar[tuple[int | None, int | None, int | None]] = ContextVar(
+    "ask_owner", default=(None, None, None)
+)
+
 
 class AskRecorder(Protocol):
     async def record(
@@ -24,7 +30,11 @@ class AskRecorder(Protocol):
 
 def to_row(question: str, result: AskResult, request_id: str | None) -> AskLog:
     s = get_settings()
+    org_id, user_id, client_id = ask_owner_var.get()
     return AskLog(
+        org_id=org_id,
+        user_id=user_id,
+        client_id=client_id,
         request_id=request_id,
         question=question,
         search_query=result.search_query,
@@ -91,10 +101,13 @@ def get_ask_recorder() -> AskRecorder | None:
     return DbAskRecorder() if get_settings().ask_log_enabled else None
 
 
-async def set_feedback(session: AsyncSession, ask_id: int, rating: int, note: str | None) -> bool:
-    """Record 👍 (+1) or 👎 (-1) on a logged answer. False if the id does not exist."""
+async def set_feedback(
+    session: AsyncSession, ask_id: int, rating: int, note: str | None, org_id: int | None = None
+) -> bool:
+    """Record 👍 (+1) or 👎 (-1) on a logged answer. False if the id does not exist
+    (or, for a signed-in caller, belongs to another firm)."""
     row = await session.get(AskLog, ask_id)
-    if row is None:
+    if row is None or (org_id is not None and row.org_id != org_id):
         return False
     row.feedback = rating
     row.feedback_note = note
