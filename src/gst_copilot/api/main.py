@@ -21,6 +21,7 @@ from gst_copilot import __version__
 from gst_copilot.api.ask import router as ask_router
 from gst_copilot.api.audit import router as audit_router
 from gst_copilot.api.check_invoice import router as check_invoice_router
+from gst_copilot.api.close import router as close_router
 from gst_copilot.api.feedback import router as feedback_router
 from gst_copilot.api.health import router as health_router
 from gst_copilot.api.reconcile import router as reconcile_router
@@ -64,6 +65,7 @@ def create_app() -> FastAPI:
     app.include_router(feedback_router)
     app.include_router(reconcile_router)
     app.include_router(check_invoice_router)
+    app.include_router(close_router)
     app.include_router(audit_router)
 
     if UI_DIR.exists():

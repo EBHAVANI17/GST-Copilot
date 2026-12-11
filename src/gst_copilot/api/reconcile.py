@@ -19,7 +19,7 @@ from gst_copilot.governance.tenant import get_tenant
 from gst_copilot.logging import request_id_var
 from gst_copilot.recon.csvio import parse_invoices
 from gst_copilot.recon.explain import EXPLANATIONS
-from gst_copilot.recon.gstr3b import Table4Row, compile_table4
+from gst_copilot.recon.gstr3b import DraftTable4, Table4Row, compile_table4
 from gst_copilot.recon.matcher import reconcile, results_csv
 from gst_copilot.recon.models import LABELS, Invoice, Source
 
@@ -84,6 +84,35 @@ class ReconcileResponse(BaseModel):
     draft_3b: DraftGSTR3BResponse | None = None
     results: list[InvoiceResult]
     disclaimer: str = "Reconciliation aid, not tax advice. Check results before filing."
+
+
+def _row_response(row: Table4Row) -> Table4RowResponse:
+    return Table4RowResponse(
+        row_key=row.row_key,
+        description=row.description,
+        tax=TaxBreakdownResponse(
+            igst=f"{row.tax.igst:.2f}",
+            cgst=f"{row.tax.cgst:.2f}",
+            sgst=f"{row.tax.sgst:.2f}",
+            cess=f"{row.tax.cess:.2f}",
+            total=f"{row.tax.total:.2f}",
+        ),
+        invoice_count=row.invoice_count,
+        invoice_refs=row.invoice_refs,
+    )
+
+
+def table4_response(t4: DraftTable4) -> DraftGSTR3BResponse:
+    """Table 4 with rupees as text (no float rounding), for /reconcile and /close."""
+    return DraftGSTR3BResponse(
+        a5_all_other_itc=_row_response(t4.a5_all_other_itc),
+        b1_permanent_reversals=_row_response(t4.b1_permanent_reversals),
+        b2_temporary_reversals=_row_response(t4.b2_temporary_reversals),
+        c_net_itc=_row_response(t4.c_net_itc),
+        d1_reclaimed=_row_response(t4.d1_reclaimed),
+        d2_ineligible=_row_response(t4.d2_ineligible),
+        disclaimer=t4.disclaimer,
+    )
 
 
 async def read_upload(upload: UploadFile, source: Source) -> tuple[list[Invoice], str]:
@@ -183,31 +212,7 @@ async def reconcile_endpoint(
         if label in EXPLANATIONS
     }
 
-    def _row_response(row: Table4Row) -> Table4RowResponse:
-        return Table4RowResponse(
-            row_key=row.row_key,
-            description=row.description,
-            tax=TaxBreakdownResponse(
-                igst=f"{row.tax.igst:.2f}",
-                cgst=f"{row.tax.cgst:.2f}",
-                sgst=f"{row.tax.sgst:.2f}",
-                cess=f"{row.tax.cess:.2f}",
-                total=f"{row.tax.total:.2f}",
-            ),
-            invoice_count=row.invoice_count,
-            invoice_refs=row.invoice_refs,
-        )
-
-    t4 = compile_table4(books, twob, results)
-    draft_3b_resp = DraftGSTR3BResponse(
-        a5_all_other_itc=_row_response(t4.a5_all_other_itc),
-        b1_permanent_reversals=_row_response(t4.b1_permanent_reversals),
-        b2_temporary_reversals=_row_response(t4.b2_temporary_reversals),
-        c_net_itc=_row_response(t4.c_net_itc),
-        d1_reclaimed=_row_response(t4.d1_reclaimed),
-        d2_ineligible=_row_response(t4.d2_ineligible),
-        disclaimer=t4.disclaimer,
-    )
+    draft_3b_resp = table4_response(compile_table4(books, twob, results))
 
     return ReconcileResponse(
         tolerance_rupees=f"{tol:.2f}",
