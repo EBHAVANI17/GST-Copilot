@@ -9,7 +9,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from gst_copilot.api.main import create_app
-from gst_copilot.invoice.check import Check, InvoiceIn, check
+from gst_copilot.invoice.check import Check, ExpectedRate, InvoiceIn, check, slabs_on
 from gst_copilot.recon.gstin import check_char
 
 SUPPLIER = "27AAPFU0939F1ZV"  # format example from GST documentation, state 27
@@ -29,10 +29,11 @@ def by_rule(checks: list[Check]) -> dict[str, Check]:
 
 
 def test_a_good_invoice_passes_every_check() -> None:
-    for inv in (INTER, INTRA):
+    base = {"required_fields", "supplier_gstin", "recipient_gstin",
+            "place_of_supply_format", "total", "tax_type", "rate_slab"}  # fmt: skip
+    for inv, extra in ((INTER, set()), (INTRA, {"cgst_equals_sgst"})):
         checks = by_rule(check(inv))
-        assert set(checks) == {"required_fields", "supplier_gstin", "recipient_gstin",
-                               "place_of_supply_format", "total", "tax_type"}  # fmt: skip
+        assert set(checks) == base | extra
         assert all(c.ok for c in checks.values()), checks
 
 
@@ -112,7 +113,7 @@ async def test_api_good_invoice(client: AsyncClient) -> None:
     r = await client.post("/check-invoice", json=BODY)
     assert r.status_code == 200
     body = r.json()
-    assert body["ok"] is True and body["unverified_rules"] == ["tax_type"]
+    assert body["ok"] is True and body["unverified_rules"] == ["tax_type", "rate_slab"]
     assert {c["rule"] for c in body["checks"]} >= {"supplier_gstin", "total", "tax_type"}
     assert "not tax advice" in body["disclaimer"]
 
@@ -137,3 +138,40 @@ async def test_api_reports_each_failure(client: AsyncClient) -> None:
 async def test_api_bad_body_is_422(client: AsyncClient, change: dict[str, object]) -> None:
     r = await client.post("/check-invoice", json={**BODY, **change})
     assert r.status_code == 422
+
+
+# --- M7.1: rate checks -----------------------------------------------------------
+
+
+def test_rate_slab_flags_tax_that_is_no_gst_rate() -> None:
+    odd = replace(INTER, igst=Decimal("150.00"), invoice_total=Decimal("1150.00"))  # 15%
+    c = by_rule(check(odd))["rate_slab"]
+    assert not c.ok and not c.verified
+    assert "15.00%" in c.message and "nearest 12%" in c.message
+
+
+def test_rate_slab_knows_40_percent_only_from_22_september_2025() -> None:
+    forty = replace(INTER, igst=Decimal("400.00"), invoice_total=Decimal("1400.00"))
+    assert by_rule(check(replace(forty, invoice_date=date(2025, 9, 22))))["rate_slab"].ok
+    assert not by_rule(check(replace(forty, invoice_date=date(2025, 9, 21))))["rate_slab"].ok
+    assert Decimal("40") not in slabs_on(date(2024, 1, 1))
+
+
+def test_no_rate_checks_without_tax() -> None:
+    exempt = replace(INTER, igst=ZERO, invoice_total=Decimal("1000.00"))
+    assert "rate_slab" not in by_rule(check(exempt))
+
+
+def test_firm_rate_list_is_checked_exactly() -> None:
+    expected = ExpectedRate(code="8471", rate=Decimal("12"), source="Notif 1/2017-CTR")
+    c = by_rule(check(INTER, expected=expected))["rate_hsn"]  # invoice is at 18%
+    assert not c.ok and c.verified
+    assert "12%" in c.message and "should be 120.00" in c.message and "+60.00" in c.message
+    ok = by_rule(check(INTER, expected=replace(expected, rate=Decimal("18"))))["rate_hsn"]
+    assert ok.ok and "Notif 1/2017-CTR" in ok.message
+
+
+def test_cgst_and_sgst_must_be_equal() -> None:
+    uneven = replace(INTRA, cgst=Decimal("100.00"), sgst=Decimal("80.00"))
+    c = by_rule(check(uneven))["cgst_equals_sgst"]
+    assert not c.ok and "differ" in c.message

@@ -127,3 +127,7 @@
   .client-context label, .user-menu-text { display: none; }
   .drawer-body .form-grid { grid-template-columns: 1fr; }
 }
+
+/* ---- M7.1 ---- */
+.alert-success { background: var(--success-light); color: var(--success); border: 1px solid var(--success); }
+.auth-forgot { align-self: center; font-size: 0.8125rem; }

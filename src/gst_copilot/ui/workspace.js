@@ -153,13 +153,60 @@
 
   function setAuthMode(mode) {
     document.querySelectorAll('.auth-switch-btn').forEach((b) => b.classList.toggle('active', b.dataset.authMode === mode));
-    document.getElementById('login-form').classList.toggle('hidden', mode !== 'login');
-    document.getElementById('signup-form').classList.toggle('hidden', mode !== 'signup');
+    document.querySelector('.auth-switch').classList.toggle('hidden', mode === 'setpw' || mode === 'forgot');
+    ['login', 'signup', 'forgot', 'setpw'].forEach((m) =>
+      document.getElementById(`${m}-form`).classList.toggle('hidden', mode !== m));
     document.getElementById('auth-error').classList.add('hidden');
+    document.getElementById('auth-info').classList.add('hidden');
+  }
+
+  function authInfo(message) {
+    const el = document.getElementById('auth-info');
+    el.textContent = message;
+    el.classList.remove('hidden');
   }
 
   function bindAuth() {
     document.querySelectorAll('.auth-switch-btn').forEach((b) => b.addEventListener('click', () => setAuthMode(b.dataset.authMode)));
+    document.getElementById('auth-forgot-link').addEventListener('click', () => setAuthMode('forgot'));
+    document.querySelectorAll('[data-auth-back]').forEach((b) => b.addEventListener('click', () => setAuthMode('login')));
+
+    document.getElementById('forgot-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button[type=submit]');
+      btn.disabled = true;
+      try {
+        await api('/auth/forgot', { method: 'POST', json: { email: document.getElementById('forgot-email').value } });
+        setAuthMode('login');
+        authInfo('If that email has an account, a link to choose a new password is on its way. It works for a short time, once.');
+      } catch (err) {
+        showAuth(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('setpw-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button[type=submit]');
+      btn.disabled = true;
+      try {
+        const data = await api('/auth/set-password', {
+          method: 'POST',
+          json: { token: ws.setpwToken, new_password: document.getElementById('setpw-password').value },
+        });
+        ws.setpwToken = null;
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+        localStorage.setItem(TOKEN_KEY, data.token);
+        setAuthMode('login');
+        await start();
+        toast('Password set. Welcome!');
+      } catch (err) {
+        showAuth(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
 
     document.getElementById('login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -220,6 +267,13 @@
       signOut();
     });
     document.getElementById('btn-change-password').addEventListener('click', () => openPasswordDrawer(false));
+    document.getElementById('btn-reminders').addEventListener('click', async () => {
+      try {
+        ws.me.user = await api('/auth/me', { method: 'PATCH', json: { email_reminders: !ws.me.user.email_reminders } });
+        renderReminderToggle();
+        toast(ws.me.user.email_reminders ? 'You will get a daily email about due tasks.' : 'Daily due-date email turned off.');
+      } catch (err) { toast(err.message, 'error'); }
+    });
 
     document.getElementById('client-context-select').addEventListener('change', (e) => {
       if (e.target.value) localStorage.setItem(CLIENT_KEY, e.target.value);
@@ -227,6 +281,12 @@
       const c = ws.clients.find((x) => String(x.id) === e.target.value);
       toast(c ? `Tool results will be filed under ${c.name}.` : 'No client selected for tool results.');
     });
+  }
+
+  function renderReminderToggle() {
+    const btn = document.getElementById('btn-reminders');
+    btn.classList.toggle('hidden', !(ws.config && ws.config.email_enabled));
+    btn.textContent = `Daily due-date email: ${ws.me.user.email_reminders ? 'on' : 'off'}`;
   }
 
   function signOut() {
@@ -284,6 +344,7 @@
     document.getElementById('user-firm').textContent = org.name;
     document.getElementById('user-dropdown-meta').innerHTML =
       `<strong>${h(user.email)}</strong><span>${h(ROLE_LABEL[user.role])} at ${h(org.name)}</span>`;
+    renderReminderToggle();
     const signInBtn = document.getElementById('header-signin');
     if (signInBtn) signInBtn.remove();
 
@@ -330,6 +391,7 @@
         'tab-clients': renderClients,
         'tab-team': renderTeam,
         'tab-activity': renderActivity,
+        'tab-invoice': renderRates,
       };
       const fn = loaders[tab.dataset.tab];
       if (fn) fn().catch((err) => toast(err.message, 'error'));
@@ -724,6 +786,7 @@
           <td>${u.last_login_at ? fmtWhen(u.last_login_at) : '<span class="ws-task-sub">Never</span>'}</td>
           <td>${u.is_active ? (u.must_change_password ? '<span class="badge badge-amber">Invited</span>' : '<span class="badge badge-green">Active</span>') : '<span class="badge badge-gray">Deactivated</span>'}</td>
           ${admin ? `<td class="ws-actions">${u.id === meId ? '' : `
+            ${ws.config.email_enabled && u.is_active ? `<button type="button" class="text-link" data-invite="${u.id}">Email sign-in link</button>` : ''}
             <button type="button" class="text-link" data-reset="${u.id}">Reset password</button>
             <button type="button" class="text-link" data-toggle="${u.id}" data-active="${u.is_active}">${u.is_active ? 'Deactivate' : 'Reactivate'}</button>`}</td>` : ''}
         </tr>`).join('')}</tbody>`;
@@ -737,6 +800,12 @@
       try { await api(`/org/users/${b.dataset.toggle}`, { method: 'PATCH', json: { is_active: !active } }); toast(active ? 'Member deactivated.' : 'Member reactivated.'); } catch (err) { toast(err.message, 'error'); }
       renderTeam();
     }));
+    table.querySelectorAll('[data-invite]').forEach((b) => b.addEventListener('click', async () => {
+      try {
+        await api(`/org/users/${b.dataset.invite}/send-invite`, { method: 'POST' });
+        toast('Sign-in link emailed.');
+      } catch (err) { toast(err.message, 'error'); }
+    }));
     table.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('Give this member a new one-time password? They are signed out everywhere.')) return;
       try {
@@ -747,11 +816,17 @@
   }
 
   function showCredentials(created) {
-    openDrawer('Share these sign-in details', 'ONE-TIME', `
-      <div class="alert alert-warning">These one-time passwords are shown only now. Share each one privately; the member must choose a new password at first sign-in.</div>
+    const anyPassword = created.some((c) => c.temporary_password);
+    openDrawer(anyPassword ? 'Share these sign-in details' : 'Invites sent', anyPassword ? 'ONE-TIME' : 'EMAIL', `
+      ${anyPassword
+        ? '<div class="alert alert-warning">One-time passwords are shown only now. Share each one privately; the member must choose a new password at first sign-in.</div>'
+        : '<div class="alert alert-success">Each member got an email with a link to choose their password.</div>'}
       <div class="table-wrapper"><table class="data-table">
-        <thead><tr><th>Member</th><th>Email</th><th>One-time password</th></tr></thead>
-        <tbody>${created.map((c) => `<tr><td>${h(c.user.full_name)}</td><td>${h(c.user.email)}</td><td><code>${h(c.temporary_password || '(set by admin)')}</code></td></tr>`).join('')}</tbody>
+        <thead><tr><th>Member</th><th>Email</th><th>How they sign in</th></tr></thead>
+        <tbody>${created.map((c) => `<tr><td>${h(c.user.full_name)}</td><td>${h(c.user.email)}</td><td>${
+          c.invite_sent ? 'Invite link emailed'
+            : c.temporary_password ? `One-time password: <code>${h(c.temporary_password)}</code>`
+              : 'Password set by admin'}</td></tr>`).join('')}</tbody>
       </table></div>
       <p class="section-desc ws-mt">Sign-in page: <code>${h(window.location.origin)}/ui</code></p>`);
   }
@@ -767,7 +842,9 @@
           <option value="manager">Manager: manages clients, assigns and reviews tasks</option>
           ${owner ? '<option value="admin">Admin: also manages the team</option><option value="owner">Owner: full control</option>' : ''}
         </select></div>
-        <p class="section-desc">A one-time password is generated. You will see it once, to share with the employee.</p>
+        <p class="section-desc">${ws.config.email_enabled
+          ? 'They get an email with a link to choose their password.'
+          : 'A one-time password is generated. You will see it once, to share with the employee.'}</p>
         <button type="submit" class="btn btn-primary">Add employee</button>
       </form>`);
     document.getElementById('nu-form').addEventListener('submit', async (e) => {
@@ -805,6 +882,66 @@
     });
   }
 
+  // ------------------------------------------------------------- rate list
+
+  async function renderRates() {
+    const q = document.getElementById('rate-search').value.trim();
+    const rates = await api(`/rates${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+    const mgr = can('manage_clients');
+    const table = document.getElementById('rates-table');
+    table.innerHTML = `
+      <thead><tr><th>HSN / SAC</th><th>Description</th><th>Rate</th><th>From</th><th>To</th><th>Source</th>${mgr ? '<th></th>' : ''}</tr></thead>
+      <tbody>${rates.length ? rates.map((r) => `<tr>
+        <td><code>${h(r.code)}</code></td><td>${h(r.description || '')}</td>
+        <td class="font-bold">${h(Number(r.rate))}%</td><td>${fmtDate(r.effective_from)}</td><td>${r.effective_to ? fmtDate(r.effective_to) : 'In force'}</td>
+        <td>${h(r.source || '')}</td>
+        ${mgr ? `<td><button type="button" class="text-link" data-rate-del="${r.id}">Remove</button></td>` : ''}</tr>`).join('')
+        : `<tr><td colspan="7" class="ws-empty">No rates yet.${mgr ? ' Add the codes your clients use, or import a CSV (code, rate, description, effective_from, effective_to, source).' : ''}</td></tr>`}
+      </tbody>`;
+    table.querySelectorAll('[data-rate-del]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('Remove this rate from the list?')) return;
+      try { await api(`/rates/${b.dataset.rateDel}`, { method: 'DELETE' }); renderRates(); } catch (err) { toast(err.message, 'error'); }
+    }));
+  }
+
+  function openNewRate() {
+    openDrawer('Add HSN / SAC rate', 'RATE LIST', `
+      <form id="rate-form" class="ws-form">
+        <div class="form-grid">
+          <div class="form-group"><label for="rf-code">HSN / SAC (2 to 8 digits)</label><input id="rf-code" class="text-input" required maxlength="12"></div>
+          <div class="form-group"><label for="rf-rate">Total GST rate %</label><input id="rf-rate" type="number" class="number-input" required min="0" max="100" step="0.01"></div>
+          <div class="form-group"><label for="rf-from">In force from (optional)</label><input id="rf-from" type="date" class="date-input"></div>
+          <div class="form-group"><label for="rf-to">In force until (optional)</label><input id="rf-to" type="date" class="date-input"></div>
+        </div>
+        <div class="form-group"><label for="rf-desc">Description</label><input id="rf-desc" class="text-input" maxlength="300"></div>
+        <div class="form-group"><label for="rf-source">Source (e.g. notification number)</label><input id="rf-source" class="text-input" maxlength="300"></div>
+        <button type="submit" class="btn btn-primary">Add rate</button>
+      </form>`);
+    document.getElementById('rate-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const val = (id) => document.getElementById(id).value.trim() || null;
+      try {
+        await api('/rates', { method: 'POST', json: {
+          code: val('rf-code'), rate: val('rf-rate'), description: val('rf-desc'),
+          effective_from: val('rf-from'), effective_to: val('rf-to'), source: val('rf-source'),
+        } });
+        closeDrawer();
+        toast('Rate added.');
+        renderRates();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  }
+
+  async function importRates(file) {
+    const form = new FormData();
+    form.append('file', file);
+    try {
+      const r = await api('/rates/import', { method: 'POST', body: form });
+      toast(`${r.created} rates added${r.errors.length ? `, ${r.errors.length} rows skipped (${r.errors.slice(0, 3).map((e) => `line ${e.line}: ${e.error}`).join('; ')})` : ''}.`, r.errors.length ? 'error' : '');
+      renderRates();
+    } catch (err) { toast(err.message, 'error'); }
+  }
+
   // --------------------------------------------------------------- activity
 
   async function renderActivity() {
@@ -836,6 +973,15 @@
     document.getElementById('btn-new-user').addEventListener('click', openNewUser);
     document.getElementById('btn-bulk-users').addEventListener('click', openBulkUsers);
     document.getElementById('activity-filter-kind').addEventListener('change', () => renderActivity());
+    document.getElementById('btn-new-rate').addEventListener('click', openNewRate);
+    const rateInput = document.getElementById('input-import-rates');
+    document.getElementById('btn-import-rates').addEventListener('click', () => rateInput.click());
+    rateInput.addEventListener('change', () => { if (rateInput.files[0]) importRates(rateInput.files[0]); rateInput.value = ''; });
+    let rateTimer;
+    document.getElementById('rate-search').addEventListener('input', () => {
+      clearTimeout(rateTimer);
+      rateTimer = setTimeout(() => renderRates().catch((e) => toast(e.message, 'error')), 250);
+    });
   }
 
   async function boot() {
@@ -844,6 +990,16 @@
     bindWorkspace();
     try { ws.config = await api('/auth/config'); } catch (_) { ws.config = { auth_required: true, allow_signup: true }; }
     if (!ws.config.allow_signup) document.getElementById('auth-signup-tab').classList.add('hidden');
+    document.getElementById('auth-forgot-link').classList.toggle('hidden', !ws.config.email_enabled);
+    const m = window.location.hash.match(/^#setpw=([A-Za-z0-9_\-.]+)$/);
+    if (m) {
+      // An invite or reset link from an email: choose a password first.
+      ws.setpwToken = m[1];
+      localStorage.removeItem(TOKEN_KEY);
+      setAuthMode('setpw');
+      showAuth();
+      return;
+    }
     if (token()) {
       await start();
     } else if (ws.config.auth_required) {

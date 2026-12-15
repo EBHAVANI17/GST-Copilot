@@ -92,6 +92,13 @@ async def list_firms() -> None:
             print(f"{org.slug:30} {org.name:40} seats {used}/{limit}{state}")
 
 
+async def send_reminders() -> None:
+    from gst_copilot.workspace.reminders import send_due_reminders
+
+    async with get_sessionmaker()() as session:
+        print(f"{await send_due_reminders(session)} reminder emails sent")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(prog="python -m gst_copilot.workspace")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -106,6 +113,7 @@ def main() -> None:
     for name in ("deactivate-firm", "activate-firm"):
         sub.add_parser(name).add_argument("slug")
     sub.add_parser("list-firms")
+    sub.add_parser("send-reminders")
     a = p.parse_args()
     if a.cmd == "create-firm":
         asyncio.run(create_firm(a.name, a.owner_email, a.owner_name, a.seats))
@@ -113,6 +121,8 @@ def main() -> None:
         asyncio.run(set_seats(a.slug, a.seats))
     elif a.cmd in ("deactivate-firm", "activate-firm"):
         asyncio.run(set_active(a.slug, a.cmd == "activate-firm"))
+    elif a.cmd == "send-reminders":
+        asyncio.run(send_reminders())
     else:
         asyncio.run(list_firms())
 

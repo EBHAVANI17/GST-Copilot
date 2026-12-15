@@ -7,6 +7,7 @@ change a model, write a new migration (alembic revision --autogenerate).
 """
 
 from datetime import date, datetime
+from decimal import Decimal
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -18,6 +19,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -169,6 +171,7 @@ class User(Base):
     failed_logins: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    email_reminders: Mapped[bool] = mapped_column(Boolean, default=True)  # daily due-date email
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -263,6 +266,27 @@ class Activity(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class RateEntry(Base):
+    """A firm's own HSN/SAC -> GST rate list, used by the invoice rate check (M7.1).
+
+    Kept by each firm rather than shipped with the app: rates change by notification
+    and a wrong built-in rate would be worse than none.
+    """
+
+    __tablename__ = "rate_entries"
+    __table_args__ = (Index("ix_rate_entries_org_code", "org_id", "code"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    code: Mapped[str] = mapped_column(String(8))  # HSN or SAC, 2-8 digits; prefixes match
+    description: Mapped[str | None] = mapped_column(String(300))
+    rate: Mapped[Decimal] = mapped_column(Numeric(5, 2))  # total GST %, e.g. 18.00
+    effective_from: Mapped[date | None] = mapped_column(Date)
+    effective_to: Mapped[date | None] = mapped_column(Date)
+    source: Mapped[str | None] = mapped_column(String(300))  # e.g. notification number
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 # Tables of the workspace, in creation order (used by tests that run on SQLite).
 WORKSPACE_TABLES = [
     Organization.__table__,
@@ -271,4 +295,5 @@ WORKSPACE_TABLES = [
     ComplianceTask.__table__,
     TaskComment.__table__,
     Activity.__table__,
+    RateEntry.__table__,
 ]

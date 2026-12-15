@@ -14,6 +14,7 @@ class UserOut(BaseModel):
     role: str
     is_active: bool
     must_change_password: bool
+    email_reminders: bool = True
     last_login_at: datetime | None
     created_at: datetime | None
 
@@ -26,6 +27,7 @@ class UserOut(BaseModel):
             role=u.role,
             is_active=u.is_active,
             must_change_password=u.must_change_password,
+            email_reminders=u.email_reminders is not False,
             last_login_at=u.last_login_at,
             created_at=u.created_at,
         )

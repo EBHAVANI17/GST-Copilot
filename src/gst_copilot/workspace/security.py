@@ -84,20 +84,36 @@ class TokenClaims:
     expires_at: int
 
 
-def create_token(user_id: int, org_id: int, version: int, ttl_seconds: int | None = None) -> str:
+def create_token(
+    user_id: int,
+    org_id: int,
+    version: int,
+    ttl_seconds: int | None = None,
+    purpose: str = "access",
+) -> str:
+    """A signed token. purpose "access" signs a user in; "setpw" only lets them set a
+    password once (invite and reset links). Each is refused where the other is expected."""
     ttl = ttl_seconds if ttl_seconds is not None else get_settings().access_token_ttl_minutes * 60
-    payload = {"sub": user_id, "org": org_id, "ver": version, "exp": int(time.time()) + ttl}
+    payload = {
+        "sub": user_id,
+        "org": org_id,
+        "ver": version,
+        "exp": int(time.time()) + ttl,
+        "pur": purpose,
+    }
     body = _b64(json.dumps(payload, separators=(",", ":")).encode())
     return f"{body}.{_sign(body)}"
 
 
-def decode_token(token: str) -> TokenClaims | None:
-    """The claims of a valid, unexpired token signed with our key; otherwise None."""
+def decode_token(token: str, purpose: str = "access") -> TokenClaims | None:
+    """The claims of a valid, unexpired token for `purpose` signed with our key; else None."""
     try:
         body, signature = token.split(".")
         if not hmac.compare_digest(signature, _sign(body)):
             return None
         data = json.loads(_unb64(body))
+        if data.get("pur", "access") != purpose:
+            return None
         claims = TokenClaims(
             user_id=int(data["sub"]),
             org_id=int(data["org"]),

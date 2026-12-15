@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.config import get_settings
 from gst_copilot.db.session import get_session
-from gst_copilot.invoice.check import InvoiceIn, check
+from gst_copilot.invoice.check import ExpectedRate, InvoiceIn, check
 from gst_copilot.invoice.extract import extract_invoice_from_pdf
 from gst_copilot.workspace.activity import record_activity
 from gst_copilot.workspace.deps import Principal, ToolUser
@@ -66,6 +66,11 @@ class InvoiceRequest(BaseModel):
     cgst: Money = Decimal("0")
     sgst: Money = Decimal("0")
     invoice_total: Money
+    hsn: str | None = Field(
+        default=None,
+        max_length=12,
+        description="HSN/SAC; checked against your firm's rate list when signed in",
+    )
 
 
 class CheckResult(BaseModel):
@@ -80,7 +85,8 @@ class CheckResponse(BaseModel):
     checks: list[CheckResult]
     unverified_rules: list[str]  # rules not yet checked against the law text (ADR 0023)
     disclaimer: str = (
-        "Format and arithmetic checks only, not tax advice. Tax rates are not checked."
+        "Format, arithmetic and rate-plausibility checks, not tax advice. The exact rate "
+        "is checked only against your firm's own HSN/SAC rate list."
     )
     extracted_invoice: dict[str, Any] | None = None
 
@@ -94,7 +100,12 @@ async def check_invoice(
 ) -> CheckResponse:
     inv = InvoiceIn(**body.model_dump())
     tolerance = Decimal(str(get_settings().recon_tolerance_rupees))
-    checks = check(inv, tolerance)
+    expected: ExpectedRate | None = None
+    if principal is not None and inv.hsn:
+        from gst_copilot.workspace.rates import lookup_rate
+
+        expected = await lookup_rate(session, principal.org.id, inv.hsn, inv.invoice_date)
+    checks = check(inv, tolerance, expected)
     failed = [c.rule for c in checks if not c.ok]
     log.info("invoice checked", extra={"fields": {"failed": failed}})
     await _audit(session, principal, client_id, inv.invoice_no, failed)

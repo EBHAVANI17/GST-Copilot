@@ -251,7 +251,7 @@ async def generate_tasks(
     )
     created = skipped = 0
     for c in clients:
-        items = monthly_items(body.year, body.month, c.filing_frequency)
+        items = monthly_items(body.year, body.month, c.filing_frequency, c.state_code)
         if body.include_annual:
             items.append(annual_item(body.year - 1 if body.month >= 4 else body.year - 2))
         for item in items:

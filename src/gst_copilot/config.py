@@ -48,6 +48,23 @@ class Settings(BaseSettings):
     # Wrong passwords allowed per email before login is locked for a while.
     login_max_failures: int = 10
     login_lockout_minutes: int = 15
+    # Where links in emails point, e.g. https://gst.example.in (no trailing slash).
+    app_base_url: str = "http://localhost:8000"
+
+    # --- Email (M7.1): invites, password reset, due-date reminders ---
+    # "none": no email (admins share one-time passwords). "console": print emails to the
+    # log (local dev). "smtp": send through SMTP_* below. "memory": tests only.
+    email_backend: Literal["none", "console", "smtp", "memory"] = "none"
+    email_from: str = "GST Copilot <no-reply@localhost>"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = True
+    invite_link_hours: int = 72
+    reset_link_minutes: int = 60
+    # Daily reminder: tasks due within this many days, plus everything overdue.
+    reminder_days_ahead: int = 3
 
     # --- Embeddings (M1) ---
     # "fastembed" runs a small open model locally on CPU (downloaded on first use).

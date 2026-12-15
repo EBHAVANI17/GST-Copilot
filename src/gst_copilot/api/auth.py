@@ -16,9 +16,11 @@ from gst_copilot.db.session import get_session
 from gst_copilot.recon.gstin import is_valid as gstin_is_valid
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CurrentUser
+from gst_copilot.workspace.mailer import email_enabled, link, reset_body, send_email
 from gst_copilot.workspace.schemas import OrgOut, UserOut
 from gst_copilot.workspace.security import (
     create_token,
+    decode_token,
     hash_password,
     password_problem,
     verify_password,
@@ -120,6 +122,7 @@ class AuthConfig(BaseModel):
     auth_required: bool
     allow_signup: bool
     min_password_chars: int
+    email_enabled: bool  # "Forgot password?" and email invites are available
 
 
 @router.get("/config", response_model=AuthConfig)
@@ -132,6 +135,7 @@ async def auth_config() -> AuthConfig:
         auth_required=s.auth_required,
         allow_signup=s.allow_signup,
         min_password_chars=MIN_PASSWORD_CHARS,
+        email_enabled=email_enabled(),
     )
 
 
@@ -267,3 +271,100 @@ async def logout_all(principal: CurrentUser, session: Session) -> None:
     """Revoke every token of yours, on every device."""
     principal.user.token_version += 1
     await session.commit()
+
+
+class ProfileUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=200)
+    email_reminders: bool | None = None
+
+
+@router.patch("/me", response_model=UserOut)
+async def update_me(body: ProfileUpdate, principal: CurrentUser, session: Session) -> UserOut:
+    """Your name, and whether you get the daily due-date email."""
+    user = principal.user
+    if body.full_name is not None:
+        user.full_name = body.full_name.strip()
+    if body.email_reminders is not None:
+        user.email_reminders = body.email_reminders
+    await session.commit()
+    return UserOut.of(user)
+
+
+class ForgotRequest(BaseModel):
+    email: str = Field(max_length=254)
+
+
+class SetPasswordRequest(BaseModel):
+    token: str = Field(max_length=1000)
+    new_password: str
+
+    _new = field_validator("new_password")(check_password)
+
+
+@router.post("/forgot", status_code=202)
+async def forgot_password(body: ForgotRequest, session: Session) -> dict[str, bool]:
+    """Email a one-time link to choose a new password.
+
+    Always answers 202, whether or not the email has an account (no enumeration).
+    """
+    if not email_enabled():
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Email is not set up on this server. Ask your firm's admin to reset your password.",
+        )
+    email = body.email.strip().lower()
+    user = (await session.execute(select(User).where(User.email == email))).scalar_one_or_none()
+    if user is not None and user.is_active:
+        minutes = get_settings().reset_link_minutes
+        token = create_token(user.id, user.org_id, user.token_version, minutes * 60, "setpw")
+        await send_email(
+            user.email,
+            "Reset your GST Copilot password",
+            reset_body(user.full_name, link(f"/ui/#setpw={token}"), minutes),
+        )
+        add_activity(
+            session,
+            org_id=user.org_id,
+            user_id=user.id,
+            kind="user.forgot",
+            summary=f"{user.full_name} asked for a password reset email",
+        )
+        await session.commit()
+    return {"ok": True}
+
+
+@router.post("/set-password", response_model=SessionOut)
+async def set_password(body: SetPasswordRequest, session: Session) -> SessionOut:
+    """Use an invite or reset link: choose a password and sign in. Each link works once."""
+    invalid = HTTPException(
+        status.HTTP_400_BAD_REQUEST, "This link has expired or was already used."
+    )
+    claims = decode_token(body.token, purpose="setpw")
+    if claims is None:
+        raise invalid
+    user = await session.get(User, claims.user_id)
+    org = await session.get(Organization, claims.org_id)
+    if (
+        user is None
+        or org is None
+        or not user.is_active
+        or not org.is_active
+        or user.org_id != org.id
+        or user.token_version != claims.version
+    ):
+        raise invalid
+    user.password_hash = hash_password(body.new_password)
+    user.token_version += 1  # the link, and every older session, stop working
+    user.must_change_password = False
+    user.failed_logins = 0
+    user.locked_until = None
+    user.last_login_at = datetime.now(UTC)
+    add_activity(
+        session,
+        org_id=org.id,
+        user_id=user.id,
+        kind="user.password",
+        summary=f"{user.full_name} set their password from an email link",
+    )
+    await session.commit()
+    return await _session_out(session, user, org)

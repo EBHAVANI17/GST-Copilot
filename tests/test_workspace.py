@@ -20,8 +20,8 @@ from gst_copilot.config import get_settings
 from gst_copilot.db.models import WORKSPACE_TABLES, Base
 from gst_copilot.db.session import get_session
 from gst_copilot.recon.gstin import check_char
-from gst_copilot.workspace import security
-from gst_copilot.workspace.duedates import annual_item, monthly_items, quarter_of
+from gst_copilot.workspace import mailer, security
+from gst_copilot.workspace.duedates import annual_item, monthly_items, qrmp_3b_day, quarter_of
 
 PASSWORD = "correct-horse-42"
 
@@ -521,3 +521,213 @@ async def test_dashboard_activity_and_tool_audit(client: AsyncClient) -> None:
     assert len(detail["tasks"]) == 3
     checks = (await client.get("/activity?kind=invoice", headers=auth(owner))).json()
     assert len(checks) == 1 and "INV-9" in checks[0]["summary"]
+
+
+# --- M7.1: state due dates, rate list, email ---------------------------------------
+
+
+def test_qrmp_3b_day_depends_on_state() -> None:
+    assert qrmp_3b_day("27") == 22  # Maharashtra
+    assert qrmp_3b_day("07") == 24  # Delhi
+    assert qrmp_3b_day("09") == 24  # Uttar Pradesh
+    assert qrmp_3b_day(None) == 22 and qrmp_3b_day("99") == 22  # unknown: earlier date
+    delhi = {i.kind: i for i in monthly_items(2026, 12, "quarterly", "07")}
+    assert delhi["gstr3b"].due_date == date(2027, 1, 24)
+
+
+def test_purpose_tokens_are_not_interchangeable() -> None:
+    setpw = security.create_token(1, 1, 0, 60, "setpw")
+    assert security.decode_token(setpw) is None  # cannot sign in with an email link
+    assert security.decode_token(setpw, purpose="setpw") is not None
+    assert security.decode_token(security.create_token(1, 1, 0, 60), purpose="setpw") is None
+
+
+async def test_rate_list_and_invoice_rate_check(client: AsyncClient) -> None:
+    owner = await signup(client)
+    _, staff = await add_member(client, owner, "ravi@sharma.in")
+    r = await client.post("/rates", headers=auth(staff), json={"code": "8471", "rate": "18"})
+    assert r.status_code == 403
+    r = await client.post("/rates", headers=auth(owner), json={"code": "84", "rate": "12"})
+    assert r.status_code == 201
+    r = await client.post(
+        "/rates",
+        headers=auth(owner),
+        json={"code": "8471", "rate": "18", "effective_to": "2025-09-21", "source": "Old"},
+    )
+    assert r.status_code == 201
+    csv_text = "code,rate,effective_from,source\n8471,5,2025-09-22,New\n12ab,5,,\n9983,150,,\n"
+    r = await client.post(
+        "/rates/import",
+        headers=auth(owner),
+        files={"file": ("r.csv", io.BytesIO(csv_text.encode()), "text/csv")},
+    )
+    assert r.status_code == 200 and r.json()["created"] == 1
+    assert [e["line"] for e in r.json()["errors"]] == ["3", "4"]
+
+    async def found(code: str, on: str) -> Any:
+        res = await client.get(f"/rates/lookup?code={code}&on={on}", headers=auth(staff))
+        return res.json()
+
+    assert (await found("84713010", "2024-01-01"))["rate"] == "18.00"  # longest prefix
+    assert (await found("84713010", "2026-01-01"))["rate"] == "5.00"  # newer entry
+    assert (await found("8414", "2026-01-01"))["rate"] == "12.00"
+    assert await found("9983", "2026-01-01") is None
+
+    inv = {
+        "invoice_no": "INV-1",
+        "invoice_date": "2026-10-15",
+        "supplier_gstin": GSTIN_A,
+        "recipient_gstin": GSTIN_B,
+        "place_of_supply": "29",
+        "taxable_value": "1000.00",
+        "igst": "180.00",
+        "invoice_total": "1180.00",
+        "hsn": "8471 30 10",
+    }
+    body = (await client.post("/check-invoice", headers=auth(staff), json=inv)).json()
+    rule = {c["rule"]: c for c in body["checks"]}["rate_hsn"]
+    assert not rule["ok"] and "5%" in rule["message"] and "New" in rule["message"]
+    assert body["ok"] is False
+    # Another firm's list is never used
+    other = await signup(client, "Other Firm", "x@other.in")
+    body = (await client.post("/check-invoice", headers=auth(other), json=inv)).json()
+    assert "rate_hsn" not in {c["rule"] for c in body["checks"]}
+    rid = (await client.get("/rates?q=8471", headers=auth(owner))).json()[0]["id"]
+    assert (await client.delete(f"/rates/{rid}", headers=auth(other))).status_code == 404
+    assert (await client.delete(f"/rates/{rid}", headers=auth(owner))).status_code == 204
+
+
+@pytest.fixture
+def outbox(monkeypatch: pytest.MonkeyPatch) -> list[mailer.Mail]:
+    monkeypatch.setattr(get_settings(), "email_backend", "memory")
+    monkeypatch.setattr(get_settings(), "app_base_url", "https://gst.example.in")
+    mailer.OUTBOX.clear()
+    return mailer.OUTBOX
+
+
+def _link_token(body: str) -> str:
+    return body.split("#setpw=")[1].split()[0]
+
+
+async def test_email_invite_sets_password_once(client: AsyncClient, outbox: list[Any]) -> None:
+    owner = await signup(client)
+    assert (await client.get("/auth/config")).json()["email_enabled"] is True
+    r = await client.post(
+        "/org/users",
+        headers=auth(owner),
+        json={"email": "ravi@sharma.in", "full_name": "Ravi Kumar"},
+    )
+    assert r.status_code == 201
+    assert r.json()["invite_sent"] is True and r.json()["temporary_password"] is None
+    mail = outbox[-1]
+    assert mail.to == "ravi@sharma.in" and "Sharma & Co" in mail.subject
+    assert "https://gst.example.in/ui/#setpw=" in mail.body
+    tok = _link_token(mail.body)
+    assert (await client.get("/auth/me", headers=auth(tok))).status_code == 401
+    r = await client.post(
+        "/auth/set-password", json={"token": tok, "new_password": "ravi-pass-123"}
+    )
+    assert r.status_code == 200 and r.json()["user"]["must_change_password"] is False
+    again = await client.post(
+        "/auth/set-password", json={"token": tok, "new_password": "other-pass-1"}
+    )
+    assert again.status_code == 400  # each link works once
+    login = await client.post(
+        "/auth/login", json={"email": "ravi@sharma.in", "password": "ravi-pass-123"}
+    )
+    assert login.status_code == 200
+    # Bulk invites, and re-sending one
+    r = await client.post(
+        "/org/users/bulk",
+        headers=auth(owner),
+        json=[
+            {"email": "a1@sharma.in", "full_name": "A One"},
+            {"email": "a2@sharma.in", "full_name": "A Two", "send_invite": False},
+        ],
+    )
+    created = r.json()["created"]
+    assert [c["invite_sent"] for c in created] == [True, False]
+    assert created[1]["temporary_password"]
+    uid = created[0]["user"]["id"]
+    r = await client.post(f"/org/users/{uid}/send-invite", headers=auth(owner))
+    assert r.status_code == 200 and outbox[-1].to == "a1@sharma.in"
+
+
+async def test_forgot_password(client: AsyncClient, outbox: list[Any]) -> None:
+    await signup(client)
+    r = await client.post("/auth/forgot", json={"email": "nobody@sharma.in"})
+    assert r.status_code == 202 and outbox == []  # same answer, no email
+    r = await client.post("/auth/forgot", json={"email": "Owner@Sharma.in"})
+    assert r.status_code == 202 and len(outbox) == 1
+    tok = _link_token(outbox[0].body)
+    r = await client.post(
+        "/auth/set-password", json={"token": tok, "new_password": "fresh-pass-77"}
+    )
+    assert r.status_code == 200
+    old = await client.post("/auth/login", json={"email": "owner@sharma.in", "password": PASSWORD})
+    assert old.status_code == 401
+
+
+async def test_without_email_setup_admins_share_passwords(client: AsyncClient) -> None:
+    owner = await signup(client)
+    r = await client.post("/auth/forgot", json={"email": "owner@sharma.in"})
+    assert r.status_code == 503
+    r = await client.post(
+        "/org/users",
+        headers=auth(owner),
+        json={"email": "ravi@sharma.in", "full_name": "Ravi Kumar"},
+    )
+    assert r.json()["invite_sent"] is False and r.json()["temporary_password"]
+
+
+async def test_due_reminders(client: AsyncClient, app: FastAPI, outbox: list[Any]) -> None:
+    from gst_copilot.workspace.reminders import send_due_reminders
+
+    owner = await signup(client)
+    r = await client.post(
+        "/org/users",
+        headers=auth(owner),
+        json={"email": "ravi@sharma.in", "full_name": "Ravi Kumar", "send_invite": False},
+    )
+    ravi_id = r.json()["user"]["id"]
+    acme = (
+        await client.post(
+            "/clients",
+            headers=auth(owner),
+            json={"name": "Acme", "gstin": GSTIN_A, "assigned_to": ravi_id},
+        )
+    ).json()
+    today = date.today()
+    for title, days in (("Late one", -2), ("Due soon", 2), ("Far away", 30)):
+        await client.post(
+            "/tasks",
+            headers=auth(owner),
+            json={
+                "client_id": acme["id"],
+                "title": title,
+                "assignee_id": ravi_id,
+                "due_date": str(today + timedelta(days=days)),
+            },
+        )
+    outbox.clear()
+    async for s in app.dependency_overrides[get_session]():
+        assert await send_due_reminders(s, today) == 1
+    mail = outbox[0]
+    assert (
+        mail.to == "ravi@sharma.in"
+        and "2 GST tasks" in mail.subject
+        and "1 overdue" in mail.subject
+    )
+    assert "Late one" in mail.body and "OVERDUE by 2 days" in mail.body and "Due soon" in mail.body
+    assert "Far away" not in mail.body
+    # Opting out stops them
+    login = await client.post(
+        "/auth/login", json={"email": "ravi@sharma.in", "password": r.json()["temporary_password"]}
+    )
+    me = await client.patch(
+        "/auth/me", headers=auth(login.json()["token"]), json={"email_reminders": False}
+    )
+    assert me.json()["email_reminders"] is False
+    outbox.clear()
+    async for s in app.dependency_overrides[get_session]():
+        assert await send_due_reminders(s, today) == 0

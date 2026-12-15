@@ -50,7 +50,26 @@
           <input type="password" id="login-password" class="text-input" autocomplete="current-password" required>
         </div>
         <button type="submit" class="btn btn-primary auth-submit">Sign in</button>
+        <button type="button" class="text-link auth-forgot hidden" id="auth-forgot-link">Forgot password?</button>
       </form>
+      <form id="forgot-form" class="auth-form hidden">
+        <p class="section-desc">Enter your work email. If it has an account, we will email you a link to choose a new password.</p>
+        <div class="form-group">
+          <label for="forgot-email">Work email</label>
+          <input type="email" id="forgot-email" class="text-input" autocomplete="username" required>
+        </div>
+        <button type="submit" class="btn btn-primary auth-submit">Email me a link</button>
+        <button type="button" class="text-link auth-forgot" data-auth-back>Back to sign in</button>
+      </form>
+      <form id="setpw-form" class="auth-form hidden">
+        <p class="section-desc">Choose your password to finish signing in.</p>
+        <div class="form-group">
+          <label for="setpw-password">New password (10+ characters, letters and numbers)</label>
+          <input type="password" id="setpw-password" class="text-input" autocomplete="new-password" required minlength="10">
+        </div>
+        <button type="submit" class="btn btn-primary auth-submit">Set password and sign in</button>
+      </form>
+      <div id="auth-info" class="alert alert-success hidden" role="status"></div>
       <form id="signup-form" class="auth-form hidden">
         <div class="form-group">
           <label for="signup-firm">Firm name</label>
@@ -112,6 +131,7 @@
             <div class="user-dropdown hidden" id="user-dropdown" role="menu">
               <div class="user-dropdown-meta" id="user-dropdown-meta"></div>
               <button type="button" role="menuitem" id="btn-change-password">Change password</button>
+              <button type="button" role="menuitem" id="btn-reminders">Daily due-date email: on</button>
               <button type="button" role="menuitem" id="btn-logout-all">Sign out on all devices</button>
               <button type="button" role="menuitem" id="btn-logout">Sign out</button>
             </div>
@@ -590,7 +610,11 @@
                 <label for="inv-igst">IGST (&#8377;)</label>
                 <input type="number" id="inv-igst" class="number-input" placeholder="0.00" step="0.01" min="0" value="0.00">
               </div>
-              <div class="form-group form-group-span">
+              <div class="form-group">
+                <label for="inv-hsn">HSN / SAC (optional)</label>
+                <input type="text" id="inv-hsn" class="text-input" placeholder="e.g. 8471 or 998314" maxlength="12" inputmode="numeric">
+              </div>
+              <div class="form-group">
                 <label for="inv-total">Total Invoice Value (&#8377;) *</label>
                 <input type="number" id="inv-total" class="number-input font-bold" placeholder="118000.00" step="0.01" min="0" required>
               </div>
@@ -614,6 +638,23 @@
             <div class="rules-list" id="check-rules-list"></div>
             <div class="disclaimer-footer" id="check-disclaimer"></div>
           </div>
+        </div>
+
+        <!-- M7.1: the firm's own HSN/SAC rate list -->
+        <div class="panel-card ws-section ws-only hidden" id="rates-card">
+          <div class="table-header-controls">
+            <div>
+              <h3 class="panel-subtitle">Your firm's HSN / SAC rate list</h3>
+              <p class="section-desc">When an invoice gives an HSN/SAC, its tax is checked exactly against the rate here in force on the invoice date. A shorter code covers longer ones (8471 covers 84713010).</p>
+            </div>
+            <div class="table-filters">
+              <input type="text" id="rate-search" class="search-input" placeholder="Search code or description...">
+              <button type="button" class="btn btn-secondary mgr-only hidden" id="btn-import-rates">Import CSV</button>
+              <input type="file" id="input-import-rates" accept=".csv" class="visually-hidden">
+              <button type="button" class="btn btn-primary mgr-only hidden" id="btn-new-rate">Add rate</button>
+            </div>
+          </div>
+          <div class="table-wrapper"><table class="data-table" id="rates-table"></table></div>
         </div>
       </section>
 

@@ -1189,6 +1189,8 @@ invForm.addEventListener('submit', async (e) => {
     igst: parseFloat(invIgst.value || 0),
     invoice_total: parseFloat(invTotal.value || 0),
   };
+  const hsnEl = document.getElementById('inv-hsn');
+  if (hsnEl && hsnEl.value.trim()) payload.hsn = hsnEl.value.trim();
 
   try {
     const res = await fetch('/check-invoice', {

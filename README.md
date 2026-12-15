@@ -4,7 +4,8 @@ A date-aware GST compliance assistant for small businesses and their accountants
 
 - **Law Q&A:** answers correct for the transaction date, with section-level citations, and refusal when no source supports an answer
 - **ITC reconciliation:** purchase register vs GSTR-2B, with explained mismatches
-- **Invoice checker:** GSTIN, tax type, rate on date, totals
+- **Invoice checker:** GSTIN, tax type, totals, CGST = SGST, tax at a valid GST rate for
+  the date, and the exact rate from your firm's HSN/SAC list
 - **Return preparation:** a traceable draft GSTR-3B (drafts only; it never files returns)
 - **Firm workspace (multi-user):** each tax firm gets its own workspace with any number of
   employees (seat limit per firm), roles (owner, admin, manager, staff), a client
@@ -26,6 +27,7 @@ A date-aware GST compliance assistant for small businesses and their accountants
 | M5 | Data freshness + safety | ✅ |
 | M6 | Hardening + launch | ✅ |
 | M7 | Multi-user firm workspace: accounts, roles, seats, clients, tasks, audit | ✅ |
+| M7.1 | Invoice rate checks + firm HSN/SAC list, state-wise QRMP dates, email invites, password reset, daily reminders | ✅ |
 
 Milestone summaries: [M3](docs/milestones/m3.md), [M4](docs/milestones/m4.md), [M5](docs/milestones/m5.md), [M6](docs/milestones/m6.md), [M7](docs/milestones/m7.md)
 
@@ -88,6 +90,11 @@ owner. Then:
    reconciliation tasks for every client, assigned to the client's employee.
 4. Employees pick a client in **Working for**, then use Ask Law, Reconcile ITC and
    Check Invoice; every run is filed under that client in the activity trail.
+
+To email invite links, "forgot password" links and a daily due-date reminder, set
+`EMAIL_BACKEND=smtp`, the `SMTP_*` settings and `APP_BASE_URL` (see `.env.example`); the
+worker sends reminders every day at 09:01 IST. Managers keep the firm's HSN/SAC rate list
+under **Check Invoice**.
 
 For a private deployment set `ALLOW_SIGNUP=false` and create firms yourself:
 
@@ -221,7 +228,8 @@ src/gst_copilot/
   api/clients.py     client portfolio, CSV import (M7)
   api/tasks.py       compliance tasks, return calendar, comments (M7)
   api/dashboard.py   /dashboard and /activity (M7)
-  workspace/         passwords and tokens, role checks, due dates, audit, operator CLI (M7)
+  api/rates.py       the firm's HSN/SAC rate list (M7.1)
+  workspace/         passwords and tokens, role checks, due dates, audit, email, reminders, CLI (M7)
   config.py          settings from environment variables
   logging.py         JSON logs with request IDs
   db/                async SQLAlchemy engine, sessions, tables

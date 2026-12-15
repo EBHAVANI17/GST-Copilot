@@ -8,13 +8,15 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.api.auth import check_password, normalize_email, seats_used
+from gst_copilot.config import get_settings
 from gst_copilot.db.models import ComplianceTask, User
 from gst_copilot.db.session import get_session
 from gst_copilot.recon.gstin import is_valid as gstin_is_valid
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import ROLE_RANK, Admin, CurrentUser, Owner, Principal
+from gst_copilot.workspace.mailer import email_enabled, invite_body, link, send_email
 from gst_copilot.workspace.schemas import OrgOut, UserOut
-from gst_copilot.workspace.security import hash_password, temporary_password
+from gst_copilot.workspace.security import create_token, hash_password, temporary_password
 
 router = APIRouter(prefix="/org", tags=["team"])
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -45,8 +47,10 @@ class NewUser(BaseModel):
     email: str
     full_name: str = Field(min_length=2, max_length=200)
     role: Role = "staff"
-    # Leave empty: a one-time password is generated and returned once.
+    # Leave empty: with email set up, an invite link is emailed; otherwise a one-time
+    # password is generated and returned once.
     password: str | None = None
+    send_invite: bool = True
 
     _email = field_validator("email")(normalize_email)
 
@@ -59,6 +63,7 @@ class NewUser(BaseModel):
 class CreatedUser(BaseModel):
     user: UserOut
     temporary_password: str | None  # shown once; the user must change it at first sign-in
+    invite_sent: bool = False  # an email with a set-password link went out instead
 
 
 class BulkResult(BaseModel):
@@ -145,6 +150,7 @@ async def _create(session: AsyncSession, principal: Principal, body: NewUser) ->
     if (await session.execute(select(User.id).where(User.email == body.email))).first():
         raise HTTPException(status.HTTP_409_CONFLICT, f"{body.email} already has an account.")
     temp = None if body.password else temporary_password()
+    invite = temp is not None and body.send_invite and email_enabled()
     user = User(
         org_id=principal.org.id,
         email=body.email,
@@ -166,7 +172,41 @@ async def _create(session: AsyncSession, principal: Principal, body: NewUser) ->
         summary=f"{principal.user.full_name} added {user.full_name} as {user.role}",
         details={"new_user_id": user.id},
     )
-    return CreatedUser(user=UserOut.of(user), temporary_password=temp)
+    # With an invite, nobody ever sees the random password: the link sets a new one.
+    return CreatedUser(
+        user=UserOut.of(user), temporary_password=None if invite else temp, invite_sent=invite
+    )
+
+
+async def _send_invite(principal: Principal, user: User) -> bool:
+    hours = get_settings().invite_link_hours
+    token = create_token(user.id, user.org_id, user.token_version, hours * 3600, "setpw")
+    return await send_email(
+        user.email,
+        f"You are invited to {principal.org.name} on GST Copilot",
+        invite_body(
+            user.full_name,
+            principal.org.name,
+            principal.user.full_name,
+            link(f"/ui/#setpw={token}"),
+            hours,
+        ),
+    )
+
+
+async def _deliver(session: AsyncSession, principal: Principal, created: list[CreatedUser]) -> None:
+    """After commit: email the invites. A failed email falls back to a one-time password."""
+    for c in created:
+        if not c.invite_sent:
+            continue
+        user = await session.get(User, c.user.id)
+        if user is None:
+            continue
+        if not await _send_invite(principal, user):
+            temp = temporary_password()
+            user.password_hash = hash_password(temp)
+            c.temporary_password, c.invite_sent = temp, False
+    await session.commit()
 
 
 @router.post("/users", response_model=CreatedUser, status_code=201)
@@ -175,6 +215,7 @@ async def add_user(body: NewUser, principal: Admin, session: Session) -> Created
     await _seat_check(session, principal, 1)
     created = await _create(session, principal, body)
     await session.commit()
+    await _deliver(session, principal, [created])
     return created
 
 
@@ -193,6 +234,7 @@ async def add_users_bulk(body: list[NewUser], principal: Admin, session: Session
         except HTTPException as exc:
             errors.append({"email": row.email, "error": str(exc.detail)})
     await session.commit()
+    await _deliver(session, principal, created)
     return BulkResult(created=created, errors=errors)
 
 
@@ -262,6 +304,27 @@ async def update_user(
         )
     await session.commit()
     return UserOut.of(user)
+
+
+@router.post("/users/{user_id}/send-invite", response_model=CreatedUser)
+async def send_invite(user_id: int, principal: Admin, session: Session) -> CreatedUser:
+    """Email the user a fresh link to set their password (invite again, or reset)."""
+    if not email_enabled():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Email is not set up.")
+    user = await _member(session, principal, user_id)
+    if not user.is_active:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Reactivate the user first.")
+    if not await _send_invite(principal, user):
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The email could not be sent.")
+    add_activity(
+        session,
+        org_id=principal.org.id,
+        user_id=principal.user.id,
+        kind="user.invited",
+        summary=f"{principal.user.full_name} emailed a sign-in link to {user.full_name}",
+    )
+    await session.commit()
+    return CreatedUser(user=UserOut.of(user), temporary_password=None, invite_sent=True)
 
 
 @router.post("/users/{user_id}/reset-password", response_model=CreatedUser)

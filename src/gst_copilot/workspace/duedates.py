@@ -5,8 +5,9 @@ These are the standing statutory dates for regular taxpayers:
 - GSTR-1 (monthly): 11th of the next month (section 37, rule 59)
 - GSTR-1 (quarterly, QRMP): 13th of the month after the quarter
 - GSTR-3B (monthly): 20th of the next month (section 39, rule 61)
-- GSTR-3B (quarterly, QRMP): 22nd of the month after the quarter (24th in some states;
-  22nd is used here as the earlier, safer date)
+- GSTR-3B (quarterly, QRMP): 22nd of the month after the quarter in the states listed in
+  QRMP_22ND_STATES, 24th in every other state and union territory (proviso to rule 61(5),
+  Notification 76/2020-Central Tax). Unknown state: 22nd, the earlier, safer date.
 - GSTR-9 (annual): 31 December after the financial year (section 44)
 
 The government often extends dates by notification. A suggested date is a planning
@@ -30,6 +31,22 @@ class DueItem:
     due_date: date
 
 
+# State codes (the first two digits of a GSTIN) whose quarterly GSTR-3B is due on the
+# 22nd: Chhattisgarh, Madhya Pradesh, Gujarat, Dadra and Nagar Haveli and Daman and Diu
+# (25 and 26), Maharashtra, Karnataka, Goa, Lakshadweep, Kerala, Tamil Nadu, Puducherry,
+# Andaman and Nicobar Islands, Telangana, Andhra Pradesh. Everyone else: the 24th.
+QRMP_22ND_STATES = frozenset(
+    {"22", "23", "24", "25", "26", "27", "29", "30", "31", "32", "33", "34", "35", "36", "37"}
+)
+_KNOWN_STATES = frozenset(f"{n:02d}" for n in range(1, 39)) | {"97"}
+
+
+def qrmp_3b_day(state_code: str | None) -> int:
+    if state_code is None or state_code not in _KNOWN_STATES:
+        return 22
+    return 22 if state_code in QRMP_22ND_STATES else 24
+
+
 def _next_month(year: int, month: int) -> tuple[int, int]:
     return (year + 1, 1) if month == 12 else (year, month + 1)
 
@@ -39,7 +56,9 @@ def quarter_of(month: int) -> int:
     return ((month - 4) % 12) // 3 + 1
 
 
-def monthly_items(year: int, month: int, frequency: str) -> list[DueItem]:
+def monthly_items(
+    year: int, month: int, frequency: str, state_code: str | None = None
+) -> list[DueItem]:
     """Returns due for the tax period `year-month`."""
     ny, nm = _next_month(year, month)
     period = f"{year}-{month:02d}"
@@ -62,7 +81,7 @@ def monthly_items(year: int, month: int, frequency: str) -> list[DueItem]:
                 "gstr3b",
                 qperiod,
                 f"GSTR-3B (QRMP) for Q{q} FY{fy_start}-{(fy_start + 1) % 100:02d}",
-                date(ny, nm, 22),
+                date(ny, nm, qrmp_3b_day(state_code)),
             ),
         ]
     return [
