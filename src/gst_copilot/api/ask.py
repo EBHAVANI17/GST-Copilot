@@ -19,10 +19,12 @@ from gst_copilot.config import get_settings
 from gst_copilot.db.session import get_session
 from gst_copilot.embeddings import Embedder, get_embedder
 from gst_copilot.logging import request_id_var
-from gst_copilot.observe.store import AskRecorder, get_ask_recorder
+from gst_copilot.observe.store import AskRecorder, ask_owner_var, get_ask_recorder
 from gst_copilot.rag.llm import LLMClient, LLMError, get_llm
 from gst_copilot.rag.rerank import Reranker, get_reranker
 from gst_copilot.rag.service import AskResult, Retrieved, Token, ask, ask_stream
+from gst_copilot.workspace.activity import record_activity
+from gst_copilot.workspace.deps import Principal, ToolUser
 
 log = logging.getLogger("gst_copilot.api")
 router = APIRouter(tags=["ask"])
@@ -35,6 +37,9 @@ class AskRequest(BaseModel):
     as_of: date | None = Field(
         default=None,
         description="Filter retrieval to provisions in force on this date (YYYY-MM-DD)",
+    )
+    client_id: int | None = Field(
+        default=None, description="Your firm's client this question is for (signed-in only)"
     )
 
     @field_validator("question")
@@ -90,8 +95,11 @@ async def ask_endpoint(
     llm: Annotated[LLMClient | None, Depends(get_llm)],
     reranker: Annotated[Reranker | None, Depends(get_reranker)],
     recorder: Annotated[AskRecorder | None, Depends(get_ask_recorder)],
+    principal: ToolUser,
 ) -> AskResponse:
     k = body.top_k or get_settings().retrieval_top_k
+    owner = await _owner(session, principal, body.client_id)
+    ask_owner_var.set(owner)
     try:
         result = await ask(body.question, session, embedder, llm, k, reranker, as_of=body.as_of)
     except LLMError as exc:
@@ -102,6 +110,7 @@ async def ask_endpoint(
         if recorder is not None
         else None
     )
+    await _log_activity(session, owner, body.question, result, ask_id)
     return AskResponse(
         ask_id=ask_id,
         mode=result.mode,
@@ -117,6 +126,41 @@ async def ask_endpoint(
         disclaimer=_build_disclaimer(result),
         as_of=result.as_of,
         sub_queries=result.sub_queries,
+    )
+
+
+async def _owner(
+    session: AsyncSession, principal: Principal | None, client_id: int | None
+) -> tuple[int | None, int | None, int | None]:
+    """Who is asking, for ask_logs and the activity trail. Checks the client is theirs."""
+    if principal is None:
+        return (None, None, None)
+    if client_id is not None:
+        from gst_copilot.api.clients import get_client
+
+        await get_client(session, principal, client_id)
+    return (principal.org.id, principal.user.id, client_id)
+
+
+async def _log_activity(
+    session: AsyncSession,
+    owner: tuple[int | None, int | None, int | None],
+    question: str,
+    result: AskResult,
+    ask_id: int | None,
+) -> None:
+    org_id, user_id, client_id = owner
+    if org_id is None:
+        return
+    short = question if len(question) <= 120 else question[:117] + "..."
+    await record_activity(
+        session,
+        org_id=org_id,
+        user_id=user_id,
+        client_id=client_id,
+        kind="ask",
+        summary=f"Asked: {short}",
+        details={"ask_id": ask_id, "mode": result.mode, "refused": result.refused},
     )
 
 
@@ -208,13 +252,16 @@ async def ask_stream_endpoint(
     llm: Annotated[LLMClient | None, Depends(get_llm)],
     reranker: Annotated[Reranker | None, Depends(get_reranker)],
     recorder: Annotated[AskRecorder | None, Depends(get_ask_recorder)],
+    principal: ToolUser,
 ) -> StreamingResponse:
     k = body.top_k or get_settings().retrieval_top_k
+    owner = await _owner(session, principal, body.client_id)
     # The body is sent after the request middleware has finished, so keep the ID now.
     request_id = request_id_var.get()
 
     async def events() -> AsyncIterator[str]:
         token = request_id_var.set(request_id)
+        ask_owner_var.set(owner)
         try:
             async for event in ask_stream(
                 body.question, session, embedder, llm, k, reranker, as_of=body.as_of
@@ -239,6 +286,7 @@ async def ask_stream_endpoint(
                         if recorder is not None
                         else None
                     )
+                    await _log_activity(session, owner, body.question, r, ask_id)
                     yield sse(
                         "done",
                         StreamDone(

@@ -6,6 +6,7 @@
   <title>GST Copilot - Statutory Compliance Engine</title>
   <link rel="icon" type="image/svg+xml" href="/ui/favicon.svg">
   <link rel="stylesheet" href="/ui/app.css">
+  <link rel="stylesheet" href="/ui/workspace.css">
 </head>
 <body>
   <!-- Ambient Motion Graphic Background -->
@@ -20,6 +21,91 @@
   <div id="cursor-glow" class="cursor-glow" aria-hidden="true"></div>
   <div id="custom-cursor-ring" class="cursor-ring" aria-hidden="true"></div>
   <div id="custom-cursor-dot" class="cursor-dot" aria-hidden="true"></div>
+
+  <!-- ==================== SIGN IN / FIRM SIGN-UP (M7) ==================== -->
+  <div id="auth-screen" class="auth-screen hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="auth-card panel-card">
+      <div class="brand auth-brand">
+        <svg class="brand-icon" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="32" height="32" rx="8" fill="#1e293b"/>
+          <path d="M16 5L7 9v8c0 6.075 3.84 11.41 9 12.8 5.16-1.39 9-6.725 9-12.8V9l-9-4z" fill="#0f172a" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M11 16l3.5 3.5 7-7" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <h1 class="brand-title" id="auth-title">GST Copilot for Firms</h1>
+          <p class="brand-tagline">One workspace for your whole tax team</p>
+        </div>
+      </div>
+      <div class="auth-switch" role="tablist">
+        <button type="button" class="auth-switch-btn active" data-auth-mode="login">Sign in</button>
+        <button type="button" class="auth-switch-btn" data-auth-mode="signup" id="auth-signup-tab">Create firm account</button>
+      </div>
+      <form id="login-form" class="auth-form">
+        <div class="form-group">
+          <label for="login-email">Work email</label>
+          <input type="email" id="login-email" class="text-input" autocomplete="username" required>
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" class="text-input" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn btn-primary auth-submit">Sign in</button>
+        <button type="button" class="text-link auth-forgot hidden" id="auth-forgot-link">Forgot password?</button>
+      </form>
+      <form id="mfa-form" class="auth-form hidden">
+        <p class="section-desc">Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
+        <div class="form-group">
+          <label for="mfa-code">Code</label>
+          <input type="text" id="mfa-code" class="text-input" autocomplete="one-time-code" inputmode="numeric" required minlength="6" maxlength="20">
+        </div>
+        <button type="submit" class="btn btn-primary auth-submit">Verify</button>
+        <button type="button" class="text-link auth-forgot" data-auth-back>Back to sign in</button>
+      </form>
+      <form id="forgot-form" class="auth-form hidden">
+        <p class="section-desc">Enter your work email. If it has an account, we will email you a link to choose a new password.</p>
+        <div class="form-group">
+          <label for="forgot-email">Work email</label>
+          <input type="email" id="forgot-email" class="text-input" autocomplete="username" required>
+        </div>
+        <button type="submit" class="btn btn-primary auth-submit">Email me a link</button>
+        <button type="button" class="text-link auth-forgot" data-auth-back>Back to sign in</button>
+      </form>
+      <form id="setpw-form" class="auth-form hidden">
+        <p class="section-desc">Choose your password to finish signing in.</p>
+        <div class="form-group">
+          <label for="setpw-password">New password (10+ characters, letters and numbers)</label>
+          <input type="password" id="setpw-password" class="text-input" autocomplete="new-password" required minlength="10">
+        </div>
+        <button type="submit" class="btn btn-primary auth-submit">Set password and sign in</button>
+      </form>
+      <div id="auth-info" class="alert alert-success hidden" role="status"></div>
+      <form id="signup-form" class="auth-form hidden">
+        <div class="form-group">
+          <label for="signup-firm">Firm name</label>
+          <input type="text" id="signup-firm" class="text-input" placeholder="e.g. Sharma &amp; Associates" required minlength="2" maxlength="200">
+        </div>
+        <div class="form-group">
+          <label for="signup-firm-gstin">Firm GSTIN (optional)</label>
+          <input type="text" id="signup-firm-gstin" class="text-input" maxlength="15">
+        </div>
+        <div class="form-group">
+          <label for="signup-name">Your full name</label>
+          <input type="text" id="signup-name" class="text-input" required minlength="2" maxlength="200">
+        </div>
+        <div class="form-group">
+          <label for="signup-email">Work email</label>
+          <input type="email" id="signup-email" class="text-input" autocomplete="username" required>
+        </div>
+        <div class="form-group">
+          <label for="signup-password">Password (10+ characters, letters and numbers)</label>
+          <input type="password" id="signup-password" class="text-input" autocomplete="new-password" required minlength="10">
+        </div>
+        <button type="submit" class="btn btn-primary auth-submit">Create firm and sign in</button>
+      </form>
+      <div id="auth-error" class="alert alert-error hidden" role="alert"></div>
+      <p class="auth-footnote">Information, not tax advice. Your firm's data is visible only to members of your firm.</p>
+    </div>
+  </div>
 
   <div class="app-layout">
     <!-- Header -->
@@ -37,6 +123,29 @@
           </div>
         </div>
         <div class="header-status">
+          <div class="client-context hidden" id="client-context">
+            <label for="client-context-select">Working for</label>
+            <select id="client-context-select" class="select-input">
+              <option value="">No client selected</option>
+            </select>
+          </div>
+          <div class="user-menu hidden" id="user-menu">
+            <button type="button" class="user-menu-btn" id="user-menu-btn" aria-haspopup="true" aria-expanded="false">
+              <span class="avatar" id="user-avatar">--</span>
+              <span class="user-menu-text">
+                <span class="user-name" id="user-name"></span>
+                <span class="user-firm" id="user-firm"></span>
+              </span>
+            </button>
+            <div class="user-dropdown hidden" id="user-dropdown" role="menu">
+              <div class="user-dropdown-meta" id="user-dropdown-meta"></div>
+              <button type="button" role="menuitem" id="btn-change-password">Change password</button>
+              <button type="button" role="menuitem" id="btn-two-factor">Two-factor sign-in</button>
+              <button type="button" role="menuitem" id="btn-reminders">Daily due-date email: on</button>
+              <button type="button" role="menuitem" id="btn-logout-all">Sign out on all devices</button>
+              <button type="button" role="menuitem" id="btn-logout">Sign out</button>
+            </div>
+          </div>
           <div class="status-indicator" id="system-status">
             <span class="status-dot status-unknown" id="status-dot"></span>
             <span class="status-label" id="status-label">Checking system...</span>
@@ -63,6 +172,32 @@
 
     <!-- Navigation Tabs -->
     <nav class="app-nav" role="tablist">
+      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-dashboard">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="4" rx="1"/>
+          <rect x="11" y="9" width="6" height="8" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/>
+        </svg>
+        <span>Dashboard</span>
+      </button>
+      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-tasks">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <path d="M8 5h9M8 10h9M8 15h9" stroke-linecap="round"/>
+          <path d="M3 5l1 1 2-2M3 10l1 1 2-2M3 15l1 1 2-2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Tasks</span>
+      </button>
+      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-clients">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <path d="M3 17V6l7-3 7 3v11M7 17v-5h6v5M3 17h14" stroke-linejoin="round"/>
+        </svg>
+        <span>Clients</span>
+      </button>
+      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-notices">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <path d="M3 5l7 5 7-5M3 5h14v10H3z" stroke-linejoin="round"/>
+        </svg>
+        <span>Notices</span>
+      </button>
       <button class="nav-tab active" role="tab" aria-selected="true" data-tab="tab-ask">
         <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
           <circle cx="8.5" cy="8.5" r="5.5"/>
@@ -76,6 +211,12 @@
         </svg>
         <span>Reconcile ITC</span>
       </button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-returns">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <path d="M5 2h7l4 4v12H5zM12 2v4h4M8 10h5M8 14h5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Draft Returns</span>
+      </button>
       <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-invoice">
         <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
           <path d="M10 2L3 5v6c0 4.5 3 8.5 7 9.5 4-1 7-5 7-9.5V5l-7-3z"/>
@@ -83,10 +224,222 @@
         </svg>
         <span>Check Invoice</span>
       </button>
+      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-team" id="nav-team">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <circle cx="7.5" cy="7" r="3"/><path d="M2 17c0-3 2.5-5 5.5-5s5.5 2 5.5 5" stroke-linecap="round"/>
+          <circle cx="14.5" cy="7.5" r="2.25"/><path d="M14 12c2.5 0 4 1.7 4 4.5" stroke-linecap="round"/>
+        </svg>
+        <span>Team</span>
+      </button>
+      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-activity">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <path d="M2 10h4l2-6 4 12 2-6h4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Activity</span>
+      </button>
+      <button class="nav-tab hidden" role="tab" aria-selected="false" data-tab="tab-platform" id="nav-platform">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <path d="M3 5h14v4H3zM3 11h14v4H3z" stroke-linejoin="round"/>
+          <path d="M6 7h.01M6 13h.01" stroke-linecap="round"/>
+        </svg>
+        <span>Platform</span>
+      </button>
     </nav>
 
     <!-- Main Content Area -->
     <main class="app-content">
+
+      <!-- ==================== WORKSPACE: DASHBOARD (M7) ==================== -->
+      <section id="tab-dashboard" class="tab-pane" role="tabpanel">
+        <div id="dash-cards" class="ws-stat-grid"></div>
+        <div class="ws-two-col">
+          <div class="panel-card">
+            <div class="ws-card-head">
+              <h3 class="panel-subtitle">My open tasks</h3>
+              <button type="button" class="text-link" data-goto="tab-tasks">View all tasks</button>
+            </div>
+            <div id="dash-my-tasks"></div>
+          </div>
+          <div class="panel-card">
+            <h3 class="panel-subtitle">Recent activity</h3>
+            <div id="dash-activity" class="ws-feed"></div>
+          </div>
+        </div>
+        <div class="panel-card ws-section hidden" id="dash-team-card">
+          <h3 class="panel-subtitle">Team workload</h3>
+          <div class="table-wrapper"><table class="data-table" id="dash-team"></table></div>
+        </div>
+      </section>
+
+      <!-- ==================== WORKSPACE: TASKS (M7) ==================== -->
+      <section id="tab-tasks" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="table-header-controls">
+            <h3 class="panel-subtitle">Compliance tasks</h3>
+            <div class="table-filters">
+              <select id="task-filter-assignee" class="select-input">
+                <option value="me">Assigned to me</option>
+                <option value="">Everyone</option>
+                <option value="none">Unassigned</option>
+              </select>
+              <select id="task-filter-status" class="select-input">
+                <option value="todo,in_progress,review">Open</option>
+                <option value="todo">To do</option>
+                <option value="in_progress">In progress</option>
+                <option value="review">In review</option>
+                <option value="done">Done</option>
+                <option value="">All</option>
+              </select>
+              <label class="ws-check"><input type="checkbox" id="task-filter-overdue"> Overdue only</label>
+              <button type="button" class="btn btn-secondary" id="btn-new-task">New task</button>
+              <button type="button" class="btn btn-primary mgr-only hidden" id="btn-generate-tasks">Generate return calendar</button>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table" id="tasks-table"></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== WORKSPACE: NOTICES (M13) ==================== -->
+      <section id="tab-notices" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="table-header-controls">
+            <div>
+              <h3 class="panel-subtitle">Notice desk</h3>
+              <p class="section-desc">Upload a department notice: the form, reference, period, provisions and reply date are read for you, a reply task is opened, and a first reply draft cites the law.</p>
+            </div>
+            <div class="table-filters">
+              <select id="notice-filter-status" class="select-input">
+                <option value="open_only">Open and hearing</option>
+                <option value="open">Open</option>
+                <option value="hearing">Hearing</option>
+                <option value="replied">Replied</option>
+                <option value="closed">Closed</option>
+                <option value="">All</option>
+              </select>
+              <button type="button" class="btn btn-primary" id="btn-new-notice">Add notice</button>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table" id="notices-table"></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== WORKSPACE: CLIENTS (M7) ==================== -->
+      <section id="tab-clients" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="table-header-controls">
+            <h3 class="panel-subtitle">Client portfolio</h3>
+            <div class="table-filters">
+              <input type="text" id="client-search" class="search-input" placeholder="Search name or GSTIN...">
+              <select id="client-filter-assigned" class="select-input">
+                <option value="">All clients</option>
+                <option value="me">My clients</option>
+                <option value="none">Unassigned</option>
+              </select>
+              <button type="button" class="btn btn-secondary mgr-only hidden" id="btn-import-clients">Import CSV</button>
+              <input type="file" id="input-import-clients" accept=".csv" class="visually-hidden">
+              <button type="button" class="btn btn-primary mgr-only hidden" id="btn-new-client">Add client</button>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table" id="clients-table"></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== WORKSPACE: TEAM (M7) ==================== -->
+      <section id="tab-team" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="table-header-controls">
+            <div>
+              <h3 class="panel-subtitle">Team members</h3>
+              <p class="section-desc" id="team-seats"></p>
+              <div class="ws-scope hidden" id="team-scope">
+                <label for="team-scope-select">Staff can see</label>
+                <select id="team-scope-select" class="select-input">
+                  <option value="all">All of the firm's clients</option>
+                  <option value="assigned">Only clients they lead or are added to</option>
+                </select>
+                <label for="team-2fa-select">Two-factor sign-in</label>
+                <select id="team-2fa-select" class="select-input">
+                  <option value="false">Optional for members</option>
+                  <option value="true">Required for every member</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-filters admin-only hidden">
+              <button type="button" class="btn btn-secondary" id="btn-bulk-users">Add many</button>
+              <button type="button" class="btn btn-primary" id="btn-new-user">Add employee</button>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table" id="team-table"></table>
+          </div>
+        </div>
+
+        <div class="panel-card hidden" id="data-privacy-card">
+          <h3 class="panel-subtitle">Data and privacy</h3>
+          <p class="section-desc">Your firm's data belongs to you. Download all of it at any time, choose how long the activity trail and Ask Law history are kept, or delete the firm.</p>
+          <div class="ws-scope">
+            <label for="retention-select">Keep activity and Ask Law history for</label>
+            <select id="retention-select" class="select-input">
+              <option value="0" id="retention-default">Platform default</option>
+              <option value="90">90 days</option>
+              <option value="180">180 days</option>
+              <option value="365">1 year</option>
+              <option value="730">2 years</option>
+            </select>
+          </div>
+          <div class="table-filters">
+            <button type="button" class="btn btn-secondary" id="btn-export-firm">Download all firm data (JSON)</button>
+            <button type="button" class="btn btn-outline btn-danger" id="btn-delete-firm">Delete firm</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PLATFORM CONSOLE (M11) ==================== -->
+      <section id="tab-platform" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="card-intro">
+            <div>
+              <h2 class="card-title">Platform</h2>
+              <p class="card-desc">Every firm on this deployment: plans, seats and status. Firms' client data is not shown here.</p>
+            </div>
+          </div>
+          <div class="ws-stat-grid" id="platform-stats"></div>
+          <div class="table-filters">
+            <input type="search" id="platform-search" class="search-input" placeholder="Search firms">
+          </div>
+          <div class="table-wrapper"><table class="data-table" id="platform-table"></table></div>
+        </div>
+      </section>
+
+      <!-- ==================== WORKSPACE: ACTIVITY (M7) ==================== -->
+      <section id="tab-activity" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="table-header-controls">
+            <div>
+              <h3 class="panel-subtitle">Activity trail</h3>
+              <p class="section-desc" id="activity-scope"></p>
+            </div>
+            <div class="table-filters">
+              <select id="activity-filter-kind" class="select-input">
+                <option value="">Everything</option>
+                <option value="ask">Law questions</option>
+                <option value="reconcile">Reconciliations</option>
+                <option value="invoice">Invoice checks</option>
+                <option value="task">Tasks</option>
+                <option value="client">Clients</option>
+                <option value="user">Team and sign-ins</option>
+              </select>
+            </div>
+          </div>
+          <div id="activity-list" class="ws-feed"></div>
+        </div>
+      </section>
 
       <!-- ==================== TAB 1: ASK LAW ==================== -->
       <section id="tab-ask" class="tab-pane active" role="tabpanel">
@@ -299,6 +652,51 @@
       </section>
 
       <!-- ==================== TAB 3: CHECK INVOICE ==================== -->
+      <section id="tab-returns" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="card-intro">
+            <div>
+              <h2 class="card-title">GSTR-1 and GSTR-3B 3.1 Draft</h2>
+              <p class="card-desc">Upload the month's sales register. Every figure is a sum of your rows: B2B, B2CL, B2CS, exports, notes, HSN and document summaries, and GSTR-3B Tables 3.1 and 3.2.</p>
+            </div>
+            <div class="sample-actions">
+              <a class="btn btn-secondary" href="/returns/sales-template" download>Download CSV template</a>
+            </div>
+          </div>
+          <div class="privacy-notice">
+            <span><strong>Strict In-Memory Processing:</strong> the sales register is read in memory and never stored. Only row counts are logged.</span>
+          </div>
+          <form id="returns-form" class="reconcile-form">
+            <div class="dropzone" id="dz-sales">
+              <input type="file" id="input-sales" accept=".csv" class="visually-hidden" required>
+              <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+                <path d="M14 2v6h6M8 13h8M8 17h5"/>
+              </svg>
+              <div class="dropzone-text">
+                <span class="dropzone-title">Sales Register (outward supplies)</span>
+                <span class="dropzone-hint" id="file-label-sales">Drop CSV or click to browse</span>
+              </div>
+            </div>
+            <div class="reconcile-controls">
+              <div class="tolerance-input">
+                <label for="returns-state">Your state code:</label>
+                <input type="text" id="returns-state" class="number-input" maxlength="2" pattern="[0-9]{2}" placeholder="29">
+              </div>
+              <div class="tolerance-input">
+                <label for="returns-b2cl">B2CL limit (Rupees, optional):</label>
+                <input type="number" id="returns-b2cl" class="number-input" min="0" step="1" placeholder="by date">
+              </div>
+              <div class="recon-buttons">
+                <button type="submit" id="returns-submit" class="btn btn-primary">Draft returns</button>
+              </div>
+            </div>
+          </form>
+          <div id="returns-error" class="alert alert-error hidden" role="alert"></div>
+          <div id="returns-output" class="hidden"></div>
+        </div>
+      </section>
+
       <section id="tab-invoice" class="tab-pane" role="tabpanel">
         <div class="panel-card">
           <div class="card-intro">
@@ -360,7 +758,11 @@
                 <label for="inv-igst">IGST (&#8377;)</label>
                 <input type="number" id="inv-igst" class="number-input" placeholder="0.00" step="0.01" min="0" value="0.00">
               </div>
-              <div class="form-group form-group-span">
+              <div class="form-group">
+                <label for="inv-hsn">HSN / SAC (optional)</label>
+                <input type="text" id="inv-hsn" class="text-input" placeholder="e.g. 8471 or 998314" maxlength="12" inputmode="numeric">
+              </div>
+              <div class="form-group">
                 <label for="inv-total">Total Invoice Value (&#8377;) *</label>
                 <input type="number" id="inv-total" class="number-input font-bold" placeholder="118000.00" step="0.01" min="0" required>
               </div>
@@ -384,6 +786,23 @@
             <div class="rules-list" id="check-rules-list"></div>
             <div class="disclaimer-footer" id="check-disclaimer"></div>
           </div>
+        </div>
+
+        <!-- M7.1: the firm's own HSN/SAC rate list -->
+        <div class="panel-card ws-section ws-only hidden" id="rates-card">
+          <div class="table-header-controls">
+            <div>
+              <h3 class="panel-subtitle">Your firm's HSN / SAC rate list</h3>
+              <p class="section-desc">When an invoice gives an HSN/SAC, its tax is checked exactly against the rate here in force on the invoice date. A shorter code covers longer ones (8471 covers 84713010).</p>
+            </div>
+            <div class="table-filters">
+              <input type="text" id="rate-search" class="search-input" placeholder="Search code or description...">
+              <button type="button" class="btn btn-secondary mgr-only hidden" id="btn-import-rates">Import CSV</button>
+              <input type="file" id="input-import-rates" accept=".csv" class="visually-hidden">
+              <button type="button" class="btn btn-primary mgr-only hidden" id="btn-new-rate">Add rate</button>
+            </div>
+          </div>
+          <div class="table-wrapper"><table class="data-table" id="rates-table"></table></div>
         </div>
       </section>
 
@@ -410,6 +829,9 @@
 
   </div>
 
+  <script src="/ui/workspace.js"></script>
   <script src="/ui/app.js"></script>
+  <script src="/ui/returns.js"></script>
+  <script src="/ui/notices.js"></script>
 </body>
 </html>

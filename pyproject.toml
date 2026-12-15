@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gst-copilot"
-version = "0.24.0"
+version = "0.32.0"
 description = "Date-aware GST compliance assistant: cited Q&A, ITC reconciliation, invoice checks, return preparation"
 requires-python = ">=3.11"
 dependencies = [
@@ -28,11 +28,14 @@ dependencies = [
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
+    "aiosqlite>=0.20",  # workspace tests run on SQLite (tests/test_workspace.py)
     "httpx>=0.27",
     "ruff>=0.4",
     "mypy>=1.10",
     "pre-commit>=3.7",
 ]
+# Browser tests (pytest -m ui): then run `playwright install chromium`.
+ui = ["playwright>=1.45"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -61,6 +64,10 @@ plugins = ["pydantic.mypy"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-# Integration tests need a real database; run them with: pytest -m integration
-addopts = "-m 'not integration'"
-markers = ["integration: needs PostgreSQL with pgvector (run with -m integration)"]
+# Integration tests need a real database (pytest -m integration); browser tests need a
+# migrated database and Playwright (pytest -m ui).
+addopts = "-m 'not integration and not ui'"
+markers = [
+    "integration: needs PostgreSQL with pgvector (run with -m integration)",
+    "ui: browser tests against a running server (run with -m ui; needs playwright)",
+]

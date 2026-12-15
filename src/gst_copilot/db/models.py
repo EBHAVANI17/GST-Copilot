@@ -7,15 +7,20 @@ change a model, write a new migration (alembic revision --autogenerate).
 """
 
 from datetime import date, datetime
+from decimal import Decimal
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    JSON,
+    BigInteger,
     Boolean,
     Computed,
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -111,3 +116,252 @@ class AskLog(Base):
     config: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
     feedback: Mapped[int | None] = mapped_column(Integer)  # +1 helpful, -1 not helpful
     feedback_note: Mapped[str | None] = mapped_column(Text)
+    # Who asked (M7). Null for anonymous calls and rows from before migration 0006.
+    org_id: Mapped[int | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    client_id: Mapped[int | None] = mapped_column(ForeignKey("clients.id", ondelete="SET NULL"))
+
+
+# ---------------------------------------------------------------------------
+# M7: multi-user firm workspace (ADR 0030)
+#
+# A tax firm (organization) has any number of employees (users, up to its seat
+# limit), a portfolio of taxpayer clients, compliance tasks per client, and an
+# activity trail. Every row below carries org_id and every query filters on it:
+# one firm can never read another firm's data.
+# ---------------------------------------------------------------------------
+
+# JSON everywhere, JSONB on Postgres (tests run the workspace on SQLite).
+JSONType = JSON().with_variant(JSONB(), "postgresql")
+
+ROLES = ("owner", "admin", "manager", "staff")
+TASK_KINDS = ("gstr1", "gstr3b", "gstr9", "itc_recon", "invoice_review", "notice", "other")
+TASK_STATUSES = ("todo", "in_progress", "review", "done")
+TASK_PRIORITIES = ("low", "normal", "high")
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    slug: Mapped[str] = mapped_column(String(80), unique=True)
+    gstin: Mapped[str | None] = mapped_column(String(15))  # the firm's own, optional
+    seat_limit: Mapped[int] = mapped_column(Integer, default=25)  # 0 = unlimited
+    # Which clients staff see (M8, ADR 0032): "all" of the firm's, or only "assigned"
+    # ones (lead or member). Managers and above always see all.
+    staff_client_scope: Mapped[str] = mapped_column(String(10), default="all")
+    # Every member must turn on two-factor sign-in before using the workspace (M10).
+    require_2fa: Mapped[bool] = mapped_column(Boolean, default=False)
+    # M11: the plan the platform admin assigned, and the firm's own (shorter) retention
+    # period in days for activity and Ask Law logs; None = the platform default.
+    plan: Mapped[str] = mapped_column(String(30), default="standard")
+    retention_days: Mapped[int | None] = mapped_column(Integer)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    email: Mapped[str] = mapped_column(String(254), unique=True)  # stored lower-case
+    full_name: Mapped[str] = mapped_column(String(200))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(20), default="staff")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Bumped on password change / deactivation: every older token stops working.
+    token_version: Mapped[int] = mapped_column(Integer, default=0)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
+    failed_logins: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    email_reminders: Mapped[bool] = mapped_column(Boolean, default=True)  # daily due-date email
+    # Two-factor sign-in (M10, ADR 0034): the TOTP secret, sealed with a key derived from
+    # SECRET_KEY; the last time step used (no replay); hashes of unused recovery codes.
+    totp_secret: Mapped[str | None] = mapped_column(String(255))
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    totp_last_step: Mapped[int | None] = mapped_column(BigInteger)
+    recovery_codes: Mapped[list[str] | None] = mapped_column(JSONType)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Client(Base):
+    """A taxpayer the firm files for."""
+
+    __tablename__ = "clients"
+    __table_args__ = (UniqueConstraint("org_id", "gstin", name="uq_clients_org_gstin"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(200))  # legal name
+    trade_name: Mapped[str | None] = mapped_column(String(200))
+    gstin: Mapped[str] = mapped_column(String(15))
+    state_code: Mapped[str] = mapped_column(String(2))
+    filing_frequency: Mapped[str] = mapped_column(String(10), default="monthly")  # | quarterly
+    contact_name: Mapped[str | None] = mapped_column(String(200))
+    contact_email: Mapped[str | None] = mapped_column(String(254))
+    contact_phone: Mapped[str | None] = mapped_column(String(30))
+    notes: Mapped[str | None] = mapped_column(Text)
+    assigned_to: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ClientMember(Base):
+    """An employee who works on a client besides its lead (Client.assigned_to). M8."""
+
+    __tablename__ = "client_members"
+    __table_args__ = (UniqueConstraint("client_id", "user_id", name="uq_client_members"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ComplianceTask(Base):
+    """One piece of work for a client: a return to file, a reconciliation, a notice."""
+
+    __tablename__ = "compliance_tasks"
+    __table_args__ = (
+        Index("ix_tasks_org_status_due", "org_id", "status", "due_date"),
+        UniqueConstraint("client_id", "kind", "period", name="uq_tasks_client_kind_period"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    kind: Mapped[str] = mapped_column(String(20), default="other")
+    # "2026-11" (month), "2026-Q3" or "FY2025-26"; free text for kind "other".
+    period: Mapped[str | None] = mapped_column(String(20))
+    due_date: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(20), default="todo")
+    priority: Mapped[str] = mapped_column(String(10), default="normal")
+    assignee_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TaskComment(Base):
+    __tablename__ = "task_comments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("compliance_tasks.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Activity(Base):
+    """Audit trail: who did what, for which client. Never holds invoice contents."""
+
+    __tablename__ = "activities"
+    __table_args__ = (Index("ix_activities_org_created", "org_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    client_id: Mapped[int | None] = mapped_column(
+        ForeignKey("clients.id", ondelete="SET NULL"), index=True
+    )
+    task_id: Mapped[int | None] = mapped_column(
+        ForeignKey("compliance_tasks.id", ondelete="SET NULL")
+    )
+    kind: Mapped[str] = mapped_column(String(40))  # "ask", "reconcile", "task.updated", ...
+    summary: Mapped[str] = mapped_column(String(500))
+    details: Mapped[dict[str, object]] = mapped_column(JSONType, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RateEntry(Base):
+    """A firm's own HSN/SAC -> GST rate list, used by the invoice rate check (M7.1).
+
+    Kept by each firm rather than shipped with the app: rates change by notification
+    and a wrong built-in rate would be worse than none.
+    """
+
+    __tablename__ = "rate_entries"
+    __table_args__ = (Index("ix_rate_entries_org_code", "org_id", "code"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    code: Mapped[str] = mapped_column(String(8))  # HSN or SAC, 2-8 digits; prefixes match
+    description: Mapped[str | None] = mapped_column(String(300))
+    rate: Mapped[Decimal] = mapped_column(Numeric(5, 2))  # total GST %, e.g. 18.00
+    effective_from: Mapped[date | None] = mapped_column(Date)
+    effective_to: Mapped[date | None] = mapped_column(Date)
+    source: Mapped[str | None] = mapped_column(String(300))  # e.g. notification number
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# Tables of the workspace, in creation order (used by tests that run on SQLite).
+NOTICE_STATUSES = ("open", "replied", "hearing", "closed")
+
+
+class Notice(Base):
+    """A notice from the GST department to one of the firm's clients (M13, ADR 0037).
+
+    Only the facts read from the notice, the firm's own summary and its reply draft are
+    kept, never the uploaded file."""
+
+    __tablename__ = "notices"
+    __table_args__ = (Index("ix_notices_org_due", "org_id", "reply_due"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    task_id: Mapped[int | None] = mapped_column(
+        ForeignKey("compliance_tasks.id", ondelete="SET NULL")
+    )
+    form: Mapped[str | None] = mapped_column(String(20))  # "ASMT-10", "DRC-01", ...
+    reference_no: Mapped[str | None] = mapped_column(String(60))
+    din: Mapped[str | None] = mapped_column(String(30))
+    issued_on: Mapped[date | None] = mapped_column(Date)
+    reply_due: Mapped[date | None] = mapped_column(Date)
+    period: Mapped[str | None] = mapped_column(String(60))
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))  # largest amount in it
+    sections: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    rules: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    summary: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="open")
+    hearing_on: Mapped[date | None] = mapped_column(Date)
+    reply_draft: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+WORKSPACE_TABLES = [
+    Organization.__table__,
+    User.__table__,
+    Client.__table__,
+    ClientMember.__table__,
+    ComplianceTask.__table__,
+    TaskComment.__table__,
+    Activity.__table__,
+    RateEntry.__table__,
+    Notice.__table__,
+]

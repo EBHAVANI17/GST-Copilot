@@ -1,0 +1,90 @@
+"""Send email: invites, password resets, reminders (M7.1).
+
+Backends (EMAIL_BACKEND): "none" sends nothing, "console" logs the message (local dev),
+"smtp" sends via SMTP_HOST, "memory" appends to OUTBOX (tests). Sending never raises
+into a request: a failure is logged and reported as False.
+"""
+
+import asyncio
+import logging
+import smtplib
+import ssl
+from dataclasses import dataclass
+from email.message import EmailMessage
+
+from gst_copilot.config import get_settings
+
+log = logging.getLogger("gst_copilot.mail")
+
+
+@dataclass(frozen=True)
+class Mail:
+    to: str
+    subject: str
+    body: str
+
+
+OUTBOX: list[Mail] = []  # "memory" backend
+
+
+def email_enabled() -> bool:
+    return get_settings().email_backend != "none"
+
+
+def _smtp_send(msg: EmailMessage) -> None:
+    s = get_settings()
+    with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=20) as smtp:
+        if s.smtp_starttls:
+            smtp.starttls(context=ssl.create_default_context())
+        if s.smtp_username:
+            smtp.login(s.smtp_username, s.smtp_password)
+        smtp.send_message(msg)
+
+
+async def send_email(to: str, subject: str, body: str) -> bool:
+    s = get_settings()
+    if s.email_backend == "none":
+        return False
+    if s.email_backend == "memory":
+        OUTBOX.append(Mail(to, subject, body))
+        return True
+    if s.email_backend == "console":
+        log.info(
+            "email (console backend)",
+            extra={"fields": {"to": to, "subject": subject, "body": body}},
+        )
+        return True
+    msg = EmailMessage()
+    msg["From"] = s.email_from
+    msg["To"] = to
+    msg["Subject"] = subject
+    msg.set_content(body)
+    try:
+        await asyncio.to_thread(_smtp_send, msg)
+    except Exception:
+        log.exception("email failed", extra={"fields": {"subject": subject}})
+        return False
+    return True
+
+
+def link(path: str) -> str:
+    return f"{get_settings().app_base_url.rstrip('/')}{path}"
+
+
+def invite_body(name: str, firm: str, inviter: str, url: str, hours: int) -> str:
+    return (
+        f"Hello {name},\n\n"
+        f"{inviter} added you to {firm} on GST Copilot.\n\n"
+        f"Set your password and sign in here (the link works for {hours} hours, once):\n"
+        f"{url}\n\n"
+        "If you did not expect this email, you can ignore it.\n"
+    )
+
+
+def reset_body(name: str, url: str, minutes: int) -> str:
+    return (
+        f"Hello {name},\n\n"
+        "Someone asked to reset your GST Copilot password. If it was you, choose a new "
+        f"password here (the link works for {minutes} minutes, once):\n{url}\n\n"
+        "If it was not you, ignore this email: your password stays the same.\n"
+    )

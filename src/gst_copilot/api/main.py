@@ -5,6 +5,7 @@ In Docker:     see Dockerfile and docker-compose.yml
 """
 
 import asyncio
+import hmac
 import logging
 import time
 import uuid
@@ -17,16 +18,28 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from gst_copilot import __version__
+from gst_copilot import __version__, metrics
 from gst_copilot.api.ask import router as ask_router
+from gst_copilot.api.auth import router as auth_router
 from gst_copilot.api.check_invoice import router as check_invoice_router
+from gst_copilot.api.clients import router as clients_router
+from gst_copilot.api.dashboard import router as dashboard_router
 from gst_copilot.api.feedback import router as feedback_router
+from gst_copilot.api.governance import router as governance_router
 from gst_copilot.api.health import router as health_router
+from gst_copilot.api.jobs import router as jobs_router
+from gst_copilot.api.notices import router as notices_router
+from gst_copilot.api.platform import router as platform_router
+from gst_copilot.api.rates import router as rates_router
 from gst_copilot.api.reconcile import router as reconcile_router
+from gst_copilot.api.returns import router as returns_router
+from gst_copilot.api.tasks import router as tasks_router
+from gst_copilot.api.team import router as team_router
 from gst_copilot.api.warmup import warm_up
 from gst_copilot.config import get_settings
 from gst_copilot.db.session import get_engine
 from gst_copilot.logging import configure_logging, request_id_var
+from gst_copilot.workspace.ratelimit import rate_limit_middleware
 
 log = logging.getLogger("gst_copilot.request")
 UI_DIR = Path(__file__).resolve().parent.parent / "ui"
@@ -36,6 +49,8 @@ def create_app() -> FastAPI:
     """App factory: tests and production build the app the same way."""
     settings = get_settings()
     configure_logging(settings.log_level)
+    if settings.app_env in ("staging", "production") and settings.secret_key.startswith("dev-"):
+        raise RuntimeError("Set SECRET_KEY to a long random value before running in production.")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -63,6 +78,29 @@ def create_app() -> FastAPI:
     app.include_router(feedback_router)
     app.include_router(reconcile_router)
     app.include_router(check_invoice_router)
+    # M7: multi-user firm workspace (ADR 0030)
+    app.include_router(auth_router)
+    app.include_router(team_router)
+    app.include_router(clients_router)
+    app.include_router(tasks_router)
+    app.include_router(dashboard_router)
+    app.include_router(rates_router)
+    app.include_router(returns_router)  # M9 (ADR 0033)
+    app.include_router(governance_router)  # M11 (ADR 0035)
+    app.include_router(platform_router)
+    app.include_router(notices_router)  # M13 (ADR 0037)
+    app.include_router(jobs_router)  # scheduled jobs without a worker (Cloud Run)
+
+    @app.get("/metrics", include_in_schema=False)
+    async def metrics_endpoint(request: Request) -> Response:
+        s = get_settings()
+        if not s.metrics_enabled:
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        if s.metrics_token:
+            sent = request.headers.get("authorization", "")
+            if not hmac.compare_digest(sent, f"Bearer {s.metrics_token}"):
+                return JSONResponse({"detail": "Not Found"}, status_code=404)
+        return Response(metrics.render(), media_type="text/plain; version=0.0.4")
 
     if UI_DIR.exists():
         app.mount("/ui", StaticFiles(directory=UI_DIR, html=True), name="ui")
@@ -84,6 +122,10 @@ def create_app() -> FastAPI:
             headers={"x-request-id": request_id or ""},
         )
 
+    # M10: per-client request limits (ADR 0034). Added first, so request_context wraps it
+    # and 429 answers are logged with a request id too.
+    app.middleware("http")(rate_limit_middleware)
+
     @app.middleware("http")
     async def request_context(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
@@ -98,6 +140,13 @@ def create_app() -> FastAPI:
         finally:
             duration_ms = round((time.perf_counter() - start) * 1000, 1)
             request_id_var.reset(token)
+        route = request.scope.get("route")
+        metrics.observe(
+            request.method,
+            getattr(route, "path", "unmatched"),
+            response.status_code,
+            duration_ms / 1000,
+        )
 
         # Standard production security headers and tracing ID (ADR 0029)
         response.headers["x-request-id"] = request_id

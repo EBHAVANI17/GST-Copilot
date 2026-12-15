@@ -63,6 +63,11 @@ jobs:
         run: alembic upgrade head
       - name: Integration tests (real Postgres + pgvector)
         run: pytest -q -m integration
+      - name: Firm workspace tests on Postgres (M7)
+        run: |
+          PGPASSWORD=gst psql -h localhost -U gst -d gst_copilot -c "CREATE DATABASE ws_test"
+          WORKSPACE_TEST_DATABASE_URL=postgresql+asyncpg://gst:gst@localhost:5432/ws_test \
+            pytest -q tests/test_workspace.py
       - name: RAG Triad automated evaluation & quality gates
         run: |
           python -m gst_copilot.ingest tests/fixtures/sample_corpus/manifest.csv
@@ -74,10 +79,37 @@ jobs:
           if [ -n "$GITHUB_STEP_SUMMARY" ]; then
             cat eval_summary.md >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Browser tests of the web UI (M12)
+        run: |
+          pip install -e ".[ui]"
+          playwright install --with-deps chromium
+          pytest -q -m ui
+      - name: Backup and restore round trip (M12)
+        run: |
+          # The runner's pg_dump is newer than the Postgres 16 service: use 16's tools.
+          sudo apt-get install -y -qq postgresql-common > /dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq postgresql-client-16 > /dev/null
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          pg_dump --version
+          PGPASSWORD=gst psql -h localhost -U gst -d gst_copilot -c "CREATE DATABASE restore_test"
+          BACKUP_DIR=/tmp/backups scripts/backup.sh
+          DATABASE_URL=postgresql://gst:gst@localhost:5432/restore_test \
+            scripts/restore.sh "$(ls /tmp/backups/*.dump)" --yes
+          for db in gst_copilot restore_test; do
+            PGPASSWORD=gst psql -h localhost -U gst -d $db -tA \
+              -c "select count(*) from chunks" >> /tmp/counts
+          done
+          test "$(sort -u /tmp/counts | wc -l)" = 1
       - name: Start API and check readiness
         run: |
           uvicorn gst_copilot.api.main:app --port 8000 &
-          for i in $(seq 1 20); do curl -sf localhost:8000/ready && exit 0; sleep 1; done
+          for i in $(seq 1 20); do
+            if curl -sf localhost:8000/ready; then
+              curl -sf localhost:8000/metrics | grep -q gst_build_info && exit 0
+            fi
+            sleep 1
+          done
           echo "API never became ready" && exit 1
 
   # 3. On main only: build the Docker image and publish it to GitHub Container Registry.

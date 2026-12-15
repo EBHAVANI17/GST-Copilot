@@ -9,16 +9,20 @@ from collections import Counter
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.config import get_settings
+from gst_copilot.db.session import get_session
 from gst_copilot.recon.csvio import parse_invoices
 from gst_copilot.recon.explain import EXPLANATIONS
 from gst_copilot.recon.gstr3b import Table4Row, compile_table4
 from gst_copilot.recon.matcher import reconcile, results_csv
 from gst_copilot.recon.models import LABELS, Invoice, Source
+from gst_copilot.workspace.activity import record_activity
+from gst_copilot.workspace.deps import ToolUser
 
 log = logging.getLogger("gst_copilot.recon")
 router = APIRouter(tags=["reconcile"])
@@ -107,9 +111,16 @@ async def _read(upload: UploadFile, source: Source) -> list[Invoice]:
 async def reconcile_endpoint(
     purchase_register: Annotated[UploadFile, File(description="Your purchase register CSV")],
     gstr2b: Annotated[UploadFile, File(description="GSTR-2B (B2B invoices) CSV")],
+    principal: ToolUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
     tolerance: Annotated[float | None, Query(ge=0, le=100, description="Rupees")] = None,
     format: Annotated[Literal["json", "csv"], Query()] = "json",
+    client_id: Annotated[int | None, Query(description="Your firm's client (signed-in)")] = None,
 ) -> ReconcileResponse | Response:
+    if principal is not None and client_id is not None:
+        from gst_copilot.api.clients import get_client
+
+        await get_client(session, principal, client_id)
     books = await _read(purchase_register, "books")
     twob = await _read(gstr2b, "gstr2b")
     tol = Decimal(
@@ -122,6 +133,17 @@ async def reconcile_endpoint(
         extra={"fields": {"books_rows": len(books), "gstr2b_rows": len(twob),
                           **summary}},
     )  # fmt: skip
+    if principal is not None:
+        # Counts only: the books themselves are never stored.
+        await record_activity(
+            session,
+            org_id=principal.org.id,
+            user_id=principal.user.id,
+            client_id=client_id,
+            kind="reconcile",
+            summary=f"Reconciled {len(books)} books rows against {len(twob)} GSTR-2B rows",
+            details={"books_rows": len(books), "gstr2b_rows": len(twob), "summary": dict(summary)},
+        )
 
     if format == "csv":
         return Response(

@@ -10,6 +10,7 @@ Run locally:  arq gst_copilot.worker.WorkerSettings
 import logging
 from typing import Any
 
+from arq import cron
 from arq.connections import RedisSettings
 
 from gst_copilot.config import get_settings
@@ -39,13 +40,34 @@ async def ingest(ctx: dict[str, Any], manifest_path: str) -> dict[str, Any]:
     return asdict(report)
 
 
+async def due_reminders(ctx: dict[str, Any]) -> int:
+    """Daily email to each employee with overdue and soon-due tasks (M7.1)."""
+    from gst_copilot.db.session import get_sessionmaker
+    from gst_copilot.workspace.reminders import send_due_reminders
+
+    async with get_sessionmaker()() as session:
+        return await send_due_reminders(session)
+
+
+async def retention_purge(ctx: dict[str, Any]) -> dict[str, int]:
+    """Daily: delete activity and Ask Law logs past their retention period (M11)."""
+    from gst_copilot.db.session import get_sessionmaker
+    from gst_copilot.workspace.retention import purge_expired
+
+    async with get_sessionmaker()() as session:
+        return await purge_expired(session)
+
+
 async def startup(ctx: dict[str, Any]) -> None:
     configure_logging(get_settings().log_level)
     log.info("worker started")
 
 
 class WorkerSettings:
-    functions = [ping, ingest]
+    functions = [ping, ingest, due_reminders, retention_purge]
+    # 03:31 UTC = 09:01 IST, every day.
+    # 21:47 UTC = 03:17 IST: retention purge at a quiet hour.
+    cron_jobs = [cron(due_reminders, hour=3, minute=31), cron(retention_purge, hour=21, minute=47)]
     on_startup = startup
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
     max_jobs = 10

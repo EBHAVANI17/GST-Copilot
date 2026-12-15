@@ -8,8 +8,31 @@ and only the environment changes.
 
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _asyncpg_url(url: str) -> str:
+    """Accept the Postgres URL as hosting dashboards print it.
+
+    postgres:// and postgresql:// get the asyncpg driver; libpq's sslmode=... becomes
+    asyncpg's ssl=...; channel_binding (Neon) is dropped, as asyncpg does not take it.
+    """
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            url = "postgresql+asyncpg://" + url[len(prefix) :]
+    if not url.startswith("postgresql+asyncpg://"):
+        return url
+    parts = urlsplit(url)
+    query = []
+    for key, value in parse_qsl(parts.query, keep_blank_values=True):
+        if key == "sslmode":
+            query.append(("ssl", value))
+        elif key != "channel_binding":
+            query.append((key, value))
+    return urlunsplit(parts._replace(query=urlencode(query)))
 
 
 class Settings(BaseSettings):
@@ -18,8 +41,17 @@ class Settings(BaseSettings):
     app_env: Literal["local", "ci", "staging", "production"] = "local"
     log_level: str = "INFO"
 
+    # Hosting dashboards (Render, Neon, Supabase) give "postgres://...?sslmode=require";
+    # that form is accepted and turned into the asyncpg form (see _asyncpg_url).
     database_url: str = "postgresql+asyncpg://gst:gst@localhost:5432/gst_copilot"
+    # Empty: run without Redis (free hosting). Rate limits then count in memory, the
+    # readiness check skips Redis, and the background worker cannot run.
     redis_url: str = "redis://localhost:6379/0"
+
+    @field_validator("database_url")
+    @classmethod
+    def _normalise_database_url(cls, v: str) -> str:
+        return _asyncpg_url(v.strip())
 
     # Database connection pool settings (M6, ADR 0029)
     db_pool_size: int = 10
@@ -31,6 +63,69 @@ class Settings(BaseSettings):
 
     # How long a readiness check may wait on a dependency before reporting it down.
     dependency_timeout_seconds: float = 2.0
+
+    # --- Multi-user firm workspace (M7, ADR 0030) ---
+    # Signs login tokens. MUST be set to a long random value outside local dev:
+    # python -c "import secrets; print(secrets.token_urlsafe(48))"
+    secret_key: str = "dev-insecure-change-me"  # noqa: S105 (refused in staging/production)
+    # True: every tool endpoint (/ask, /reconcile, /check-invoice...) needs a signed-in
+    # user. False keeps the old anonymous single-user mode (tests, local demos).
+    auth_required: bool = True
+    access_token_ttl_minutes: int = 12 * 60
+    # Anyone may create a new firm account at POST /auth/signup. Turn off for a
+    # private deployment and create firms with `python -m gst_copilot.workspace`.
+    allow_signup: bool = True
+    # Seats (active users) a new firm gets. 0 = unlimited.
+    default_seat_limit: int = 25
+    # Wrong passwords allowed per email before login is locked for a while.
+    login_max_failures: int = 10
+    login_lockout_minutes: int = 15
+    # --- Security hardening (M10, ADR 0034) ---
+    # Session cookie flags. None: Secure in staging/production, not on local http.
+    cookie_secure: bool | None = None
+    # Requests per minute. Sign-in endpoints are counted per client IP; the rest per user
+    # (or per IP when anonymous). Redis (REDIS_URL) shares counts across API processes;
+    # without it each process counts on its own.
+    rate_limit_enabled: bool = True
+    rate_limit_auth_per_minute: int = 10
+    rate_limit_tools_per_minute: int = 30
+    rate_limit_api_per_minute: int = 240
+    # Read the client IP from X-Forwarded-For (only behind a proxy you control).
+    trust_proxy_headers: bool = False
+    # --- Data governance and platform admin (M11, ADR 0035) ---
+    # Days to keep the activity trail and Ask Law logs; 0 keeps them forever. A firm can
+    # choose a shorter period for its own data. Purged daily by the worker.
+    retention_activity_days: int = 730
+    retention_ask_log_days: int = 365
+    # Comma-separated emails of the people who run this deployment. They get the
+    # Platform tab (every firm, plans, seats). Outside local/ci they must have 2FA on.
+    platform_admin_emails: str = ""
+    # Lets a scheduler (Google Cloud Scheduler, cron, GitHub Actions) run the daily jobs
+    # through POST /internal/jobs/{name} with "Authorization: Bearer <token>", where no
+    # background worker runs. Empty: the endpoint is off (404).
+    jobs_token: str = ""
+    # --- Operations (M12, ADR 0036) ---
+    # GET /metrics for Prometheus. With METRICS_TOKEN set, scrapers must send
+    # "Authorization: Bearer <token>"; otherwise restrict /metrics at your proxy.
+    metrics_enabled: bool = True
+    metrics_token: str = ""
+    # Where links in emails point, e.g. https://gst.example.in (no trailing slash).
+    app_base_url: str = "http://localhost:8000"
+
+    # --- Email (M7.1): invites, password reset, due-date reminders ---
+    # "none": no email (admins share one-time passwords). "console": print emails to the
+    # log (local dev). "smtp": send through SMTP_* below. "memory": tests only.
+    email_backend: Literal["none", "console", "smtp", "memory"] = "none"
+    email_from: str = "GST Copilot <no-reply@localhost>"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = True
+    invite_link_hours: int = 72
+    reset_link_minutes: int = 60
+    # Daily reminder: tasks due within this many days, plus everything overdue.
+    reminder_days_ahead: int = 3
 
     # --- Embeddings (M1) ---
     # "fastembed" runs a small open model locally on CPU (downloaded on first use).

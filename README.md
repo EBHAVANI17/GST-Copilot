@@ -4,8 +4,13 @@ A date-aware GST compliance assistant for small businesses and their accountants
 
 - **Law Q&A:** answers correct for the transaction date, with section-level citations, and refusal when no source supports an answer
 - **ITC reconciliation:** purchase register vs GSTR-2B, with explained mismatches
-- **Invoice checker:** GSTIN, tax type, rate on date, totals
+- **Invoice checker:** GSTIN, tax type, totals, CGST = SGST, tax at a valid GST rate for
+  the date, and the exact rate from your firm's HSN/SAC list
 - **Return preparation:** a traceable draft GSTR-3B (drafts only; it never files returns)
+- **Firm workspace (multi-user):** each tax firm gets its own workspace with any number of
+  employees (seat limit per firm), roles (owner, admin, manager, staff), a client
+  portfolio, a compliance calendar of GSTR-1/3B/9 tasks with assignment, review and
+  comments, a team workload dashboard and an audit trail of who did what for which client
 
 > Information, not tax advice. Built on public law documents and synthetic transaction data.
 
@@ -21,8 +26,21 @@ A date-aware GST compliance assistant for small businesses and their accountants
 | M4b | Return preparation | ✅ |
 | M5 | Data freshness + safety | ✅ |
 | M6 | Hardening + launch | ✅ |
+| M7 | Multi-user firm workspace: accounts, roles, seats, clients, tasks, audit | ✅ |
+| M7.1 | Invoice rate checks + firm HSN/SAC list, state-wise QRMP dates, email invites, password reset, daily reminders | ✅ |
+| M8 | Client-level access: staff see only the clients they lead or are added to (firm setting) | ✅ |
+| M9 | GSTR-1 tables and GSTR-3B 3.1/3.2 drafted from a sales register | ✅ |
+| M10 | Security: two-factor sign-in, HttpOnly cookie sessions with CSRF, rate limits | ✅ |
+| M11 | Data governance: retention, firm export, member erasure, firm deletion; platform console | ✅ |
+| M12 | Operations: offline-safe tests, browser tests in CI, Prometheus metrics, backup/restore runbook | ✅ |
+| M13 | Notice Desk: read GST notices, track reply dates as tasks, draft replies citing the law | ✅ |
 
-Milestone summaries: [M3](docs/milestones/m3.md), [M4](docs/milestones/m4.md), [M5](docs/milestones/m5.md), [M6](docs/milestones/m6.md)
+Milestone summaries: [M3](docs/milestones/m3.md), [M4](docs/milestones/m4.md), [M5](docs/milestones/m5.md), [M6](docs/milestones/m6.md), [M7](docs/milestones/m7.md)
+
+## Deploy for free
+
+- **Recommended:** Google Cloud Run plus Neon Postgres. One script, `scripts/deploy-cloudrun.sh`, run in Cloud Shell: [docs/deploy/cloud-run.md](docs/deploy/cloud-run.md).
+- **No card:** Render plus Neon with the `render.yaml` Blueprint. Steps, limits, and why Cloudflare cannot host this app: [docs/deploy/free-hosting.md](docs/deploy/free-hosting.md).
 
 ## Targets (SLOs)
 
@@ -67,8 +85,35 @@ Requirements: Python 3.11+, Docker Desktop, Git.
 
 ```bash
 cp .env.example .env              # Windows PowerShell: copy .env.example .env
+# set SECRET_KEY in .env:  python -c "import secrets; print(secrets.token_urlsafe(48))"
 docker compose up --build         # db, redis, migrations, api, worker
 curl http://localhost:8000/ready  # {"status":"ready", ...}
+```
+
+Open http://localhost:8000/ui and choose **Create firm account**: you become the firm's
+owner. Then:
+
+1. **Team** tab: add employees one by one or many at once; each gets a one-time
+   password to change at first sign-in.
+2. **Clients** tab: add clients or import a CSV
+   (`name,gstin,trade_name,filing_frequency,contact_name,contact_email,contact_phone,assigned_email,notes`).
+3. **Tasks** tab: *Generate return calendar* creates GSTR-1, GSTR-3B and ITC
+   reconciliation tasks for every client, assigned to the client's employee.
+4. Employees pick a client in **Working for**, then use Ask Law, Reconcile ITC and
+   Check Invoice; every run is filed under that client in the activity trail.
+
+To email invite links, "forgot password" links and a daily due-date reminder, set
+`EMAIL_BACKEND=smtp`, the `SMTP_*` settings and `APP_BASE_URL` (see `.env.example`); the
+worker sends reminders every day at 09:01 IST. Managers keep the firm's HSN/SAC rate list
+under **Check Invoice**. In **Team**, an owner can limit staff to the clients they lead
+or are added to (ADR 0032); managers add people to a client from its page.
+
+For a private deployment set `ALLOW_SIGNUP=false` and create firms yourself:
+
+```bash
+python -m gst_copilot.workspace create-firm "Sharma & Associates" owner@sharma.in "Priya Sharma" --seats 50
+python -m gst_copilot.workspace set-seats sharma-associates 0   # 0 = unlimited
+python -m gst_copilot.workspace list-firms
 ```
 
 Open http://localhost:8000/docs for the interactive API docs.
@@ -180,7 +225,13 @@ ruff check . && ruff format --check .
 mypy src
 pytest -q                                    # unit tests
 EMBEDDING_PROVIDER=fake pytest -m integration  # needs Postgres (docker compose up db)
+pip install -e ".[ui]" && playwright install chromium
+pytest -m ui                                 # browser tests; needs a migrated database
 ```
+
+Backups: `scripts/backup.sh` and `scripts/restore.sh`; see
+[docs/runbooks/backup-restore.md](docs/runbooks/backup-restore.md). Prometheus metrics are
+at `/metrics` (ADR 0036).
 
 ## Project layout
 
@@ -190,6 +241,20 @@ src/gst_copilot/
   api/health.py      /health (liveness) and /ready (readiness, waits for warm-up)
   api/ask.py         POST /ask and POST /ask/stream (server-sent events)
   api/feedback.py    POST /feedback
+  api/auth.py        sign-up, sign-in, /auth/me, password change (M7)
+  api/team.py        firm, employees, seats, roles (M7)
+  api/clients.py     client portfolio, CSV import (M7)
+  api/tasks.py       compliance tasks, return calendar, comments (M7)
+  api/dashboard.py   /dashboard and /activity (M7)
+  api/rates.py       the firm's HSN/SAC rate list (M7.1)
+  api/returns.py     POST /returns/outward: GSTR-1 and GSTR-3B 3.1 draft (M9)
+  api/governance.py  firm export, retention, member erasure, firm deletion (M11)
+  api/platform.py    platform console: every firm, plans, seats (M11)
+  api/notices.py     Notice Desk: read, track and draft replies to GST notices (M13)
+  returns/           sales register reader and outward return compiler (M9)
+  notices/           notice reader, form catalogue, reply drafter (M13)
+  workspace/         passwords, tokens, 2FA, rate limits, roles, client access, due dates, audit, email, CLI (M7-M10)
+  metrics.py         Prometheus metrics at /metrics (M12)
   config.py          settings from environment variables
   logging.py         JSON logs with request IDs
   db/                async SQLAlchemy engine, sessions, tables

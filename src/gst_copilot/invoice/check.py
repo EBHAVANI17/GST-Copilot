@@ -28,6 +28,46 @@ class InvoiceIn:
     cgst: Decimal = ZERO
     sgst: Decimal = ZERO
     recipient_gstin: str | None = None  # absent for a sale to an unregistered buyer
+    hsn: str | None = None  # HSN (goods) or SAC (services) code, for the firm's rate list
+
+
+@dataclass(frozen=True)
+class ExpectedRate:
+    """The rate the firm's own list gives for the invoice's HSN/SAC on its date."""
+
+    code: str  # the list entry that matched (may be a prefix of the invoice's code)
+    rate: Decimal  # total GST %, IGST or CGST + SGST
+    source: str | None = None
+
+
+# Total GST rates (IGST, or CGST + SGST) in use. UNVERIFIED - owner to check against the
+# rate notifications (ADR 0031): the standard slabs plus the special rates for precious
+# stones, metals, construction and some services. 40% exists from 22 September 2025.
+_BASE_RATES = (
+    "0.1",
+    "0.25",
+    "1",
+    "1.5",
+    "3",
+    "5",
+    "6",
+    "7.5",
+    "12",
+    "18",
+    "28",
+)
+RATE_SLABS: list[tuple[date, tuple[Decimal, ...]]] = [
+    (date(2017, 7, 1), tuple(Decimal(r) for r in _BASE_RATES)),
+    (date(2025, 9, 22), tuple(Decimal(r) for r in (*_BASE_RATES, "40"))),
+]
+
+
+def slabs_on(day: date) -> tuple[Decimal, ...]:
+    current = RATE_SLABS[0][1]
+    for start, rates in RATE_SLABS:
+        if day >= start:
+            current = rates
+    return current
 
 
 @dataclass(frozen=True)
@@ -38,21 +78,88 @@ class Check:
     verified: bool = True  # False: the rule itself still needs the owner's check
 
 
-def check(inv: InvoiceIn, tolerance: Decimal = Decimal("1.00")) -> list[Check]:
+def check(
+    inv: InvoiceIn, tolerance: Decimal = Decimal("1.00"), expected: ExpectedRate | None = None
+) -> list[Check]:
     checks = [_required(inv), _gstin("supplier_gstin", inv.supplier_gstin)]
     if inv.recipient_gstin:
         checks.append(_gstin("recipient_gstin", inv.recipient_gstin))
     pos_ok = bool(_STATE.match(inv.place_of_supply.strip()))
     checks.append(
-        Check("place_of_supply_format", pos_ok,
-              "two-digit state code" if pos_ok else
-              f"place of supply {inv.place_of_supply!r} is not a two-digit state code")
-    )  # fmt: skip
+        Check(
+            "place_of_supply_format",
+            pos_ok,
+            "two-digit state code"
+            if pos_ok
+            else f"place of supply {inv.place_of_supply!r} is not a two-digit state code",
+        )
+    )
     checks.append(_total(inv, tolerance))
     # No tax on the invoice (e.g. exempt goods): nothing to say about its type.
     if pos_ok and is_valid(inv.supplier_gstin) and inv.igst + inv.cgst + inv.sgst > 0:
         checks.append(_tax_type(inv))
+    tax = inv.igst + inv.cgst + inv.sgst
+    if inv.taxable_value > 0 and tax > 0:
+        checks.append(_rate_slab(inv, tax, tolerance))
+    if expected is not None and inv.taxable_value > 0:
+        checks.append(_rate_expected(inv, tax, tolerance, expected))
+    if inv.cgst > 0 or inv.sgst > 0:
+        checks.append(_cgst_equals_sgst(inv, tolerance))
     return checks
+
+
+def _pct(value: Decimal) -> str:
+    return f"{value.normalize():f}%"
+
+
+def _rate_slab(inv: InvoiceIn, tax: Decimal, tolerance: Decimal) -> Check:
+    """Is the tax some GST rate x taxable value? Catches typos and wrong-rate invoices.
+
+    An invoice with lines at different rates has a blended rate, so a miss is a hint.
+    """
+    effective = tax / inv.taxable_value * 100
+    nearest = min(slabs_on(inv.invoice_date), key=lambda r: abs(r - effective))
+    expected_tax = (inv.taxable_value * nearest / 100).quantize(Decimal("0.01"))
+    if abs(tax - expected_tax) <= tolerance:
+        return Check(
+            "rate_slab", True, f"tax is {_pct(nearest)} of the taxable value", verified=False
+        )
+    return Check(
+        "rate_slab",
+        False,
+        f"tax is {effective:.2f}% of the taxable value, not a GST rate in use on "
+        f"{inv.invoice_date:%d-%m-%Y} (nearest {_pct(nearest)}: tax would be "
+        f"{expected_tax:.2f}). Check the rate, or lines at different rates.",
+        verified=False,
+    )
+
+
+def _rate_expected(
+    inv: InvoiceIn, tax: Decimal, tolerance: Decimal, expected: ExpectedRate
+) -> Check:
+    want = (inv.taxable_value * expected.rate / 100).quantize(Decimal("0.01"))
+    src = f" ({expected.source})" if expected.source else ""
+    if abs(tax - want) <= tolerance:
+        return Check(
+            "rate_hsn", True, f"tax matches {_pct(expected.rate)} for HSN/SAC {expected.code}{src}"
+        )
+    return Check(
+        "rate_hsn",
+        False,
+        f"your rate list has {_pct(expected.rate)} for HSN/SAC {expected.code}{src}: tax "
+        f"should be {want:.2f}, invoice has {tax:.2f} (difference {tax - want:+.2f})",
+    )
+
+
+def _cgst_equals_sgst(inv: InvoiceIn, tolerance: Decimal) -> Check:
+    # CGST and SGST/UTGST are each half of the rate, so they are equal on an invoice.
+    if abs(inv.cgst - inv.sgst) <= tolerance:
+        return Check("cgst_equals_sgst", True, "CGST and SGST are equal")
+    return Check(
+        "cgst_equals_sgst",
+        False,
+        f"CGST {inv.cgst:.2f} and SGST {inv.sgst:.2f} differ; each should be half the tax",
+    )
 
 
 def _required(inv: InvoiceIn) -> Check:
