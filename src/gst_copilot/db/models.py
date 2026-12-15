@@ -155,6 +155,10 @@ class Organization(Base):
     staff_client_scope: Mapped[str] = mapped_column(String(10), default="all")
     # Every member must turn on two-factor sign-in before using the workspace (M10).
     require_2fa: Mapped[bool] = mapped_column(Boolean, default=False)
+    # M11: the plan the platform admin assigned, and the firm's own (shorter) retention
+    # period in days for activity and Ask Law logs; None = the platform default.
+    plan: Mapped[str] = mapped_column(String(30), default="standard")
+    retention_days: Mapped[int | None] = mapped_column(Integer)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

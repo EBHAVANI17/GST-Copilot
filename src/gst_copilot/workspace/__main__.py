@@ -4,6 +4,7 @@ python -m gst_copilot.workspace create-firm "Sharma & Co" owner@sharma.in "Priya
 python -m gst_copilot.workspace set-seats sharma-co 100      # 0 = unlimited
 python -m gst_copilot.workspace deactivate-firm sharma-co
 python -m gst_copilot.workspace list-firms
+python -m gst_copilot.workspace purge                        # retention (M11)
 """
 
 import argparse
@@ -99,6 +100,14 @@ async def send_reminders() -> None:
         print(f"{await send_due_reminders(session)} reminder emails sent")
 
 
+async def purge() -> None:
+    from gst_copilot.workspace.retention import purge_expired
+
+    async with get_sessionmaker()() as session:
+        counts = await purge_expired(session)
+    print(f"Deleted {counts['activities']} activity rows and {counts['ask_logs']} Ask Law logs")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(prog="python -m gst_copilot.workspace")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -114,6 +123,7 @@ def main() -> None:
         sub.add_parser(name).add_argument("slug")
     sub.add_parser("list-firms")
     sub.add_parser("send-reminders")
+    sub.add_parser("purge")
     a = p.parse_args()
     if a.cmd == "create-firm":
         asyncio.run(create_firm(a.name, a.owner_email, a.owner_name, a.seats))
@@ -121,6 +131,8 @@ def main() -> None:
         asyncio.run(set_seats(a.slug, a.seats))
     elif a.cmd in ("deactivate-firm", "activate-firm"):
         asyncio.run(set_active(a.slug, a.cmd == "activate-firm"))
+    elif a.cmd == "purge":
+        asyncio.run(purge())
     elif a.cmd == "send-reminders":
         asyncio.run(send_reminders())
     else:

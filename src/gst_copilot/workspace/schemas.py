@@ -44,6 +44,8 @@ class OrgOut(BaseModel):
     seats_used: int
     staff_client_scope: str = "all"
     require_2fa: bool = False
+    plan: str = "standard"
+    retention_days: int | None = None  # None: the platform default
 
     @classmethod
     def of(cls, o: Organization, seats_used: int) -> "OrgOut":
@@ -56,6 +58,8 @@ class OrgOut(BaseModel):
             seats_used=seats_used,
             staff_client_scope=o.staff_client_scope or "all",
             require_2fa=bool(o.require_2fa),
+            plan=o.plan or "standard",
+            retention_days=o.retention_days,
         )
 
 

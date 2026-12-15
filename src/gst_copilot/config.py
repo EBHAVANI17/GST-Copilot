@@ -60,6 +60,14 @@ class Settings(BaseSettings):
     rate_limit_api_per_minute: int = 240
     # Read the client IP from X-Forwarded-For (only behind a proxy you control).
     trust_proxy_headers: bool = False
+    # --- Data governance and platform admin (M11, ADR 0035) ---
+    # Days to keep the activity trail and Ask Law logs; 0 keeps them forever. A firm can
+    # choose a shorter period for its own data. Purged daily by the worker.
+    retention_activity_days: int = 730
+    retention_ask_log_days: int = 365
+    # Comma-separated emails of the people who run this deployment. They get the
+    # Platform tab (every firm, plans, seats). Outside local/ci they must have 2FA on.
+    platform_admin_emails: str = ""
     # Where links in emails point, e.g. https://gst.example.in (no trailing slash).
     app_base_url: str = "http://localhost:8000"
 

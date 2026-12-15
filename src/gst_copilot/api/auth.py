@@ -103,6 +103,8 @@ class MeOut(BaseModel):
     # The firm requires two-factor sign-in and this user has not turned it on yet: only
     # /auth/* answers until they do (M10).
     must_enroll_2fa: bool = False
+    platform_admin: bool = False  # sees the Platform console (M11)
+    retention_defaults: dict[str, int] = {}  # platform retention, days (0 = forever)
 
 
 class PasswordChange(BaseModel):
@@ -304,11 +306,18 @@ def permissions(role_rank: int) -> dict[str, bool]:
 
 @router.get("/me", response_model=MeOut)
 async def me(principal: CurrentUser, session: Session) -> MeOut:
+    from gst_copilot.api.platform import is_platform_admin
+
     return MeOut(
         user=UserOut.of(principal.user),
         org=OrgOut.of(principal.org, await seats_used(session, principal.org.id)),
         permissions=permissions(principal.rank),
         must_enroll_2fa=principal.needs_2fa_enrolment,
+        platform_admin=is_platform_admin(principal),
+        retention_defaults={
+            "activity": get_settings().retention_activity_days,
+            "ask_logs": get_settings().retention_ask_log_days,
+        },
     )
 
 

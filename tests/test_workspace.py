@@ -1046,3 +1046,131 @@ async def test_rate_limits(client: AsyncClient, monkeypatch: pytest.MonkeyPatch)
         assert codes[-1] == 429 and codes[:5] == [200] * 5
     finally:
         counter.reset()
+
+
+# --- M11: data governance and the platform console (ADR 0035) -----------------------
+
+
+async def test_firm_export_leaves_out_secrets(client: AsyncClient) -> None:
+    owner = await signup(client)
+    _, staff = await add_member(client, owner, "ravi@sharma.in")
+    await client.post("/clients", headers=auth(owner), json={"name": "Acme", "gstin": GSTIN_A})
+    assert (await client.get("/org/export", headers=auth(staff))).status_code == 403
+    r = await client.get("/org/export", headers=auth(owner))
+    assert r.status_code == 200
+    assert "attachment" in r.headers["content-disposition"]
+    data = r.json()
+    assert {u["email"] for u in data["users"]} == {"owner@sharma.in", "ravi@sharma.in"}
+    assert data["clients"][0]["gstin"] == GSTIN_A
+    text = r.text
+    for secret in ("password_hash", "totp_secret", "recovery_codes", "scrypt$"):
+        assert secret not in text
+    acts = (await client.get("/activity?kind=org.exported", headers=auth(owner))).json()
+    assert len(acts) == 1
+
+
+async def test_retention_purge(
+    client: AsyncClient, app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import UTC, datetime
+
+    from sqlalchemy import func, select
+
+    from gst_copilot.db.models import Activity
+    from gst_copilot.workspace.retention import purge_expired
+
+    owner = await signup(client)
+    await signup(client, firm="Other Firm", email="o@other.in")
+    r = await client.put("/org/retention", headers=auth(owner), json={"retention_days": 10})
+    assert r.status_code == 422  # at least 30 days
+    r = await client.put("/org/retention", headers=auth(owner), json={"retention_days": 60})
+    assert r.status_code == 204
+    assert (await client.get("/org", headers=auth(owner))).json()["retention_days"] == 60
+
+    maker = app.dependency_overrides[get_session]
+    monkeypatch.setattr(get_settings(), "retention_activity_days", 365)
+    async for session in maker():
+        before = (await session.execute(select(func.count()).select_from(Activity))).scalar_one()
+        # 90 days on: past Sharma & Co's 60 days, inside the platform's 365.
+        counts = await purge_expired(session, now=datetime.now(UTC) + timedelta(days=90))
+        after = (await session.execute(select(func.count()).select_from(Activity))).scalar_one()
+        assert counts["activities"] == before - after > 0
+        orgs = (await session.execute(select(Activity.summary))).scalars().all()
+        assert orgs and all("Other Firm" in s for s in orgs)
+        counts = await purge_expired(session, now=datetime.now(UTC) + timedelta(days=400))
+        assert (await session.execute(select(func.count()).select_from(Activity))).scalar_one() == 0
+
+
+async def test_erase_member(client: AsyncClient) -> None:
+    owner = await signup(client)
+    staff_id, staff = await add_member(client, owner, "ravi@sharma.in")
+    acme = (
+        await client.post(
+            "/clients",
+            headers=auth(owner),
+            json={"name": "Acme", "gstin": GSTIN_A, "assigned_to": staff_id},
+        )
+    ).json()
+    r = await client.post(f"/org/users/{staff_id}/erase", headers=auth(staff))
+    assert r.status_code == 403
+    r = await client.post(f"/org/users/{staff_id}/erase", headers=auth(owner))
+    assert r.status_code == 200
+    gone = r.json()
+    assert gone["full_name"] == f"Former member #{staff_id}" and gone["is_active"] is False
+    assert "ravi" not in gone["email"]
+    assert (await client.get("/auth/me", headers=auth(staff))).status_code == 401
+    r = await client.post("/auth/login", json={"email": "ravi@sharma.in", "password": PASSWORD})
+    assert r.status_code == 401
+    # The firm keeps its work: the client is still there.
+    assert (await client.get(f"/clients/{acme['id']}", headers=auth(owner))).status_code == 200
+    me = (await client.get("/auth/me", headers=auth(owner))).json()
+    r = await client.post(f"/org/users/{me['user']['id']}/erase", headers=auth(owner))
+    assert r.status_code == 400
+
+
+async def test_delete_firm(client: AsyncClient) -> None:
+    owner = await signup(client)
+    other = await signup(client, firm="Other Firm", email="o@other.in")
+    _, staff = await add_member(client, owner, "ravi@sharma.in")
+    await client.post("/clients", headers=auth(owner), json={"name": "Acme", "gstin": GSTIN_A})
+    body = {"confirm_name": "Wrong", "password": PASSWORD}
+    assert (await client.post("/org/delete", headers=auth(staff), json=body)).status_code == 403
+    assert (await client.post("/org/delete", headers=auth(owner), json=body)).status_code == 400
+    body = {"confirm_name": "sharma & co", "password": "nope-nope-1"}
+    assert (await client.post("/org/delete", headers=auth(owner), json=body)).status_code == 400
+    body["password"] = PASSWORD
+    assert (await client.post("/org/delete", headers=auth(owner), json=body)).status_code == 204
+    assert (await client.get("/auth/me", headers=auth(owner))).status_code == 401
+    assert (await client.get("/auth/me", headers=auth(staff))).status_code == 401
+    r = await client.post("/auth/login", json={"email": "ravi@sharma.in", "password": PASSWORD})
+    assert r.status_code == 401
+    # Other firms are untouched.
+    assert (await client.get("/auth/me", headers=auth(other))).status_code == 200
+
+
+async def test_platform_console(client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    owner = await signup(client)
+    other = await signup(client, firm="Other Firm", email="o@other.in")
+    assert (await client.get("/platform/firms", headers=auth(owner))).status_code == 404
+    monkeypatch.setattr(get_settings(), "platform_admin_emails", "Owner@Sharma.in, x@y.in")
+    me = (await client.get("/auth/me", headers=auth(owner))).json()
+    assert me["platform_admin"] is True
+    firms = (await client.get("/platform/firms", headers=auth(owner))).json()
+    assert {f["name"] for f in firms} == {"Sharma & Co", "Other Firm"}
+    oid = next(f["id"] for f in firms if f["name"] == "Other Firm")
+    r = await client.patch(
+        f"/platform/firms/{oid}", headers=auth(owner), json={"plan": "pro", "seat_limit": 50}
+    )
+    assert r.status_code == 200 and r.json()["plan"] == "pro" and r.json()["seat_limit"] == 50
+    stats = (await client.get("/platform/stats", headers=auth(owner))).json()
+    assert stats["firms"] == 2 and stats["members"] == 2
+    # The other firm sees what the platform changed.
+    acts = (await client.get("/activity?kind=platform", headers=auth(other))).json()
+    assert "plan standard -> pro" in acts[0]["summary"]
+    r = await client.patch(f"/platform/firms/{oid}", headers=auth(owner), json={"is_active": False})
+    assert r.status_code == 200
+    assert (await client.get("/auth/me", headers=auth(other))).status_code == 401
+    # Outside local/ci a platform admin needs 2FA.
+    monkeypatch.setattr(get_settings(), "app_env", "production")
+    assert (await client.get("/platform/firms", headers=auth(owner))).status_code == 404
+    assert (await client.get("/platform/firms", headers=auth(other))).status_code == 401

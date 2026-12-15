@@ -158,3 +158,10 @@
 .tf-secret { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.05rem; letter-spacing: 0.05em; padding: 0.6rem 0.8rem; background: var(--bg-subtle, #f3f4f6); border-radius: 8px; word-break: break-all; }
 .tf-codes { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0.8rem; background: var(--bg-subtle, #f3f4f6); border-radius: 8px; columns: 2; }
 #team-scope label + select { margin-bottom: 0.5rem; }
+
+/* M11 data and privacy, platform console */
+#data-privacy-card { margin-top: 18px; }
+.btn-danger { background: var(--danger, #dc2626); color: #fff; border-color: var(--danger, #dc2626); }
+.btn-outline.btn-danger { background: transparent; color: var(--danger, #dc2626); }
+.ws-danger-link { color: var(--danger, #dc2626); }
+.ws-seat-input { width: 90px; }

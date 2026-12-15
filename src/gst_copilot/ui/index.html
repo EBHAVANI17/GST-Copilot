@@ -231,6 +231,13 @@
         </svg>
         <span>Activity</span>
       </button>
+      <button class="nav-tab hidden" role="tab" aria-selected="false" data-tab="tab-platform" id="nav-platform">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <path d="M3 5h14v4H3zM3 11h14v4H3z" stroke-linejoin="round"/>
+          <path d="M6 7h.01M6 13h.01" stroke-linecap="round"/>
+        </svg>
+        <span>Platform</span>
+      </button>
     </nav>
 
     <!-- Main Content Area -->
@@ -339,6 +346,42 @@
           <div class="table-wrapper">
             <table class="data-table" id="team-table"></table>
           </div>
+        </div>
+
+        <div class="panel-card hidden" id="data-privacy-card">
+          <h3 class="panel-subtitle">Data and privacy</h3>
+          <p class="section-desc">Your firm's data belongs to you. Download all of it at any time, choose how long the activity trail and Ask Law history are kept, or delete the firm.</p>
+          <div class="ws-scope">
+            <label for="retention-select">Keep activity and Ask Law history for</label>
+            <select id="retention-select" class="select-input">
+              <option value="0" id="retention-default">Platform default</option>
+              <option value="90">90 days</option>
+              <option value="180">180 days</option>
+              <option value="365">1 year</option>
+              <option value="730">2 years</option>
+            </select>
+          </div>
+          <div class="table-filters">
+            <button type="button" class="btn btn-secondary" id="btn-export-firm">Download all firm data (JSON)</button>
+            <button type="button" class="btn btn-outline btn-danger" id="btn-delete-firm">Delete firm</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PLATFORM CONSOLE (M11) ==================== -->
+      <section id="tab-platform" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="card-intro">
+            <div>
+              <h2 class="card-title">Platform</h2>
+              <p class="card-desc">Every firm on this deployment: plans, seats and status. Firms' client data is not shown here.</p>
+            </div>
+          </div>
+          <div class="ws-stat-grid" id="platform-stats"></div>
+          <div class="table-filters">
+            <input type="search" id="platform-search" class="search-input" placeholder="Search firms">
+          </div>
+          <div class="table-wrapper"><table class="data-table" id="platform-table"></table></div>
         </div>
       </section>
 

@@ -24,7 +24,9 @@ from gst_copilot.api.check_invoice import router as check_invoice_router
 from gst_copilot.api.clients import router as clients_router
 from gst_copilot.api.dashboard import router as dashboard_router
 from gst_copilot.api.feedback import router as feedback_router
+from gst_copilot.api.governance import router as governance_router
 from gst_copilot.api.health import router as health_router
+from gst_copilot.api.platform import router as platform_router
 from gst_copilot.api.rates import router as rates_router
 from gst_copilot.api.reconcile import router as reconcile_router
 from gst_copilot.api.returns import router as returns_router
@@ -81,6 +83,8 @@ def create_app() -> FastAPI:
     app.include_router(dashboard_router)
     app.include_router(rates_router)
     app.include_router(returns_router)  # M9 (ADR 0033)
+    app.include_router(governance_router)  # M11 (ADR 0035)
+    app.include_router(platform_router)
 
     if UI_DIR.exists():
         app.mount("/ui", StaticFiles(directory=UI_DIR, html=True), name="ui")

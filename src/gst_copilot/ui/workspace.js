@@ -365,6 +365,79 @@
     });
   }
 
+  // ------------------------------------------------- firm data, platform (M11)
+
+  function openDeleteFirm() {
+    const name = ws.org ? ws.org.name : '';
+    openDrawer('Delete firm', 'PERMANENT', `
+      <div class="alert alert-error">This deletes ${h(name)} and everything in it at once: members, clients, tasks, rates, activity and Ask Law history. It cannot be undone. Download your data first.</div>
+      <form id="del-form" class="ws-form">
+        <div class="form-group"><label for="del-name">Type the firm's name: ${h(name)}</label>
+          <input type="text" id="del-name" class="text-input" required autocomplete="off"></div>
+        <div class="form-group"><label for="del-password">Your password</label>
+          <input type="password" id="del-password" class="text-input" required autocomplete="current-password"></div>
+        ${ws.me.user.totp_enabled ? `<div class="form-group"><label for="del-code">Two-factor code</label>
+          <input type="text" id="del-code" class="text-input" required autocomplete="one-time-code"></div>` : ''}
+        <div id="del-error" class="alert alert-error hidden"></div>
+        <button type="submit" class="btn btn-danger">Delete the firm for good</button>
+      </form>`);
+    document.getElementById('del-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const code = document.getElementById('del-code');
+      try {
+        await api('/org/delete', { method: 'POST', json: {
+          confirm_name: document.getElementById('del-name').value,
+          password: document.getElementById('del-password').value,
+          code: code ? code.value.trim() : null,
+        } });
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(CLIENT_KEY);
+        window.location.reload();
+      } catch (err) {
+        const el = document.getElementById('del-error');
+        el.textContent = err.message;
+        el.classList.remove('hidden');
+      }
+    });
+  }
+
+  async function renderPlatform() {
+    const q = document.getElementById('platform-search').value.trim();
+    const [stats, firms] = await Promise.all([
+      api('/platform/stats'),
+      api(`/platform/firms${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+    ]);
+    document.getElementById('platform-stats').innerHTML = [
+      ['Firms', `${stats.active_firms} active of ${stats.firms}`],
+      ['Members', stats.members],
+      ['With 2FA', stats.members_with_2fa],
+      ['Clients', stats.clients],
+    ].map(([k, v]) => `<div class="ws-stat"><span class="ws-stat-label">${h(k)}</span><span class="ws-stat-value">${h(v)}</span></div>`).join('');
+    const table = document.getElementById('platform-table');
+    table.innerHTML = `
+      <thead><tr><th>Firm</th><th>Plan</th><th>Seats</th><th>Members</th><th>Clients</th><th>Open tasks</th><th>Last activity</th><th>Status</th></tr></thead>
+      <tbody>${firms.map((f) => `
+        <tr class="${f.is_active ? '' : 'ws-muted'}">
+          <td><strong>${h(f.name)}</strong><div class="ws-task-sub">${h(f.slug)}</div></td>
+          <td><input type="text" class="text-input ws-inline-select" value="${h(f.plan)}" data-plan="${f.id}" maxlength="30" aria-label="Plan"></td>
+          <td><input type="number" class="text-input ws-inline-select ws-seat-input" value="${f.seat_limit}" min="0" data-seats="${f.id}" aria-label="Seat limit (0 = unlimited)"></td>
+          <td>${f.members}</td><td>${f.clients}</td><td>${f.open_tasks}</td>
+          <td>${f.last_activity_at ? fmtWhen(f.last_activity_at) : '-'}</td>
+          <td><button type="button" class="text-link" data-firm-active="${f.id}" data-active="${f.is_active}">${f.is_active ? 'Active: deactivate' : 'Deactivated: activate'}</button></td>
+        </tr>`).join('')}</tbody>`;
+    const save = async (id, body, message) => {
+      try { await api(`/platform/firms/${id}`, { method: 'PATCH', json: body }); toast(message); } catch (err) { toast(err.message, 'error'); }
+      renderPlatform().catch(() => {});
+    };
+    table.querySelectorAll('[data-plan]').forEach((el) => el.addEventListener('change', () => save(el.dataset.plan, { plan: el.value.trim() }, 'Plan saved.')));
+    table.querySelectorAll('[data-seats]').forEach((el) => el.addEventListener('change', () => save(el.dataset.seats, { seat_limit: Number(el.value) }, 'Seat limit saved.')));
+    table.querySelectorAll('[data-firm-active]').forEach((b) => b.addEventListener('click', () => {
+      const active = b.dataset.active === 'true';
+      if (active && !confirm('Deactivate this firm? All its members are signed out and cannot sign in.')) return;
+      save(b.dataset.firmActive, { is_active: !active }, active ? 'Firm deactivated.' : 'Firm activated.');
+    }));
+  }
+
   // ------------------------------------------------------- two-factor (M10)
 
   function openTwoFactorDrawer(forced) {
@@ -481,6 +554,7 @@
     document.querySelectorAll('.ws-only').forEach((el) => el.classList.remove('hidden'));
     document.querySelectorAll('.mgr-only').forEach((el) => el.classList.toggle('hidden', !can('manage_clients')));
     document.querySelectorAll('.admin-only').forEach((el) => el.classList.toggle('hidden', !can('manage_team')));
+    document.getElementById('nav-platform').classList.toggle('hidden', !ws.me.platform_admin);
 
     if (ws.me.must_enroll_2fa) {
       // The firm requires two-factor sign-in: nothing else answers until it is on.
@@ -527,6 +601,7 @@
         'tab-clients': renderClients,
         'tab-team': renderTeam,
         'tab-activity': renderActivity,
+        'tab-platform': renderPlatform,
         'tab-invoice': renderRates,
       };
       const fn = loaders[tab.dataset.tab];
@@ -929,6 +1004,16 @@
     scopeBox.classList.toggle('hidden', !can('manage_firm'));
     document.getElementById('team-scope-select').value = org.staff_client_scope || 'all';
     document.getElementById('team-2fa-select').value = String(!!org.require_2fa);
+    const privacy = document.getElementById('data-privacy-card');
+    privacy.classList.toggle('hidden', !can('manage_firm'));
+    ws.org = org;
+    const days = ws.me.retention_defaults || {};
+    document.getElementById('retention-default').textContent =
+      `Platform default (${days.activity ? `${days.activity} days` : 'forever'})`;
+    const sel = document.getElementById('retention-select');
+    const value = String(org.retention_days || 0);
+    if (![...sel.options].some((o) => o.value === value)) sel.add(new Option(`${value} days`, value));
+    sel.value = value;
     const admin = can('manage_team');
     const meId = ws.me.user.id;
     const table = document.getElementById('team-table');
@@ -948,7 +1033,8 @@
             ${ws.config.email_enabled && u.is_active ? `<button type="button" class="text-link" data-invite="${u.id}">Email sign-in link</button>` : ''}
             <button type="button" class="text-link" data-reset="${u.id}">Reset password</button>
             ${u.totp_enabled ? `<button type="button" class="text-link" data-reset2fa="${u.id}">Reset 2FA</button>` : ''}
-            <button type="button" class="text-link" data-toggle="${u.id}" data-active="${u.is_active}">${u.is_active ? 'Deactivate' : 'Reactivate'}</button>`}</td>` : ''}
+            <button type="button" class="text-link" data-toggle="${u.id}" data-active="${u.is_active}">${u.is_active ? 'Deactivate' : 'Reactivate'}</button>
+            ${!u.is_active && u.role !== 'owner' && !u.email.endsWith('@erased.invalid') ? `<button type="button" class="text-link ws-danger-link" data-erase="${u.id}">Erase data</button>` : ''}`}</td>` : ''}
         </tr>`).join('')}</tbody>`;
     table.querySelectorAll('[data-role]').forEach((sel) => sel.addEventListener('change', async () => {
       try { await api(`/org/users/${sel.dataset.role}`, { method: 'PATCH', json: { role: sel.value } }); toast('Role changed.'); } catch (err) { toast(err.message, 'error'); }
@@ -965,6 +1051,11 @@
         await api(`/org/users/${b.dataset.invite}/send-invite`, { method: 'POST' });
         toast('Sign-in link emailed.');
       } catch (err) { toast(err.message, 'error'); }
+    }));
+    table.querySelectorAll('[data-erase]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('Erase this former member\'s name, email and sign-in for good? Their tasks and history stay with the firm as "Former member". This cannot be undone.')) return;
+      try { await api(`/org/users/${b.dataset.erase}/erase`, { method: 'POST' }); toast('Personal data erased.'); } catch (err) { toast(err.message, 'error'); }
+      renderTeam();
     }));
     table.querySelectorAll('[data-reset2fa]').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('Turn off two-factor sign-in for this member (lost phone)? They are signed out everywhere.')) return;
@@ -1153,6 +1244,31 @@
       } catch (err) { toast(err.message, 'error'); renderTeam(); }
     });
     document.getElementById('btn-bulk-users').addEventListener('click', openBulkUsers);
+    document.getElementById('retention-select').addEventListener('change', async (e) => {
+      try {
+        await api('/org/retention', { method: 'PUT', json: { retention_days: Number(e.target.value) } });
+        toast('Retention period saved. Older history is removed overnight.');
+      } catch (err) { toast(err.message, 'error'); renderTeam(); }
+    });
+    document.getElementById('btn-export-firm').addEventListener('click', async () => {
+      try {
+        const res = await fetch('/org/export');
+        if (!res.ok) throw new Error(`Export failed (${res.status})`);
+        const blob = await res.blob();
+        const name = (res.headers.get('content-disposition') || '').match(/filename="([^"]+)"/);
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = name ? name[1] : 'firm-export.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      } catch (err) { toast(err.message, 'error'); }
+    });
+    document.getElementById('btn-delete-firm').addEventListener('click', openDeleteFirm);
+    let platformTimer;
+    document.getElementById('platform-search').addEventListener('input', () => {
+      clearTimeout(platformTimer);
+      platformTimer = setTimeout(() => renderPlatform().catch((err) => toast(err.message, 'error')), 250);
+    });
     document.getElementById('activity-filter-kind').addEventListener('change', () => renderActivity());
     document.getElementById('btn-new-rate').addEventListener('click', openNewRate);
     const rateInput = document.getElementById('input-import-rates');
