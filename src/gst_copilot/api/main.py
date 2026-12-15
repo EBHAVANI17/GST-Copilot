@@ -5,6 +5,7 @@ In Docker:     see Dockerfile and docker-compose.yml
 """
 
 import asyncio
+import hmac
 import logging
 import time
 import uuid
@@ -17,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from gst_copilot import __version__
+from gst_copilot import __version__, metrics
 from gst_copilot.api.ask import router as ask_router
 from gst_copilot.api.auth import router as auth_router
 from gst_copilot.api.check_invoice import router as check_invoice_router
@@ -86,6 +87,17 @@ def create_app() -> FastAPI:
     app.include_router(governance_router)  # M11 (ADR 0035)
     app.include_router(platform_router)
 
+    @app.get("/metrics", include_in_schema=False)
+    async def metrics_endpoint(request: Request) -> Response:
+        s = get_settings()
+        if not s.metrics_enabled:
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        if s.metrics_token:
+            sent = request.headers.get("authorization", "")
+            if not hmac.compare_digest(sent, f"Bearer {s.metrics_token}"):
+                return JSONResponse({"detail": "Not Found"}, status_code=404)
+        return Response(metrics.render(), media_type="text/plain; version=0.0.4")
+
     if UI_DIR.exists():
         app.mount("/ui", StaticFiles(directory=UI_DIR, html=True), name="ui")
 
@@ -124,6 +136,13 @@ def create_app() -> FastAPI:
         finally:
             duration_ms = round((time.perf_counter() - start) * 1000, 1)
             request_id_var.reset(token)
+        route = request.scope.get("route")
+        metrics.observe(
+            request.method,
+            getattr(route, "path", "unmatched"),
+            response.status_code,
+            duration_ms / 1000,
+        )
 
         # Standard production security headers and tracing ID (ADR 0029)
         response.headers["x-request-id"] = request_id

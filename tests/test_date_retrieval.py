@@ -86,8 +86,14 @@ async def test_ask_endpoint_accepts_and_returns_as_of() -> None:
         section="16",
     )
 
+    from gst_copilot.embeddings import FakeEmbedder, get_embedder
+    from gst_copilot.rag.rerank import FakeReranker, get_reranker
+
     app = create_app()
     app.dependency_overrides[get_ask_recorder] = lambda: None
+    # No model downloads: `ask` is mocked, so the test must pass offline.
+    app.dependency_overrides[get_embedder] = lambda: FakeEmbedder(384)
+    app.dependency_overrides[get_reranker] = lambda: FakeReranker()
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         with patch("gst_copilot.api.ask.ask", new_callable=AsyncMock) as mock_ask:
             mock_ask.return_value = service.AskResult(

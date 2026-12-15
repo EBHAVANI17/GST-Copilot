@@ -68,6 +68,11 @@ class Settings(BaseSettings):
     # Comma-separated emails of the people who run this deployment. They get the
     # Platform tab (every firm, plans, seats). Outside local/ci they must have 2FA on.
     platform_admin_emails: str = ""
+    # --- Operations (M12, ADR 0036) ---
+    # GET /metrics for Prometheus. With METRICS_TOKEN set, scrapers must send
+    # "Authorization: Bearer <token>"; otherwise restrict /metrics at your proxy.
+    metrics_enabled: bool = True
+    metrics_token: str = ""
     # Where links in emails point, e.g. https://gst.example.in (no trailing slash).
     app_base_url: str = "http://localhost:8000"
 

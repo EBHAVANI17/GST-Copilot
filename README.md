@@ -32,6 +32,7 @@ A date-aware GST compliance assistant for small businesses and their accountants
 | M9 | GSTR-1 tables and GSTR-3B 3.1/3.2 drafted from a sales register | ✅ |
 | M10 | Security: two-factor sign-in, HttpOnly cookie sessions with CSRF, rate limits | ✅ |
 | M11 | Data governance: retention, firm export, member erasure, firm deletion; platform console | ✅ |
+| M12 | Operations: offline-safe tests, browser tests in CI, Prometheus metrics, backup/restore runbook | ✅ |
 
 Milestone summaries: [M3](docs/milestones/m3.md), [M4](docs/milestones/m4.md), [M5](docs/milestones/m5.md), [M6](docs/milestones/m6.md), [M7](docs/milestones/m7.md)
 
@@ -218,7 +219,13 @@ ruff check . && ruff format --check .
 mypy src
 pytest -q                                    # unit tests
 EMBEDDING_PROVIDER=fake pytest -m integration  # needs Postgres (docker compose up db)
+pip install -e ".[ui]" && playwright install chromium
+pytest -m ui                                 # browser tests; needs a migrated database
 ```
+
+Backups: `scripts/backup.sh` and `scripts/restore.sh`; see
+[docs/runbooks/backup-restore.md](docs/runbooks/backup-restore.md). Prometheus metrics are
+at `/metrics` (ADR 0036).
 
 ## Project layout
 
@@ -239,6 +246,7 @@ src/gst_copilot/
   api/platform.py    platform console: every firm, plans, seats (M11)
   returns/           sales register reader and outward return compiler (M9)
   workspace/         passwords, tokens, 2FA, rate limits, roles, client access, due dates, audit, email, CLI (M7-M10)
+  metrics.py         Prometheus metrics at /metrics (M12)
   config.py          settings from environment variables
   logging.py         JSON logs with request IDs
   db/                async SQLAlchemy engine, sessions, tables

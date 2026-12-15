@@ -1,0 +1,137 @@
+"""Browser tests of the web UI against a real server and Postgres (M12, ADR 0036).
+
+Run with: pytest -m ui   (needs `pip install playwright` and `playwright install chromium`,
+a migrated database in DATABASE_URL, and no other server on the chosen port).
+Set PLAYWRIGHT_CHROMIUM_PATH to use an already-installed Chromium.
+"""
+
+import os
+import socket
+import subprocess
+import sys
+import time
+import uuid
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+pytestmark = pytest.mark.ui
+playwright = pytest.importorskip("playwright.sync_api")
+
+PASSWORD = "Str0ng-Passw0rd!"
+SAMPLE = Path(__file__).parent / "fixtures" / "sales_register_sample.csv"
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+@pytest.fixture(scope="module")
+def server() -> Iterator[str]:
+    port = _free_port()
+    env = {
+        **os.environ,
+        "AUTH_REQUIRED": "true",
+        "WARMUP_ENABLED": "false",
+        "EMBEDDING_PROVIDER": "fake",
+        "RERANKER": "fake",
+        "EMAIL_BACKEND": "console",
+        "RATE_LIMIT_ENABLED": "false",
+    }
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "gst_copilot.api.main:app", "--port", str(port)],
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    base = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(60):
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+                    break
+            except OSError:
+                time.sleep(0.25)
+        else:
+            pytest.fail("server did not start")
+        yield base
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
+@pytest.fixture
+def page(server: str) -> Iterator[Any]:
+    with playwright.sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_PATH"))
+        page = browser.new_page(viewport={"width": 1400, "height": 1000})
+        errors: list[str] = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("dialog", lambda d: d.accept())
+        page.goto(f"{server}/ui/")
+        yield page
+        browser.close()
+        assert errors == [], errors
+
+
+def _signup(page: Any, firm: str) -> str:
+    email = f"ui-{uuid.uuid4().hex[:10]}@example.in"
+    page.click('[data-auth-mode="signup"]')
+    page.fill("#signup-firm", firm)
+    page.fill("#signup-name", "Ui Owner")
+    page.fill("#signup-email", email)
+    page.fill("#signup-password", PASSWORD)
+    page.click("#signup-form button[type=submit]")
+    page.wait_for_selector("#user-menu:not(.hidden)")
+    return email
+
+
+def test_signup_client_and_draft_returns(page: Any) -> None:
+    _signup(page, "UI Test Firm")
+    # The session is an HttpOnly cookie: page scripts cannot see it.
+    assert "gstc_session" not in page.evaluate("document.cookie")
+    page.click('[data-tab="tab-clients"]')
+    page.click("#btn-new-client")
+    page.fill("#cf-name", "Acme Traders")
+    page.fill("#cf-gstin", "29ABCCE1234F1ZY")
+    page.click("#client-form button[type=submit]")
+    page.wait_for_selector("#clients-table >> text=Acme Traders")
+    page.select_option("#client-context-select", label="Acme Traders (29ABCCE1234F1ZY)")
+
+    page.click('[data-tab="tab-returns"]')
+    page.set_input_files("#input-sales", str(SAMPLE))
+    page.click("#returns-submit")
+    page.wait_for_selector("#returns-output:not(.hidden)")
+    text = page.text_content("#returns-output") or ""
+    assert "282000.00" in text and "State 29" in text
+
+
+def test_two_factor_sign_in(page: Any) -> None:
+    from gst_copilot.workspace import twofactor
+
+    email = _signup(page, "UI 2FA Firm")
+    page.click("#user-menu-btn")
+    page.click("#btn-two-factor")
+    page.fill("#tf-password", PASSWORD)
+    page.click("#tf-setup-form button[type=submit]")
+    page.wait_for_selector("#tf-step2:not(.hidden)")
+    secret = (page.text_content("#tf-secret") or "").replace(" ", "")
+    page.fill("#tf-code", twofactor.code_at(secret, twofactor.current_step()))
+    page.click("#tf-enable-form button[type=submit]")
+    page.wait_for_selector(".tf-codes")
+    page.click("#tf-done")
+
+    page.click("#user-menu-btn")
+    page.click("#btn-logout")
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", email)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("#mfa-form:not(.hidden)")
+    page.fill("#mfa-code", twofactor.code_at(secret, twofactor.current_step() + 1))
+    page.click("#mfa-form button[type=submit]")
+    page.wait_for_selector("#user-menu:not(.hidden)")
