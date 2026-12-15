@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GST Copilot - One workspace for your whole GST practice</title>
+  <meta name="description" content="GST Copilot helps tax firms run their GST practice: return calendar for every client, a notice desk that reads notices and drafts replies, ITC reconciliation, GSTR-1 and 3B drafts, and answers from the law with sections cited.">
+  <link rel="icon" type="image/svg+xml" href="/ui/favicon.svg">
+  <link rel="stylesheet" href="/ui/landing.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav" id="top">
+    <div class="wrap nav-inner">
+      <a class="logo" href="/" aria-label="GST Copilot home">
+        <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0f172a"/>
+          <path d="M16 5L7 9v8c0 6.075 3.84 11.41 9 12.8 5.16-1.39 9-6.725 9-12.8V9l-9-4z" fill="#0f172a" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M11 16l3.5 3.5 7-7" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>GST Copilot</span>
+      </a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="#features">Features</a>
+        <a href="#notices">Notice Desk</a>
+        <a href="#how">How it works</a>
+        <a href="#security">Security</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="nav-cta">
+        <a class="btn btn-ghost" href="/ui/#login" data-signed-out>Sign in</a>
+        <a class="btn btn-primary" href="/ui/#signup" data-signed-out>Start free</a>
+        <a class="btn btn-primary hidden" href="/ui/" data-signed-in>Open workspace</a>
+      </div>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="mobile-menu hidden" id="mobile-menu">
+      <a href="#features">Features</a>
+      <a href="#notices">Notice Desk</a>
+      <a href="#how">How it works</a>
+      <a href="#security">Security</a>
+      <a href="#faq">FAQ</a>
+      <a href="/ui/#login" data-signed-out>Sign in</a>
+      <a class="btn btn-primary" href="/ui/#signup" data-signed-out>Start free</a>
+      <a class="btn btn-primary hidden" href="/ui/" data-signed-in>Open workspace</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">For CA firms and GST practitioners</p>
+          <h1>Run your whole GST practice from one workspace.</h1>
+          <p class="lead">Every client's return dates, every department notice, every reconciliation and every staff member's work in one place. Nothing slips, and your team spends its time on judgment, not typing.</p>
+          <div class="hero-cta">
+            <a class="btn btn-primary btn-lg" href="/ui/#signup" data-signed-out>Create your firm's workspace</a>
+            <a class="btn btn-primary btn-lg hidden" href="/ui/" data-signed-in>Open workspace</a>
+            <a class="btn btn-ghost btn-lg" href="#how">See how it works</a>
+          </div>
+          <ul class="hero-points">
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>No card needed to start</li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Your firm's data is visible only to your firm</li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Uploaded registers are read, not stored</li>
+          </ul>
+        </div>
+
+        <!-- Illustrative product preview (static HTML, not real data) -->
+        <div class="mock" role="img" aria-label="Illustration of the GST Copilot dashboard with open tasks, overdue items and a notice due soon">
+          <div class="mock-bar"><span></span><span></span><span></span><em>Dashboard</em></div>
+          <div class="mock-body">
+            <div class="mock-stats">
+              <div><small>Open tasks</small><b>18</b><i>4 waiting for review</i></div>
+              <div class="warn"><small>Due in 7 days</small><b>6</b><i>plan the week</i></div>
+              <div class="danger"><small>Open notices</small><b>3</b><i>1 past reply date</i></div>
+            </div>
+            <div class="mock-card">
+              <div class="mock-card-head"><b>Notice desk</b><span class="pill amber">2 days left</span></div>
+              <div class="mock-notice">
+                <div><strong>ASMT-10</strong> <span class="muted">Scrutiny of returns, FY 2024-25</span></div>
+                <div class="muted">Acme Traders &middot; Rs 4,52,300 &middot; s.61, s.16(2)(aa), r.99</div>
+              </div>
+              <div class="mock-draft"><span class="line w90"></span><span class="line w70"></span><span class="line w80"></span><span class="tag">Reply draft ready</span></div>
+            </div>
+            <div class="mock-card">
+              <div class="mock-card-head"><b>My tasks</b></div>
+              <ul class="mock-tasks">
+                <li><span>GSTR-3B, Nov 2026 &middot; Bharat Foods</span><span class="pill indigo">In progress</span></li>
+                <li><span>GSTR-1, Nov 2026 &middot; Delhi Textiles</span><span class="pill gray">Due 11 Dec</span></li>
+                <li><span>ITC reconciliation &middot; Acme Traders</span><span class="pill green">Done</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Problem -> outcome strip -->
+    <section class="strip">
+      <div class="wrap strip-grid">
+        <div><b>Return calendar, built for you</b><span>GSTR-1, 3B and 9 dates for every client, monthly or QRMP, assigned to the right person.</span></div>
+        <div><b>Notices never missed</b><span>The reply date is read from the notice and becomes a task with a countdown.</span></div>
+        <div><b>Answers you can cite</b><span>Questions are answered from the Act and Rules, with the section quoted.</span></div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Everything a GST practice does, in one place</p>
+          <h2>Built around how a tax firm actually works</h2>
+          <p class="lead">From the owner planning the month to the junior filing the return, everyone works from the same list of clients, deadlines and documents.</p>
+        </div>
+        <div class="features">
+          <article class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div>
+            <h3>Return calendar and tasks</h3>
+            <p>Generate a month of GSTR-1, 3B and annual return tasks for every client in one click. Assign, comment, review and track what is overdue.</p>
+          </article>
+          <article class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l8 6 8-6"/><rect x="4" y="6" width="16" height="12" rx="2"/></svg></div>
+            <h3>Notice Desk</h3>
+            <p>Upload a notice and the form, reference, DIN, period, sections, amount and reply date are read for you. A reply draft cites the law.</p>
+          </article>
+          <article class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></div>
+            <h3>Ask the law</h3>
+            <p>Ask in plain English. Answers come from the CGST Act, Rules and circulars, with the section and its date shown, so you can check them.</p>
+          </article>
+          <article class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7"/><path d="M15 15l2 2 4-4"/></svg></div>
+            <h3>ITC reconciliation</h3>
+            <p>Match the purchase register against GSTR-2B and see every invoice that is missing, short or mismatched, with the reason.</p>
+          </article>
+          <article class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg></div>
+            <h3>GSTR-1 and 3B drafts</h3>
+            <p>Turn a sales register into GSTR-1 tables (B2B, B2CL, B2CS, exports, notes, HSN) and the 3B 3.1 and 3.2 summary, ready to review.</p>
+          </article>
+          <article class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4v5c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div>
+            <h3>Invoice checks</h3>
+            <p>Check an invoice's GSTIN, tax arithmetic, place of supply and rate against your firm's own HSN and SAC rate list.</p>
+          </article>
+          <article class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.2c2.9.4 5.5 2.6 5.5 5.8"/></svg></div>
+            <h3>Team and roles</h3>
+            <p>Owner, admin, manager and staff roles. Limit staff to the clients they work on. Add many employees at once from a list.</p>
+          </article>
+          <article class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg></div>
+            <h3>Dashboard and activity</h3>
+            <p>See each person's workload, what is overdue and what changed today. Every action is recorded in the firm's activity trail.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Notice Desk spotlight -->
+    <section class="section spotlight" id="notices">
+      <div class="wrap spotlight-grid">
+        <div>
+          <p class="eyebrow light">Notice Desk</p>
+          <h2>From a department notice to a reply draft in minutes</h2>
+          <p class="lead">Notices are the riskiest work in a practice: miss a reply date in ASMT-10, DRC-01 or REG-17 and the client faces a demand or a cancelled registration.</p>
+          <ol class="steps-inline">
+            <li><b>Upload the notice</b><span>PDF or pasted text. The file itself is not kept.</span></li>
+            <li><b>Check what was read</b><span>Form, reference, DIN, dates, period, sections, rules, amount, and the client matched by GSTIN.</span></li>
+            <li><b>A reply task opens</b><span>Due on the reply date, assigned to the client's lead, with a days-left countdown.</span></li>
+            <li><b>Generate the draft</b><span>Heading, references, the law quoted, a point-wise reply and a documents checklist. You write the merits.</span></li>
+          </ol>
+        </div>
+        <div class="notice-card" role="img" aria-label="Illustration of a notice read by GST Copilot">
+          <div class="nc-head"><span class="pill amber">Reply due 12 Dec 2026</span><span class="muted">read from the notice</span></div>
+          <dl>
+            <dt>Form</dt><dd>ASMT-10 <span class="muted">Scrutiny of returns</span></dd>
+            <dt>Reference</dt><dd>ZD291126012345A</dd>
+            <dt>Period</dt><dd>FY 2024-25</dd>
+            <dt>Amount</dt><dd>Rs 4,52,300.00</dd>
+            <dt>Provisions</dt><dd>s.61, s.16(2)(aa), s.73, s.74, r.99</dd>
+            <dt>Client</dt><dd>Acme Traders <span class="muted">matched by GSTIN</span></dd>
+          </dl>
+          <div class="nc-foot"><span class="btn btn-primary btn-sm" aria-hidden="true">Generate draft</span><span class="muted">Reply in ASMT-11</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section class="section" id="how">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">How it works</p>
+          <h2>Set up your firm in an afternoon</h2>
+        </div>
+        <ol class="steps">
+          <li>
+            <span class="step-no">1</span>
+            <h3>Create your firm</h3>
+            <p>Sign up with your firm's name. You become its owner.</p>
+          </li>
+          <li>
+            <span class="step-no">2</span>
+            <h3>Add clients and team</h3>
+            <p>Import clients from a CSV with GSTIN and filing frequency. Add employees one by one or in bulk.</p>
+          </li>
+          <li>
+            <span class="step-no">3</span>
+            <h3>Generate the calendar</h3>
+            <p>One click creates the month's return tasks for every client, assigned to each client's lead.</p>
+          </li>
+          <li>
+            <span class="step-no">4</span>
+            <h3>Work from one list</h3>
+            <p>Staff work their tasks and notices, managers review, and the owner sees the whole firm on the dashboard.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Security -->
+    <section class="section muted-bg" id="security">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Security and privacy</p>
+          <h2>Client data handled the way a CA firm would expect</h2>
+        </div>
+        <div class="security">
+          <div><h3>Separate by firm</h3><p>Every record belongs to one firm. Another firm's client, task or notice cannot be seen, even by guessing its address.</p></div>
+          <div><h3>Two-step sign-in</h3><p>Authenticator-app codes with recovery codes. The owner can require it for every member.</p></div>
+          <div><h3>Registers are not stored</h3><p>Purchase and sales registers, GSTR-2B files, invoices and notices are read in memory and discarded. Only what you save is kept.</p></div>
+          <div><h3>Activity trail</h3><p>Who created, assigned, changed or deleted what, and when, for every member of the firm.</p></div>
+          <div><h3>Your data, your call</h3><p>Export everything at any time. Set how long history is kept. Erase a former employee's details or delete the firm.</p></div>
+          <div><h3>Protected sessions</h3><p>Secure session cookies, protection against forged requests, and limits on repeated sign-in attempts.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq">
+      <div class="wrap narrow">
+        <div class="section-head">
+          <p class="eyebrow">Questions</p>
+          <h2>Frequently asked</h2>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>Does it file returns on the GST portal?</summary>
+            <p>No. It prepares and checks: GSTR-1 tables, the 3B summary, reconciliations and notice replies. Filing stays with you on the GST portal, after your review.</p>
+          </details>
+          <details>
+            <summary>Is the answer from Ask Law tax advice?</summary>
+            <p>No. It is information drawn from the law's text, with the section shown so you can verify it. The professional judgment remains yours.</p>
+          </details>
+          <details>
+            <summary>How many employees and clients can a firm have?</summary>
+            <p>As many as the plan set for your firm allows. The owner and admins add employees; each person gets their own sign-in and role.</p>
+          </details>
+          <details>
+            <summary>Can a junior see every client?</summary>
+            <p>Your choice. By default everyone sees every client; switch on "assigned only" and staff see just the clients they lead or are added to. Managers always see all.</p>
+          </details>
+          <details>
+            <summary>Do you keep the files we upload?</summary>
+            <p>No. Registers, 2B files, invoices and notices are read and then discarded. The facts you choose to save, such as a notice's reference and reply date, are kept in your firm's workspace.</p>
+          </details>
+          <details>
+            <summary>What does a notice reply draft contain?</summary>
+            <p>The heading and references, the provisions cited in the notice quoted from the law, a point-wise reply structure with placeholders, a documents checklist and the prayer. You fill in the facts and the arguments.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section class="cta-band">
+      <div class="wrap cta-inner">
+        <div>
+          <h2>Give your team one place to work.</h2>
+          <p>Create your firm's workspace and add your first client in a few minutes.</p>
+        </div>
+        <div class="cta-buttons">
+          <a class="btn btn-light btn-lg" href="/ui/#signup" data-signed-out>Start free</a>
+          <a class="btn btn-outline-light btn-lg" href="/ui/#login" data-signed-out>Sign in</a>
+          <a class="btn btn-light btn-lg hidden" href="/ui/" data-signed-in>Open workspace</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="logo small">
+        <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0f172a"/>
+          <path d="M16 5L7 9v8c0 6.075 3.84 11.41 9 12.8 5.16-1.39 9-6.725 9-12.8V9l-9-4z" fill="#0f172a" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M11 16l3.5 3.5 7-7" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>GST Copilot</span>
+      </div>
+      <p class="disclaimer">Information, not tax advice. Always check the source notification, and the GST portal, before filing.</p>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="#features">Features</a>
+        <a href="#security">Security</a>
+        <a href="/ui/#login">Sign in</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="/ui/landing.js"></script>
+</body>
+</html>

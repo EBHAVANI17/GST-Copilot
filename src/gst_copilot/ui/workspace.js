@@ -161,7 +161,18 @@
 
   function hideAuth() { document.getElementById('auth-screen').classList.add('hidden'); }
 
+  const AUTH_TITLES = {
+    login: ['Welcome back', 'Sign in to your firm\'s workspace.'],
+    signup: ['Create your firm\'s workspace', 'You will be the owner. Add your team and clients next.'],
+    forgot: ['Reset your password', 'We will email you a link to choose a new one.'],
+    setpw: ['Choose your password', 'Set a password to finish signing in.'],
+    mfa: ['Two-step verification', 'Enter the code from your authenticator app.'],
+  };
+
   function setAuthMode(mode) {
+    const [title, sub] = AUTH_TITLES[mode] || AUTH_TITLES.login;
+    document.getElementById('auth-heading').textContent = title;
+    document.getElementById('auth-sub').textContent = sub;
     document.querySelectorAll('.auth-switch-btn').forEach((b) => b.classList.toggle('active', b.dataset.authMode === mode));
     document.querySelector('.auth-switch').classList.toggle('hidden', mode === 'setpw' || mode === 'forgot' || mode === 'mfa');
     ['login', 'signup', 'forgot', 'setpw', 'mfa'].forEach((m) =>
@@ -179,6 +190,15 @@
   function bindAuth() {
     document.querySelectorAll('.auth-switch-btn').forEach((b) => b.addEventListener('click', () => setAuthMode(b.dataset.authMode)));
     document.getElementById('auth-forgot-link').addEventListener('click', () => setAuthMode('forgot'));
+    document.querySelectorAll('[data-pw-toggle]').forEach((b) => b.addEventListener('click', () => {
+      const input = b.parentElement.querySelector('input');
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      b.setAttribute('aria-pressed', String(show));
+      b.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      b.title = show ? 'Hide password' : 'Show password';
+    }));
+    document.getElementById('auth-close').addEventListener('click', hideAuth);
     document.querySelectorAll('[data-auth-back]').forEach((b) => b.addEventListener('click', () => setAuthMode('login')));
 
     document.getElementById('forgot-form').addEventListener('submit', async (e) => {
@@ -1303,11 +1323,27 @@
       showAuth();
       return;
     }
+    // Links from the landing page: /ui/#signup and /ui/#login open that form.
+    const authFromHash = () => {
+      const h = window.location.hash;
+      const mode = h === '#signup' && ws.config.allow_signup ? 'signup'
+        : (h === '#login' || h === '#signup') ? 'login' : null;
+      if (mode) history.replaceState(null, '', window.location.pathname + window.location.search);
+      return mode;
+    };
+    const wanted = authFromHash();
+    window.addEventListener('hashchange', () => {
+      const mode = authFromHash();
+      if (mode && !token()) { setAuthMode(mode); showAuth(); }
+    });
+    document.getElementById('auth-close').classList.toggle('hidden', !!ws.config.auth_required);
     if (token()) {
       await start();
     } else if (ws.config.auth_required) {
+      setAuthMode(wanted || 'login');
       showAuth();
     } else {
+      if (wanted) { setAuthMode(wanted); showAuth(); }
       // Anonymous mode: tools work without an account; offer sign-in for the workspace.
       const btn = document.createElement('button');
       btn.type = 'button';

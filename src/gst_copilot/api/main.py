@@ -15,7 +15,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from gst_copilot import __version__, metrics
@@ -106,8 +106,9 @@ def create_app() -> FastAPI:
         app.mount("/ui", StaticFiles(directory=UI_DIR, html=True), name="ui")
 
         @app.get("/", include_in_schema=False)
-        async def root_redirect() -> RedirectResponse:
-            return RedirectResponse("/ui", status_code=307)
+        async def landing() -> FileResponse:
+            """The public landing page; its buttons lead to /ui/#signup and /ui/#login."""
+            return FileResponse(UI_DIR / "landing.html", media_type="text/html")
 
     @app.exception_handler(Exception)
     async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
