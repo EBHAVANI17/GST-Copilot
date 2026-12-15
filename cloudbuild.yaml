@@ -1,0 +1,10 @@
+# Google Cloud Build: builds the image with the models inside and pushes it.
+# Used by scripts/deploy-cloudrun.sh:
+#   gcloud builds submit --config cloudbuild.yaml --substitutions=_IMAGE=<image>
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "--build-arg", "PREFETCH_MODELS=true", "-t", "${_IMAGE}", "."]
+images: ["${_IMAGE}"]
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1800s

@@ -21,6 +21,17 @@ RUN mkdir -p /home/app/.cache && chown -R app:app /home/app/.cache
 USER app
 # fastembed stores downloaded models here (a volume in docker-compose, so it downloads once).
 ENV EMBEDDING_CACHE_DIR=/home/app/.cache/fastembed
+# PREFETCH_MODELS=true downloads the embedding and reranker models into the image, so
+# hosts that start containers on demand (Cloud Run) do not download them on every cold
+# start. Adds about 250 MB to the image. Used by cloudbuild.yaml.
+ARG PREFETCH_MODELS=false
+RUN if [ "$PREFETCH_MODELS" = "true" ]; then python -c "\
+from fastembed import TextEmbedding; \
+from fastembed.rerank.cross_encoder import TextCrossEncoder; \
+from gst_copilot.config import get_settings; \
+s = get_settings(); \
+TextEmbedding(model_name=s.embedding_model, cache_dir=s.embedding_cache_dir); \
+TextCrossEncoder(model_name=s.reranker_model, cache_dir=s.embedding_cache_dir)"; fi
 EXPOSE 8000
 # The platform restarts the container if this fails repeatedly.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \

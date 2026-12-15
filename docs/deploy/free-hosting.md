@@ -1,5 +1,9 @@
 # Free hosting: Render + Neon
 
+> Recommended instead: [Google Cloud Run + Neon](cloud-run.md). It has more memory,
+> starts faster, and runs the daily jobs. It needs a card, but a small firm normally
+> stays inside the free allowances. Render below needs no card.
+
 This runs GST Copilot for a firm at no cost:
 
 - **Render** (free web service) runs the Docker image from this repository.

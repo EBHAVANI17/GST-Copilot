@@ -1281,3 +1281,19 @@ async def test_notice_desk(client: AsyncClient) -> None:
     assert (await client.get(f"/tasks/{n['task_id']}", headers=auth(owner))).status_code == 404
     kinds = [a["kind"] for a in (await client.get("/activity", headers=auth(owner))).json()]
     assert {"notice.created", "notice.status", "notice.draft", "notice.deleted"} <= set(kinds)
+
+
+async def test_scheduled_jobs_endpoint(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cloud Run: Cloud Scheduler runs the daily jobs over HTTP with a token."""
+    await signup(client)
+    assert (await client.post("/internal/jobs/retention-purge")).status_code == 404  # off
+    monkeypatch.setattr(get_settings(), "jobs_token", "s3cret-token-value")
+    r = await client.post("/internal/jobs/retention-purge", headers=auth("wrong"))
+    assert r.status_code == 401
+    assert (await client.post("/internal/jobs/retention-purge")).status_code == 401
+    r = await client.post("/internal/jobs/retention-purge", headers=auth("s3cret-token-value"))
+    assert r.status_code == 200 and r.json()["job"] == "retention-purge"
+    r = await client.post("/internal/jobs/due-reminders", headers=auth("s3cret-token-value"))
+    assert r.status_code == 200 and r.json()["sent"] >= 0

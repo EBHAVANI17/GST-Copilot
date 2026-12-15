@@ -1,0 +1,16 @@
+# Files not uploaded to Cloud Build (the Dockerfile needs only pyproject.toml, src/,
+# alembic.ini, migrations/ and scripts/start.sh).
+.git
+.gitignore
+.github
+.venv
+venv
+**/__pycache__
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.env
+tests
+evals
+docs
+corpus

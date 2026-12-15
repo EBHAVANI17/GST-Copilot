@@ -39,7 +39,8 @@ Milestone summaries: [M3](docs/milestones/m3.md), [M4](docs/milestones/m4.md), [
 
 ## Deploy for free
 
-Render (free web service) plus Neon (free Postgres): `render.yaml` is a one-click Blueprint. Steps, limits and why Cloudflare cannot host it: [docs/deploy/free-hosting.md](docs/deploy/free-hosting.md).
+- **Recommended:** Google Cloud Run plus Neon Postgres. One script, `scripts/deploy-cloudrun.sh`, run in Cloud Shell: [docs/deploy/cloud-run.md](docs/deploy/cloud-run.md).
+- **No card:** Render plus Neon with the `render.yaml` Blueprint. Steps, limits, and why Cloudflare cannot host this app: [docs/deploy/free-hosting.md](docs/deploy/free-hosting.md).
 
 ## Targets (SLOs)
 

@@ -27,6 +27,7 @@ from gst_copilot.api.dashboard import router as dashboard_router
 from gst_copilot.api.feedback import router as feedback_router
 from gst_copilot.api.governance import router as governance_router
 from gst_copilot.api.health import router as health_router
+from gst_copilot.api.jobs import router as jobs_router
 from gst_copilot.api.notices import router as notices_router
 from gst_copilot.api.platform import router as platform_router
 from gst_copilot.api.rates import router as rates_router
@@ -88,6 +89,7 @@ def create_app() -> FastAPI:
     app.include_router(governance_router)  # M11 (ADR 0035)
     app.include_router(platform_router)
     app.include_router(notices_router)  # M13 (ADR 0037)
+    app.include_router(jobs_router)  # scheduled jobs without a worker (Cloud Run)
 
     @app.get("/metrics", include_in_schema=False)
     async def metrics_endpoint(request: Request) -> Response:

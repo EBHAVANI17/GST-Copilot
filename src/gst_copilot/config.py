@@ -100,6 +100,10 @@ class Settings(BaseSettings):
     # Comma-separated emails of the people who run this deployment. They get the
     # Platform tab (every firm, plans, seats). Outside local/ci they must have 2FA on.
     platform_admin_emails: str = ""
+    # Lets a scheduler (Google Cloud Scheduler, cron, GitHub Actions) run the daily jobs
+    # through POST /internal/jobs/{name} with "Authorization: Bearer <token>", where no
+    # background worker runs. Empty: the endpoint is off (404).
+    jobs_token: str = ""
     # --- Operations (M12, ADR 0036) ---
     # GET /metrics for Prometheus. With METRICS_TOKEN set, scrapers must send
     # "Authorization: Bearer <token>"; otherwise restrict /metrics at your proxy.
