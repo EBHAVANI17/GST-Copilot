@@ -165,3 +165,12 @@
 .btn-outline.btn-danger { background: transparent; color: var(--danger, #dc2626); }
 .ws-danger-link { color: var(--danger, #dc2626); }
 .ws-seat-input { width: 90px; }
+
+/* Notice desk (M13) */
+#tab-notices .muted, #detail-drawer .muted { color: var(--text-muted, #6b7280); font-weight: 400; font-size: 0.85em; }
+.ws-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.ws-warn { background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; border-radius: 8px; padding: 8px 12px; margin: 12px 0; font-size: 0.9em; }
+.ws-note { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 8px; padding: 8px 12px; margin: 12px 0; font-size: 0.9em; }
+.ws-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85em; width: 100%; }
+#detail-drawer .ws-actions { flex-wrap: wrap; margin-top: 8px; white-space: normal; }
+@media (max-width: 640px) { .ws-grid-2 { grid-template-columns: 1fr; } }

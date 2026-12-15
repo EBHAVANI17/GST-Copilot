@@ -1174,3 +1174,110 @@ async def test_platform_console(client: AsyncClient, monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(get_settings(), "app_env", "production")
     assert (await client.get("/platform/firms", headers=auth(owner))).status_code == 404
     assert (await client.get("/platform/firms", headers=auth(other))).status_code == 401
+
+
+async def test_notice_desk(client: AsyncClient) -> None:
+    """M13: read a notice, save it with a reply task, sync status, draft, and isolation."""
+    from pathlib import Path
+
+    owner = await signup(client)
+    ravi_id, ravi = await add_member(client, owner, "ravi@sharma.in")
+    acme = (
+        await client.post(
+            "/clients",
+            headers=auth(owner),
+            json={"name": "Acme Traders", "gstin": GSTIN_B, "assigned_to": ravi_id},
+        )
+    ).json()
+    other = (
+        await client.post("/clients", headers=auth(owner), json={"name": "Delhi", "gstin": GSTIN_C})
+    ).json()
+    sample = (Path(__file__).parent / "fixtures" / "notice_asmt10_sample.txt").read_bytes()
+
+    # Read: nothing stored, client matched by GSTIN.
+    r = await client.post(
+        "/notices/read", headers=auth(ravi), files={"file": ("n.txt", sample, "text/plain")}
+    )
+    assert r.status_code == 200, r.text
+    facts = r.json()
+    assert facts["form"] == "ASMT-10" and facts["client_id"] == acme["id"]
+    assert facts["reply_due"] == "2026-12-12" and facts["form_info"]["verified"] is False
+    assert (await client.get("/notices", headers=auth(owner))).json() == []
+    r = await client.post("/notices/read", headers=auth(ravi), data={"text": "  "})
+    assert r.status_code == 422
+
+    # Save: a high-priority reply task goes to the client lead.
+    r = await client.post(
+        "/notices",
+        headers=auth(ravi),
+        json={
+            "client_id": acme["id"],
+            "form": "asmt 10",
+            "reference_no": facts["reference_no"],
+            "issued_on": facts["issued_on"],
+            "reply_due": facts["reply_due"],
+            "period": facts["period"],
+            "amount": facts["amount"],
+            "sections": facts["sections"],
+            "rules": facts["rules"],
+            "summary": "ITC in 3B above 2B",
+        },
+    )
+    assert r.status_code == 201, r.text
+    n = r.json()
+    assert n["form"] == "ASMT-10" and n["assignee_id"] == ravi_id and n["status"] == "open"
+    task = (await client.get(f"/tasks/{n['task_id']}", headers=auth(ravi))).json()
+    assert task["kind"] == "notice" and task["due_date"] == "2026-12-12"
+    assert task["priority"] == "high" and task["title"].startswith("Reply to ASMT-10")
+    # Staff cannot hand the reply to someone else.
+    r = await client.post(
+        "/notices",
+        headers=auth(ravi),
+        json={"client_id": acme["id"], "assignee_id": 1},
+    )
+    assert r.status_code == 403
+
+    # Moving the date moves the task; replying closes it; reopening reopens it.
+    r = await client.patch(
+        f"/notices/{n['id']}", headers=auth(ravi), json={"reply_due": "2026-12-20"}
+    )
+    assert r.status_code == 200
+    task = (await client.get(f"/tasks/{n['task_id']}", headers=auth(ravi))).json()
+    assert task["due_date"] == "2026-12-20"
+    await client.patch(f"/notices/{n['id']}", headers=auth(ravi), json={"status": "replied"})
+    task = (await client.get(f"/tasks/{n['task_id']}", headers=auth(ravi))).json()
+    assert task["status"] == "done"
+    assert (await client.get("/notices?open_only=true", headers=auth(ravi))).json() == []
+    await client.patch(f"/notices/{n['id']}", headers=auth(ravi), json={"status": "hearing"})
+    task = (await client.get(f"/tasks/{n['task_id']}", headers=auth(ravi))).json()
+    assert task["status"] == "in_progress"
+
+    dash = (await client.get("/dashboard", headers=auth(owner))).json()
+    assert dash["open_notices"] == 1
+    # Draft: saved on the notice; with no law index the sections are listed as missing.
+    r = await client.post(f"/notices/{n['id']}/draft", headers=auth(ravi))
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert "Acme Traders" in d["reply_draft"] and "ZD291126012345A" in d["reply_draft"]
+    assert "Section 61" in d["law_missing"] and "Rule 99" in d["law_missing"]
+    got = (await client.get(f"/notices/{n['id']}", headers=auth(ravi))).json()
+    assert got["reply_draft"] == d["reply_draft"]
+
+    # Staff limited to their clients cannot see another client's notice.
+    other_n = (
+        await client.post("/notices", headers=auth(owner), json={"client_id": other["id"]})
+    ).json()
+    await client.patch("/org", headers=auth(owner), json={"staff_client_scope": "assigned"})
+    assert (await client.get(f"/notices/{other_n['id']}", headers=auth(ravi))).status_code == 404
+    ids = [x["id"] for x in (await client.get("/notices", headers=auth(ravi))).json()]
+    assert ids == [n["id"]]
+
+    # Another firm sees nothing; staff cannot delete; a manager's delete removes the task.
+    stranger = await signup(client, "Other LLP", "boss@other.in")
+    assert (await client.get(f"/notices/{n['id']}", headers=auth(stranger))).status_code == 404
+    assert (await client.get("/notices", headers=auth(stranger))).json() == []
+    assert (await client.delete(f"/notices/{n['id']}", headers=auth(ravi))).status_code == 403
+    assert (await client.delete(f"/notices/{n['id']}", headers=auth(owner))).status_code == 204
+    assert (await client.get(f"/tasks/{n['task_id']}", headers=auth(owner))).status_code == 404
+    kinds = [a["kind"] for a in (await client.get("/activity", headers=auth(owner))).json()]
+    assert {"notice.created", "notice.status", "notice.draft", "notice.deleted"} <= set(kinds)

@@ -192,6 +192,12 @@
         </svg>
         <span>Clients</span>
       </button>
+      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-notices">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <path d="M3 5l7 5 7-5M3 5h14v10H3z" stroke-linejoin="round"/>
+        </svg>
+        <span>Notices</span>
+      </button>
       <button class="nav-tab active" role="tab" aria-selected="true" data-tab="tab-ask">
         <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
           <circle cx="8.5" cy="8.5" r="5.5"/>
@@ -291,6 +297,32 @@
           </div>
           <div class="table-wrapper">
             <table class="data-table" id="tasks-table"></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== WORKSPACE: NOTICES (M13) ==================== -->
+      <section id="tab-notices" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="table-header-controls">
+            <div>
+              <h3 class="panel-subtitle">Notice desk</h3>
+              <p class="section-desc">Upload a department notice: the form, reference, period, provisions and reply date are read for you, a reply task is opened, and a first reply draft cites the law.</p>
+            </div>
+            <div class="table-filters">
+              <select id="notice-filter-status" class="select-input">
+                <option value="open_only">Open and hearing</option>
+                <option value="open">Open</option>
+                <option value="hearing">Hearing</option>
+                <option value="replied">Replied</option>
+                <option value="closed">Closed</option>
+                <option value="">All</option>
+              </select>
+              <button type="button" class="btn btn-primary" id="btn-new-notice">Add notice</button>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table" id="notices-table"></table>
           </div>
         </div>
       </section>
@@ -800,5 +832,6 @@
   <script src="/ui/workspace.js"></script>
   <script src="/ui/app.js"></script>
   <script src="/ui/returns.js"></script>
+  <script src="/ui/notices.js"></script>
 </body>
 </html>

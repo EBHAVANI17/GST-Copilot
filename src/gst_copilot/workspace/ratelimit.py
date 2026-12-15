@@ -30,6 +30,7 @@ TOOL_PATHS = {
     "/ask/stream",
     "/reconcile",
     "/returns/outward",
+    "/notices/read",
     "/check-invoice",
     "/check-invoice/upload",
 }

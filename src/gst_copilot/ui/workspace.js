@@ -602,6 +602,7 @@
         'tab-team': renderTeam,
         'tab-activity': renderActivity,
         'tab-platform': renderPlatform,
+        'tab-notices': () => (window.gstcNotices ? window.gstcNotices.render() : Promise.resolve()),
         'tab-invoice': renderRates,
       };
       const fn = loaders[tab.dataset.tab];
@@ -643,6 +644,8 @@
       ['Open tasks', open, `${d.tasks_by_status.review} waiting for review`, ''],
       ['Overdue', d.overdue, 'past their due date', d.overdue ? 'ws-stat-danger' : ''],
       ['Due in 7 days', d.due_next_7_days, 'plan the week', d.due_next_7_days ? 'ws-stat-warn' : ''],
+      ['Open notices', d.open_notices, d.notices_overdue ? `${d.notices_overdue} past the reply date` : 'replies on track',
+        d.notices_overdue ? 'ws-stat-danger' : ''],
       ['Clients', d.clients, 'active in portfolio', ''],
       ['Team seats', seats, d.seat_limit ? 'used of plan' : 'unlimited plan', ''],
     ];
@@ -1280,6 +1283,9 @@
       rateTimer = setTimeout(() => renderRates().catch((e) => toast(e.message, 'error')), 250);
     });
   }
+
+  // Shared with notices.js (M13).
+  window.gstcWs = { ws, api, h, fmtDate, toast, can, userOptions, userName, goto };
 
   async function boot() {
     bindAuth();

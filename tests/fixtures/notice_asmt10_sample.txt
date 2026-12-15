@@ -1,0 +1,17 @@
+GOVERNMENT OF KARNATAKA
+COMMERCIAL TAXES DEPARTMENT
+FORM GST ASMT-10
+[See rule 99]
+Reference No.: ZD291126012345A                    Date: 12/11/2026
+DIN: 20261112KA000000123456
+To
+Acme Traders Private Limited
+GSTIN: 29ABCCE1234F1ZY
+Tax Period: April 2024 to March 2025 (F.Y. 2024-25)
+
+Sub: Notice for intimating discrepancies in the return after scrutiny - reg.
+
+This is to inform that during scrutiny of the returns for the tax period F.Y. 2024-25 under section 61 of the CGST Act, 2017, the following discrepancies have been noticed:
+1. ITC availed in GSTR-3B exceeds ITC available in GSTR-2B by Rs. 4,52,300/- in violation of section 16(2)(aa).
+2. Outward liability in GSTR-1 exceeds GSTR-3B by Rs. 1,18,000.
+You are hereby directed to explain the reasons for the aforesaid discrepancies on or before 12-12-2026, failing which proceedings in accordance with law may be initiated under sections 73 and 74.

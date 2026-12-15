@@ -9,7 +9,7 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.api.auth import seats_used
-from gst_copilot.db.models import Activity, Client, ComplianceTask, User
+from gst_copilot.db.models import Activity, Client, ComplianceTask, Notice, User
 from gst_copilot.db.session import get_session
 from gst_copilot.workspace.access import visible_clients, visible_tasks
 from gst_copilot.workspace.deps import CurrentUser, Principal
@@ -37,6 +37,8 @@ class Dashboard(BaseModel):
     tasks_by_status: dict[str, int]
     overdue: int
     due_next_7_days: int
+    open_notices: int = 0  # M13: notices not yet replied to or closed
+    notices_overdue: int = 0  # ... whose reply date has passed
     my_open_tasks: list[TaskOut]
     team: list[Workload]  # empty for staff
     recent_activity: list[ActivityOut]
@@ -125,6 +127,14 @@ async def dashboard(principal: CurrentUser, session: Session) -> Dashboard:
     clients = (
         await session.execute(select(func.count()).select_from(Client).where(client_scope))
     ).scalar_one()
+    notice_scope = (Notice.org_id == org_id) & Notice.status.in_(("open", "hearing"))
+    notice_q = select(func.count()).select_from(Notice).join(Client, Client.id == Notice.client_id)
+    if client_vis is not None:
+        notice_q = notice_q.where(client_vis)
+    open_notices = (await session.execute(notice_q.where(notice_scope))).scalar_one()
+    notices_overdue = (
+        await session.execute(notice_q.where(notice_scope, Notice.reply_due < today))
+    ).scalar_one()
     mine = await session.execute(
         select(T, Client.name)
         .join(Client, Client.id == T.client_id)
@@ -187,6 +197,8 @@ async def dashboard(principal: CurrentUser, session: Session) -> Dashboard:
         },
         overdue=int(overdue),
         due_next_7_days=int(due_soon),
+        open_notices=int(open_notices),
+        notices_overdue=int(notices_overdue),
         my_open_tasks=[TaskOut.of(t, n) for t, n in mine],
         team=team,
         recent_activity=await _activity(session, principal, 20),

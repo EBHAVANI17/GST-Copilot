@@ -33,6 +33,7 @@ A date-aware GST compliance assistant for small businesses and their accountants
 | M10 | Security: two-factor sign-in, HttpOnly cookie sessions with CSRF, rate limits | ✅ |
 | M11 | Data governance: retention, firm export, member erasure, firm deletion; platform console | ✅ |
 | M12 | Operations: offline-safe tests, browser tests in CI, Prometheus metrics, backup/restore runbook | ✅ |
+| M13 | Notice Desk: read GST notices, track reply dates as tasks, draft replies citing the law | ✅ |
 
 Milestone summaries: [M3](docs/milestones/m3.md), [M4](docs/milestones/m4.md), [M5](docs/milestones/m5.md), [M6](docs/milestones/m6.md), [M7](docs/milestones/m7.md)
 
@@ -244,7 +245,9 @@ src/gst_copilot/
   api/returns.py     POST /returns/outward: GSTR-1 and GSTR-3B 3.1 draft (M9)
   api/governance.py  firm export, retention, member erasure, firm deletion (M11)
   api/platform.py    platform console: every firm, plans, seats (M11)
+  api/notices.py     Notice Desk: read, track and draft replies to GST notices (M13)
   returns/           sales register reader and outward return compiler (M9)
+  notices/           notice reader, form catalogue, reply drafter (M13)
   workspace/         passwords, tokens, 2FA, rate limits, roles, client access, due dates, audit, email, CLI (M7-M10)
   metrics.py         Prometheus metrics at /metrics (M12)
   config.py          settings from environment variables

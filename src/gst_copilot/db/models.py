@@ -316,6 +316,44 @@ class RateEntry(Base):
 
 
 # Tables of the workspace, in creation order (used by tests that run on SQLite).
+NOTICE_STATUSES = ("open", "replied", "hearing", "closed")
+
+
+class Notice(Base):
+    """A notice from the GST department to one of the firm's clients (M13, ADR 0037).
+
+    Only the facts read from the notice, the firm's own summary and its reply draft are
+    kept, never the uploaded file."""
+
+    __tablename__ = "notices"
+    __table_args__ = (Index("ix_notices_org_due", "org_id", "reply_due"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    task_id: Mapped[int | None] = mapped_column(
+        ForeignKey("compliance_tasks.id", ondelete="SET NULL")
+    )
+    form: Mapped[str | None] = mapped_column(String(20))  # "ASMT-10", "DRC-01", ...
+    reference_no: Mapped[str | None] = mapped_column(String(60))
+    din: Mapped[str | None] = mapped_column(String(30))
+    issued_on: Mapped[date | None] = mapped_column(Date)
+    reply_due: Mapped[date | None] = mapped_column(Date)
+    period: Mapped[str | None] = mapped_column(String(60))
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))  # largest amount in it
+    sections: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    rules: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    summary: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="open")
+    hearing_on: Mapped[date | None] = mapped_column(Date)
+    reply_draft: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
 WORKSPACE_TABLES = [
     Organization.__table__,
     User.__table__,
@@ -325,4 +363,5 @@ WORKSPACE_TABLES = [
     TaskComment.__table__,
     Activity.__table__,
     RateEntry.__table__,
+    Notice.__table__,
 ]

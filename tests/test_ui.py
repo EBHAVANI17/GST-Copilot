@@ -43,6 +43,7 @@ async def test_ui_index_served(client: AsyncClient) -> None:
         "tab-clients",
         "tab-team",
         "tab-returns",
+        "tab-notices",
     ):
         assert marker in text
 
@@ -55,6 +56,7 @@ async def test_ui_static_assets_served(client: AsyncClient) -> None:
         ("workspace.js", "javascript"),
         ("workspace.css", "text/css"),
         ("returns.js", "javascript"),
+        ("notices.js", "javascript"),
     ]:
         res = await client.get(f"/ui/{filename}")
         assert res.status_code == 200, f"Failed to fetch {filename}"
@@ -82,6 +84,7 @@ def test_no_emojis_in_frontend_assets() -> None:
         "workspace.js",
         "workspace.css",
         "returns.js",
+        "notices.js",
     ]
     for asset in assets:
         path = UI_DIR / asset
