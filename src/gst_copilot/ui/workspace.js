@@ -714,6 +714,17 @@
         ${can('manage_clients') ? `<button type="button" class="btn btn-outline" id="cl-archive">${c.is_active ? 'Archive' : 'Restore'}</button>` : ''}
       </div>
       ${clientForm(c)}
+      <h4 class="panel-subtitle ws-mt">People on this client</h4>
+      <div class="ws-people">
+        ${c.assigned_to
+          ? `<span class="ws-chip"><span class="avatar avatar-sm">${h(initials(userName(c.assigned_to)))}</span>${h(userName(c.assigned_to))} <em>lead</em></span>`
+          : '<span class="ws-chip ws-chip-empty">No lead assigned</span>'}
+        ${d.members.map((uid) => `<span class="ws-chip"><span class="avatar avatar-sm">${h(initials(userName(uid)))}</span>${h(userName(uid) || 'Former member')}${can('manage_clients') ? ` <button type="button" class="ws-chip-x" data-member-del="${uid}" aria-label="Remove">&times;</button>` : ''}</span>`).join('')}
+      </div>
+      ${can('manage_clients') ? `<div class="ws-member-add"><select id="cl-member-select" class="select-input">
+        <option value="">Add a team member...</option>
+        ${ws.users.filter((u) => u.is_active && u.id !== c.assigned_to && !d.members.includes(u.id)).map((u) => `<option value="${u.id}">${h(u.full_name)}</option>`).join('')}
+      </select></div>` : ''}
       <h4 class="panel-subtitle ws-mt">Open tasks (${open.length})</h4>
       <div id="cl-tasks">${taskRowsCompact(open)}</div>
       <h4 class="panel-subtitle ws-mt">Client history</h4>
@@ -736,6 +747,14 @@
       goto('tab-reconcile');
     });
     document.getElementById('cl-task').addEventListener('click', () => openNewTask(id));
+    const memberSel = document.getElementById('cl-member-select');
+    if (memberSel) memberSel.addEventListener('change', async () => {
+      if (!memberSel.value) return;
+      try { await api(`/clients/${id}/members`, { method: 'POST', json: { user_id: Number(memberSel.value) } }); toast('Member added.'); openClient(id); } catch (err) { toast(err.message, 'error'); }
+    });
+    document.querySelectorAll('[data-member-del]').forEach((b) => b.addEventListener('click', async () => {
+      try { await api(`/clients/${id}/members/${b.dataset.memberDel}`, { method: 'DELETE' }); toast('Member removed.'); openClient(id); } catch (err) { toast(err.message, 'error'); }
+    }));
     const arch = document.getElementById('cl-archive');
     if (arch) arch.addEventListener('click', async () => {
       try {
@@ -770,6 +789,9 @@
     document.getElementById('team-seats').textContent = org.seat_limit
       ? `${org.seats_used} of ${org.seat_limit} seats in use. Deactivated members do not use a seat.`
       : `${org.seats_used} active members. Your plan has unlimited seats.`;
+    const scopeBox = document.getElementById('team-scope');
+    scopeBox.classList.toggle('hidden', !can('manage_firm'));
+    document.getElementById('team-scope-select').value = org.staff_client_scope || 'all';
     const admin = can('manage_team');
     const meId = ws.me.user.id;
     const table = document.getElementById('team-table');
@@ -971,6 +993,14 @@
     document.getElementById('btn-import-clients').addEventListener('click', () => input.click());
     input.addEventListener('change', () => { if (input.files[0]) importClients(input.files[0]); input.value = ''; });
     document.getElementById('btn-new-user').addEventListener('click', openNewUser);
+    document.getElementById('team-scope-select').addEventListener('change', async (e) => {
+      try {
+        await api('/org', { method: 'PATCH', json: { staff_client_scope: e.target.value } });
+        toast(e.target.value === 'assigned'
+          ? 'Staff now see only the clients they lead or are added to.'
+          : 'Staff now see all of the firm\'s clients.');
+      } catch (err) { toast(err.message, 'error'); renderTeam(); }
+    });
     document.getElementById('btn-bulk-users').addEventListener('click', openBulkUsers);
     document.getElementById('activity-filter-kind').addEventListener('change', () => renderActivity());
     document.getElementById('btn-new-rate').addEventListener('click', openNewRate);

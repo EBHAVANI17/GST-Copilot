@@ -149,6 +149,9 @@ class Organization(Base):
     slug: Mapped[str] = mapped_column(String(80), unique=True)
     gstin: Mapped[str | None] = mapped_column(String(15))  # the firm's own, optional
     seat_limit: Mapped[int] = mapped_column(Integer, default=25)  # 0 = unlimited
+    # Which clients staff see (M8, ADR 0032): "all" of the firm's, or only "assigned"
+    # ones (lead or member). Managers and above always see all.
+    staff_client_scope: Mapped[str] = mapped_column(String(10), default="all")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -200,6 +203,18 @@ class Client(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class ClientMember(Base):
+    """An employee who works on a client besides its lead (Client.assigned_to). M8."""
+
+    __tablename__ = "client_members"
+    __table_args__ = (UniqueConstraint("client_id", "user_id", name="uq_client_members"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class ComplianceTask(Base):
@@ -292,6 +307,7 @@ WORKSPACE_TABLES = [
     Organization.__table__,
     User.__table__,
     Client.__table__,
+    ClientMember.__table__,
     ComplianceTask.__table__,
     TaskComment.__table__,
     Activity.__table__,

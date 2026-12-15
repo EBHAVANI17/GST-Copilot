@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gst_copilot.api.clients import _check_assignee, get_client
 from gst_copilot.db.models import Client, ComplianceTask, TaskComment, User
 from gst_copilot.db.session import get_session
+from gst_copilot.workspace.access import can_see, visible_tasks
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CurrentUser, Manager, Principal
 from gst_copilot.workspace.duedates import DISCLAIMER, annual_item, monthly_items
@@ -71,8 +72,13 @@ class CommentOut(BaseModel):
 
 async def _task(session: AsyncSession, principal: Principal, task_id: int) -> ComplianceTask:
     t = await session.get(ComplianceTask, task_id)
+    missing = HTTPException(status.HTTP_404_NOT_FOUND, "No such task in your firm.")
     if t is None or t.org_id != principal.org.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such task in your firm.")
+        raise missing
+    if t.assignee_id != principal.user.id:
+        client = await session.get(Client, t.client_id)
+        if client is None or not await can_see(session, principal, client):
+            raise missing
     return t
 
 
@@ -92,6 +98,9 @@ async def list_tasks(
         .join(Client, Client.id == ComplianceTask.client_id)
         .where(ComplianceTask.org_id == principal.org.id)
     )
+    vis = visible_tasks(principal)
+    if vis is not None:
+        stmt = stmt.where(vis)
     if status_:
         stmt = stmt.where(ComplianceTask.status.in_([s.strip() for s in status_.split(",")]))
     if assignee == "me":

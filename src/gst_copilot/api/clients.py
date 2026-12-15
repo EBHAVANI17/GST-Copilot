@@ -10,9 +10,10 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gst_copilot.db.models import Activity, Client, ComplianceTask, User
+from gst_copilot.db.models import Activity, Client, ClientMember, ComplianceTask, User
 from gst_copilot.db.session import get_session
 from gst_copilot.recon.gstin import is_valid as gstin_is_valid
+from gst_copilot.workspace.access import can_see, visible_clients
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import Admin, CurrentUser, Manager, Principal
 from gst_copilot.workspace.schemas import ActivityOut, ClientOut, TaskOut
@@ -68,8 +69,13 @@ class ClientUpdate(BaseModel):
 
 class ClientDetail(BaseModel):
     client: ClientOut
+    members: list[int]  # user ids working on the client besides its lead (M8)
     tasks: list[TaskOut]
     activity: list[ActivityOut]
+
+
+class MemberIn(BaseModel):
+    user_id: int
 
 
 class ImportResult(BaseModel):
@@ -80,7 +86,7 @@ class ImportResult(BaseModel):
 async def get_client(session: AsyncSession, principal: Principal, client_id: int) -> Client:
     """The client, if it belongs to the caller's firm; otherwise 404 (never 403: no probing)."""
     c = await session.get(Client, client_id)
-    if c is None or c.org_id != principal.org.id:
+    if c is None or c.org_id != principal.org.id or not await can_see(session, principal, c):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such client in your firm.")
     return c
 
@@ -109,6 +115,9 @@ async def list_clients(
     include_archived: bool = False,
 ) -> list[ClientOut]:
     stmt = select(Client).where(Client.org_id == principal.org.id)
+    vis = visible_clients(principal)
+    if vis is not None:
+        stmt = stmt.where(vis)
     if not include_archived:
         stmt = stmt.where(Client.is_active)
     if q:
@@ -228,6 +237,7 @@ async def import_clients(
 @router.get("/{client_id}", response_model=ClientDetail)
 async def client_detail(client_id: int, principal: CurrentUser, session: Session) -> ClientDetail:
     c = await get_client(session, principal, client_id)
+    members = await _members(session, c.id)
     tasks = list(
         (
             await session.execute(
@@ -251,6 +261,7 @@ async def client_detail(client_id: int, principal: CurrentUser, session: Session
         client=ClientOut.of(
             c, len(open_tasks), sum(1 for t in open_tasks if TaskOut.of(t).overdue)
         ),
+        members=members,
         tasks=[TaskOut.of(t, c.name) for t in tasks],
         activity=[
             ActivityOut(
@@ -266,6 +277,63 @@ async def client_detail(client_id: int, principal: CurrentUser, session: Session
             for a, name in rows
         ],
     )
+
+
+async def _members(session: AsyncSession, client_id: int) -> list[int]:
+    q = select(ClientMember.user_id).where(ClientMember.client_id == client_id)
+    return sorted(uid for (uid,) in (await session.execute(q)).all())
+
+
+@router.post("/{client_id}/members", response_model=list[int], status_code=201)
+async def add_member(
+    client_id: int, body: MemberIn, principal: Manager, session: Session
+) -> list[int]:
+    """Let another employee work on this client (and see it when access is restricted)."""
+    c = await get_client(session, principal, client_id)
+    await _check_assignee(session, principal, body.user_id)
+    if body.user_id not in await _members(session, c.id):
+        session.add(ClientMember(client_id=c.id, user_id=body.user_id))
+        user = await session.get(User, body.user_id)
+        add_activity(
+            session,
+            org_id=principal.org.id,
+            user_id=principal.user.id,
+            client_id=c.id,
+            kind="client.member_added",
+            summary=f"{principal.user.full_name} added "
+            f"{user.full_name if user else 'a member'} to {c.name}",
+        )
+        await session.commit()
+    return await _members(session, c.id)
+
+
+@router.delete("/{client_id}/members/{user_id}", response_model=list[int])
+async def remove_member(
+    client_id: int, user_id: int, principal: Manager, session: Session
+) -> list[int]:
+    c = await get_client(session, principal, client_id)
+    row = (
+        await session.execute(
+            select(ClientMember).where(
+                ClientMember.client_id == c.id, ClientMember.user_id == user_id
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not a member of this client.")
+    await session.delete(row)
+    user = await session.get(User, user_id)
+    add_activity(
+        session,
+        org_id=principal.org.id,
+        user_id=principal.user.id,
+        client_id=c.id,
+        kind="client.member_removed",
+        summary=f"{principal.user.full_name} removed "
+        f"{user.full_name if user else 'a member'} from {c.name}",
+    )
+    await session.commit()
+    return await _members(session, c.id)
 
 
 @router.patch("/{client_id}", response_model=ClientOut)

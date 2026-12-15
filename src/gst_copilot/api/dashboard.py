@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gst_copilot.api.auth import seats_used
 from gst_copilot.db.models import Activity, Client, ComplianceTask, User
 from gst_copilot.db.session import get_session
+from gst_copilot.workspace.access import visible_clients, visible_tasks
 from gst_copilot.workspace.deps import CurrentUser, Principal
 from gst_copilot.workspace.schemas import ActivityOut, TaskOut
 
@@ -96,14 +97,21 @@ async def dashboard(principal: CurrentUser, session: Session) -> Dashboard:
     org_id = principal.org.id
     today = date.today()
     T = ComplianceTask
+    # Staff restricted to their clients (M8) count only the work they can see.
+    in_scope = T.org_id == org_id
+    task_vis = visible_tasks(principal)
+    if task_vis is not None:
+        in_scope = in_scope & task_vis
+    client_scope = (Client.org_id == org_id) & Client.is_active
+    client_vis = visible_clients(principal)
+    if client_vis is not None:
+        client_scope = client_scope & client_vis
     by_status = dict(
         (
-            await session.execute(
-                select(T.status, func.count()).where(T.org_id == org_id).group_by(T.status)
-            )
+            await session.execute(select(T.status, func.count()).where(in_scope).group_by(T.status))
         ).all()
     )
-    open_ = (T.org_id == org_id) & (T.status != "done")
+    open_ = in_scope & (T.status != "done")
     overdue = (
         await session.execute(select(func.count()).where(open_, T.due_date < today))
     ).scalar_one()
@@ -115,11 +123,7 @@ async def dashboard(principal: CurrentUser, session: Session) -> Dashboard:
         )
     ).scalar_one()
     clients = (
-        await session.execute(
-            select(func.count())
-            .select_from(Client)
-            .where(Client.org_id == org_id, Client.is_active)
-        )
+        await session.execute(select(func.count()).select_from(Client).where(client_scope))
     ).scalar_one()
     mine = await session.execute(
         select(T, Client.name)

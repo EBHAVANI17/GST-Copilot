@@ -26,6 +26,8 @@ Role = Literal["owner", "admin", "manager", "staff"]
 class OrgUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=200)
     gstin: str | None = Field(default=None, max_length=15)
+    # "all": staff see every client; "assigned": only clients they lead or are on (M8).
+    staff_client_scope: Literal["all", "assigned"] | None = None
 
     @field_validator("gstin")
     @classmethod
@@ -89,6 +91,8 @@ async def update_org(body: OrgUpdate, principal: Owner, session: Session) -> Org
         org.name = body.name.strip()
     if "gstin" in body.model_fields_set:
         org.gstin = body.gstin
+    if body.staff_client_scope is not None:
+        org.staff_client_scope = body.staff_client_scope
     add_activity(
         session,
         org_id=org.id,

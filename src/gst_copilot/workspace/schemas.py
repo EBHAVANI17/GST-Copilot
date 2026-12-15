@@ -40,6 +40,7 @@ class OrgOut(BaseModel):
     gstin: str | None
     seat_limit: int  # 0 = unlimited
     seats_used: int
+    staff_client_scope: str = "all"
 
     @classmethod
     def of(cls, o: Organization, seats_used: int) -> "OrgOut":
@@ -50,6 +51,7 @@ class OrgOut(BaseModel):
             gstin=o.gstin,
             seat_limit=o.seat_limit,
             seats_used=seats_used,
+            staff_client_scope=o.staff_client_scope or "all",
         )
 
 

@@ -302,6 +302,13 @@
             <div>
               <h3 class="panel-subtitle">Team members</h3>
               <p class="section-desc" id="team-seats"></p>
+              <div class="ws-scope hidden" id="team-scope">
+                <label for="team-scope-select">Staff can see</label>
+                <select id="team-scope-select" class="select-input">
+                  <option value="all">All of the firm's clients</option>
+                  <option value="assigned">Only clients they lead or are added to</option>
+                </select>
+              </div>
             </div>
             <div class="table-filters admin-only hidden">
               <button type="button" class="btn btn-secondary" id="btn-bulk-users">Add many</button>

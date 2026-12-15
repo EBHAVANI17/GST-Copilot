@@ -28,6 +28,7 @@ A date-aware GST compliance assistant for small businesses and their accountants
 | M6 | Hardening + launch | ✅ |
 | M7 | Multi-user firm workspace: accounts, roles, seats, clients, tasks, audit | ✅ |
 | M7.1 | Invoice rate checks + firm HSN/SAC list, state-wise QRMP dates, email invites, password reset, daily reminders | ✅ |
+| M8 | Client-level access: staff see only the clients they lead or are added to (firm setting) | ✅ |
 
 Milestone summaries: [M3](docs/milestones/m3.md), [M4](docs/milestones/m4.md), [M5](docs/milestones/m5.md), [M6](docs/milestones/m6.md), [M7](docs/milestones/m7.md)
 
@@ -94,7 +95,8 @@ owner. Then:
 To email invite links, "forgot password" links and a daily due-date reminder, set
 `EMAIL_BACKEND=smtp`, the `SMTP_*` settings and `APP_BASE_URL` (see `.env.example`); the
 worker sends reminders every day at 09:01 IST. Managers keep the firm's HSN/SAC rate list
-under **Check Invoice**.
+under **Check Invoice**. In **Team**, an owner can limit staff to the clients they lead
+or are added to (ADR 0032); managers add people to a client from its page.
 
 For a private deployment set `ALLOW_SIGNUP=false` and create firms yourself:
 
@@ -229,7 +231,7 @@ src/gst_copilot/
   api/tasks.py       compliance tasks, return calendar, comments (M7)
   api/dashboard.py   /dashboard and /activity (M7)
   api/rates.py       the firm's HSN/SAC rate list (M7.1)
-  workspace/         passwords and tokens, role checks, due dates, audit, email, reminders, CLI (M7)
+  workspace/         passwords and tokens, roles, client access, due dates, audit, email, CLI (M7, M8)
   config.py          settings from environment variables
   logging.py         JSON logs with request IDs
   db/                async SQLAlchemy engine, sessions, tables

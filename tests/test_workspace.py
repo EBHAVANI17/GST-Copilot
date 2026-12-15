@@ -731,3 +731,112 @@ async def test_due_reminders(client: AsyncClient, app: FastAPI, outbox: list[Any
     outbox.clear()
     async for s in app.dependency_overrides[get_session]():
         assert await send_due_reminders(s, today) == 0
+
+
+# --- M8: client-level access ----------------------------------------------------------
+
+
+async def test_staff_restricted_to_their_clients(client: AsyncClient) -> None:
+    owner = await signup(client)
+    ravi_id, ravi = await add_member(client, owner, "ravi@sharma.in")
+    meena_id, meena = await add_member(client, owner, "meena@sharma.in")
+    mgr_id, mgr = await add_member(client, owner, "mgr@sharma.in", "manager")
+    acme = (
+        await client.post(
+            "/clients",
+            headers=auth(owner),
+            json={"name": "Acme", "gstin": GSTIN_A, "assigned_to": ravi_id},
+        )
+    ).json()
+    bharat = (
+        await client.post(
+            "/clients",
+            headers=auth(owner),
+            json={"name": "Bharat", "gstin": GSTIN_B, "assigned_to": meena_id},
+        )
+    ).json()
+    delhi = (
+        await client.post("/clients", headers=auth(owner), json={"name": "Delhi", "gstin": GSTIN_C})
+    ).json()
+    await client.post("/tasks/generate", headers=auth(owner), json={"year": 2026, "month": 11})
+    # A task for Ravi on a client he is not on stays visible to him
+    lone = (
+        await client.post(
+            "/tasks",
+            headers=auth(owner),
+            json={
+                "client_id": delhi["id"],
+                "title": "Notice reply",
+                "kind": "notice",
+                "assignee_id": ravi_id,
+            },
+        )
+    ).json()
+
+    # Default "all": staff see every client
+    assert len((await client.get("/clients", headers=auth(ravi))).json()) == 3
+
+    # Only owners switch the setting
+    assert (
+        await client.patch("/org", headers=auth(mgr), json={"staff_client_scope": "assigned"})
+    ).status_code == 403
+    r = await client.patch("/org", headers=auth(owner), json={"staff_client_scope": "assigned"})
+    assert r.status_code == 200 and r.json()["staff_client_scope"] == "assigned"
+
+    names = {c["name"] for c in (await client.get("/clients", headers=auth(ravi))).json()}
+    assert names == {"Acme"}
+    assert (await client.get(f"/clients/{bharat['id']}", headers=auth(ravi))).status_code == 404
+    assert (await client.get(f"/clients/{delhi['id']}", headers=auth(ravi))).status_code == 404
+    # Managers still see everything
+    assert len((await client.get("/clients", headers=auth(mgr))).json()) == 3
+
+    tasks = (await client.get("/tasks?assignee=", headers=auth(ravi))).json()
+    assert {t["client_name"] for t in tasks} == {"Acme", "Delhi"}
+    assert all(t["client_name"] == "Acme" or t["id"] == lone["id"] for t in tasks)
+    bharat_task = (
+        await client.get(f"/tasks?client_id={bharat['id']}", headers=auth(owner))
+    ).json()[0]
+    assert (await client.get(f"/tasks/{bharat_task['id']}", headers=auth(ravi))).status_code == 404
+    assert (await client.get(f"/tasks/{lone['id']}", headers=auth(ravi))).status_code == 200
+    r = await client.post(
+        "/tasks", headers=auth(ravi), json={"client_id": bharat["id"], "title": "Sneak"}
+    )
+    assert r.status_code == 404
+
+    # Tools cannot be filed under a hidden client
+    inv = {
+        "invoice_no": "INV-9",
+        "invoice_date": "2026-10-15",
+        "supplier_gstin": GSTIN_A,
+        "place_of_supply": "29",
+        "taxable_value": "100.00",
+        "igst": "18.00",
+        "invoice_total": "118.00",
+    }
+    assert (
+        await client.post(f"/check-invoice?client_id={bharat['id']}", headers=auth(ravi), json=inv)
+    ).status_code == 404
+    assert (
+        await client.post(f"/check-invoice?client_id={acme['id']}", headers=auth(ravi), json=inv)
+    ).status_code == 200
+
+    dash = (await client.get("/dashboard", headers=auth(ravi))).json()
+    assert dash["clients"] == 1
+    assert sum(dash["tasks_by_status"].values()) == 4  # Acme's 3 + the notice
+
+    # Adding Ravi as a member opens Bharat to him; removing closes it again
+    assert (
+        await client.post(
+            f"/clients/{bharat['id']}/members", headers=auth(ravi), json={"user_id": ravi_id}
+        )
+    ).status_code == 403
+    r = await client.post(
+        f"/clients/{bharat['id']}/members", headers=auth(mgr), json={"user_id": ravi_id}
+    )
+    assert r.status_code == 201 and r.json() == [ravi_id]
+    detail = await client.get(f"/clients/{bharat['id']}", headers=auth(ravi))
+    assert detail.status_code == 200 and detail.json()["members"] == [ravi_id]
+    r = await client.delete(f"/clients/{bharat['id']}/members/{ravi_id}", headers=auth(mgr))
+    assert r.status_code == 200 and r.json() == []
+    assert (await client.get(f"/clients/{bharat['id']}", headers=auth(ravi))).status_code == 404
+    assert meena and mgr_id
