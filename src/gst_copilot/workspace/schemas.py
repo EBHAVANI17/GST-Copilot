@@ -15,6 +15,7 @@ class UserOut(BaseModel):
     is_active: bool
     must_change_password: bool
     email_reminders: bool = True
+    totp_enabled: bool = False
     last_login_at: datetime | None
     created_at: datetime | None
 
@@ -28,6 +29,7 @@ class UserOut(BaseModel):
             is_active=u.is_active,
             must_change_password=u.must_change_password,
             email_reminders=u.email_reminders is not False,
+            totp_enabled=bool(u.totp_enabled),
             last_login_at=u.last_login_at,
             created_at=u.created_at,
         )
@@ -41,6 +43,7 @@ class OrgOut(BaseModel):
     seat_limit: int  # 0 = unlimited
     seats_used: int
     staff_client_scope: str = "all"
+    require_2fa: bool = False
 
     @classmethod
     def of(cls, o: Organization, seats_used: int) -> "OrgOut":
@@ -52,6 +55,7 @@ class OrgOut(BaseModel):
             seat_limit=o.seat_limit,
             seats_used=seats_used,
             staff_client_scope=o.staff_client_scope or "all",
+            require_2fa=bool(o.require_2fa),
         )
 
 

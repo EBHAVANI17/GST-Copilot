@@ -52,6 +52,15 @@
         <button type="submit" class="btn btn-primary auth-submit">Sign in</button>
         <button type="button" class="text-link auth-forgot hidden" id="auth-forgot-link">Forgot password?</button>
       </form>
+      <form id="mfa-form" class="auth-form hidden">
+        <p class="section-desc">Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
+        <div class="form-group">
+          <label for="mfa-code">Code</label>
+          <input type="text" id="mfa-code" class="text-input" autocomplete="one-time-code" inputmode="numeric" required minlength="6" maxlength="20">
+        </div>
+        <button type="submit" class="btn btn-primary auth-submit">Verify</button>
+        <button type="button" class="text-link auth-forgot" data-auth-back>Back to sign in</button>
+      </form>
       <form id="forgot-form" class="auth-form hidden">
         <p class="section-desc">Enter your work email. If it has an account, we will email you a link to choose a new password.</p>
         <div class="form-group">
@@ -131,6 +140,7 @@
             <div class="user-dropdown hidden" id="user-dropdown" role="menu">
               <div class="user-dropdown-meta" id="user-dropdown-meta"></div>
               <button type="button" role="menuitem" id="btn-change-password">Change password</button>
+              <button type="button" role="menuitem" id="btn-two-factor">Two-factor sign-in</button>
               <button type="button" role="menuitem" id="btn-reminders">Daily due-date email: on</button>
               <button type="button" role="menuitem" id="btn-logout-all">Sign out on all devices</button>
               <button type="button" role="menuitem" id="btn-logout">Sign out</button>
@@ -313,6 +323,11 @@
                 <select id="team-scope-select" class="select-input">
                   <option value="all">All of the firm's clients</option>
                   <option value="assigned">Only clients they lead or are added to</option>
+                </select>
+                <label for="team-2fa-select">Two-factor sign-in</label>
+                <select id="team-2fa-select" class="select-input">
+                  <option value="false">Optional for members</option>
+                  <option value="true">Required for every member</option>
                 </select>
               </div>
             </div>

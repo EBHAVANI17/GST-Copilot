@@ -12,6 +12,7 @@ from decimal import Decimal
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     Computed,
     Date,
@@ -152,6 +153,8 @@ class Organization(Base):
     # Which clients staff see (M8, ADR 0032): "all" of the firm's, or only "assigned"
     # ones (lead or member). Managers and above always see all.
     staff_client_scope: Mapped[str] = mapped_column(String(10), default="all")
+    # Every member must turn on two-factor sign-in before using the workspace (M10).
+    require_2fa: Mapped[bool] = mapped_column(Boolean, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -175,6 +178,12 @@ class User(Base):
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     email_reminders: Mapped[bool] = mapped_column(Boolean, default=True)  # daily due-date email
+    # Two-factor sign-in (M10, ADR 0034): the TOTP secret, sealed with a key derived from
+    # SECRET_KEY; the last time step used (no replay); hashes of unused recovery codes.
+    totp_secret: Mapped[str | None] = mapped_column(String(255))
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    totp_last_step: Mapped[int | None] = mapped_column(BigInteger)
+    recovery_codes: Mapped[list[str] | None] = mapped_column(JSONType)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

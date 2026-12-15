@@ -34,6 +34,7 @@ from gst_copilot.api.warmup import warm_up
 from gst_copilot.config import get_settings
 from gst_copilot.db.session import get_engine
 from gst_copilot.logging import configure_logging, request_id_var
+from gst_copilot.workspace.ratelimit import rate_limit_middleware
 
 log = logging.getLogger("gst_copilot.request")
 UI_DIR = Path(__file__).resolve().parent.parent / "ui"
@@ -100,6 +101,10 @@ def create_app() -> FastAPI:
             content={"detail": "An internal server error occurred.", "request_id": request_id},
             headers={"x-request-id": request_id or ""},
         )
+
+    # M10: per-client request limits (ADR 0034). Added first, so request_context wraps it
+    # and 429 answers are logged with a request id too.
+    app.middleware("http")(rate_limit_middleware)
 
     @app.middleware("http")
     async def request_context(

@@ -5,7 +5,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,8 +14,9 @@ from gst_copilot.config import get_settings
 from gst_copilot.db.models import Organization, User
 from gst_copilot.db.session import get_session
 from gst_copilot.recon.gstin import is_valid as gstin_is_valid
+from gst_copilot.workspace import twofactor
 from gst_copilot.workspace.activity import add_activity
-from gst_copilot.workspace.deps import CurrentUser
+from gst_copilot.workspace.deps import CSRF_COOKIE, SESSION_COOKIE, CurrentUser
 from gst_copilot.workspace.mailer import email_enabled, link, reset_body, send_email
 from gst_copilot.workspace.schemas import OrgOut, UserOut
 from gst_copilot.workspace.security import (
@@ -99,6 +100,9 @@ class MeOut(BaseModel):
     user: UserOut
     org: OrgOut
     permissions: dict[str, bool]
+    # The firm requires two-factor sign-in and this user has not turned it on yet: only
+    # /auth/* answers until they do (M10).
+    must_enroll_2fa: bool = False
 
 
 class PasswordChange(BaseModel):
@@ -108,10 +112,39 @@ class PasswordChange(BaseModel):
     _new = field_validator("new_password")(check_password)
 
 
-async def _session_out(session: AsyncSession, user: User, org: Organization) -> SessionOut:
+def _cookie_secure() -> bool:
+    s = get_settings()
+    return (
+        s.cookie_secure if s.cookie_secure is not None else s.app_env in ("staging", "production")
+    )
+
+
+def set_session_cookies(response: Response, token: str, ttl: int) -> None:
+    """The web UI's session: the token in an HttpOnly cookie, and a readable CSRF cookie
+    the UI echoes in X-CSRF-Token on every change (ADR 0034)."""
+    secure = _cookie_secure()
+    response.set_cookie(
+        SESSION_COOKIE, token, max_age=ttl, httponly=True, secure=secure, samesite="lax", path="/"
+    )
+    response.set_cookie(
+        CSRF_COOKIE,
+        secrets.token_urlsafe(24),
+        max_age=ttl,
+        httponly=False,
+        secure=secure,
+        samesite="lax",
+        path="/",
+    )
+
+
+async def _session_out(
+    session: AsyncSession, user: User, org: Organization, response: Response
+) -> SessionOut:
     ttl = get_settings().access_token_ttl_minutes * 60
+    token = create_token(user.id, org.id, user.token_version, ttl)
+    set_session_cookies(response, token, ttl)
     return SessionOut(
-        token=create_token(user.id, org.id, user.token_version, ttl),
+        token=token,
         expires_in=ttl,
         user=UserOut.of(user),
         org=OrgOut.of(org, await seats_used(session, org.id)),
@@ -140,7 +173,7 @@ async def auth_config() -> AuthConfig:
 
 
 @router.post("/signup", response_model=SessionOut, status_code=201)
-async def signup(body: SignupRequest, session: Session) -> SessionOut:
+async def signup(body: SignupRequest, session: Session, response: Response) -> SessionOut:
     """Create a new firm with you as its owner."""
     s = get_settings()
     if not s.allow_signup:
@@ -178,37 +211,73 @@ async def signup(body: SignupRequest, session: Session) -> SessionOut:
         summary=f"{user.full_name} created the firm {org.name}",
     )
     await session.commit()
-    return await _session_out(session, user, org)
+    return await _session_out(session, user, org, response)
 
 
-@router.post("/login", response_model=SessionOut)
-async def login(body: LoginRequest, session: Session) -> SessionOut:
+async def _count_failure(session: AsyncSession, user: User) -> None:
+    """A wrong password or code: after too many, lock sign-in for a while."""
     s = get_settings()
-    email = body.email.strip().lower()
-    user = (await session.execute(select(User).where(User.email == email))).scalar_one_or_none()
-    bad = HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password.")
-    now = datetime.now(UTC)
-    if user is None:
-        verify_password(body.password, _DUMMY_HASH)
-        raise bad
+    user.failed_logins = (user.failed_logins or 0) + 1
+    if user.failed_logins >= s.login_max_failures:
+        user.locked_until = datetime.now(UTC) + timedelta(minutes=s.login_lockout_minutes)
+        user.failed_logins = 0
+    await session.commit()
+
+
+def _locked(user: User) -> bool:
     locked = user.locked_until
     if locked is not None and locked.tzinfo is None:  # SQLite returns naive datetimes
         locked = locked.replace(tzinfo=UTC)
-    if locked is not None and locked > now:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "Too many failed sign-ins. Try again later or ask your admin to reset your password.",
-        )
+    return locked is not None and locked > datetime.now(UTC)
+
+
+_LOCKED = HTTPException(
+    status.HTTP_429_TOO_MANY_REQUESTS,
+    "Too many failed sign-ins. Try again later or ask your admin to reset your password.",
+)
+
+
+class MfaChallenge(BaseModel):
+    """The password was right; now the code from the authenticator app (or a recovery code)
+    goes to POST /auth/login/2fa with this short-lived token."""
+
+    mfa_required: bool = True
+    mfa_token: str
+    expires_in: int
+
+
+MFA_TOKEN_SECONDS = 300
+
+
+@router.post("/login", response_model=SessionOut | MfaChallenge)
+async def login(
+    body: LoginRequest, session: Session, response: Response
+) -> SessionOut | MfaChallenge:
+    email = body.email.strip().lower()
+    user = (await session.execute(select(User).where(User.email == email))).scalar_one_or_none()
+    bad = HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password.")
+    if user is None:
+        verify_password(body.password, _DUMMY_HASH)
+        raise bad
+    if _locked(user):
+        raise _LOCKED
     if not verify_password(body.password, user.password_hash):
-        user.failed_logins = (user.failed_logins or 0) + 1
-        if user.failed_logins >= s.login_max_failures:
-            user.locked_until = now + timedelta(minutes=s.login_lockout_minutes)
-            user.failed_logins = 0
-        await session.commit()
+        await _count_failure(session, user)
         raise bad
     org = await session.get(Organization, user.org_id)
     if not user.is_active or org is None or not org.is_active:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This account is deactivated.")
+    if user.totp_enabled:
+        await session.commit()
+        token = create_token(user.id, org.id, user.token_version, MFA_TOKEN_SECONDS, "mfa")
+        return MfaChallenge(mfa_token=token, expires_in=MFA_TOKEN_SECONDS)
+    return await _finish_login(session, user, org, response)
+
+
+async def _finish_login(
+    session: AsyncSession, user: User, org: Organization, response: Response
+) -> SessionOut:
+    now = datetime.now(UTC)
     user.failed_logins = 0
     user.locked_until = None
     user.last_login_at = now
@@ -220,7 +289,7 @@ async def login(body: LoginRequest, session: Session) -> SessionOut:
         summary=f"{user.full_name} signed in",
     )
     await session.commit()
-    return await _session_out(session, user, org)
+    return await _session_out(session, user, org, response)
 
 
 def permissions(role_rank: int) -> dict[str, bool]:
@@ -239,12 +308,13 @@ async def me(principal: CurrentUser, session: Session) -> MeOut:
         user=UserOut.of(principal.user),
         org=OrgOut.of(principal.org, await seats_used(session, principal.org.id)),
         permissions=permissions(principal.rank),
+        must_enroll_2fa=principal.needs_2fa_enrolment,
     )
 
 
 @router.post("/password", response_model=SessionOut)
 async def change_password(
-    body: PasswordChange, principal: CurrentUser, session: Session
+    body: PasswordChange, principal: CurrentUser, session: Session, response: Response
 ) -> SessionOut:
     """Change your password. Signs you out everywhere else; returns a fresh token."""
     user = principal.user
@@ -263,7 +333,7 @@ async def change_password(
         summary=f"{user.full_name} changed their password",
     )
     await session.commit()
-    return await _session_out(session, user, principal.org)
+    return await _session_out(session, user, principal.org, response)
 
 
 @router.post("/logout-all", status_code=204)
@@ -334,7 +404,9 @@ async def forgot_password(body: ForgotRequest, session: Session) -> dict[str, bo
 
 
 @router.post("/set-password", response_model=SessionOut)
-async def set_password(body: SetPasswordRequest, session: Session) -> SessionOut:
+async def set_password(
+    body: SetPasswordRequest, session: Session, response: Response
+) -> SessionOut:
     """Use an invite or reset link: choose a password and sign in. Each link works once."""
     invalid = HTTPException(
         status.HTTP_400_BAD_REQUEST, "This link has expired or was already used."
@@ -367,4 +439,169 @@ async def set_password(body: SetPasswordRequest, session: Session) -> SessionOut
         summary=f"{user.full_name} set their password from an email link",
     )
     await session.commit()
-    return await _session_out(session, user, org)
+    return await _session_out(session, user, org, response)
+
+
+# --- M10: sign out, two-factor sign-in (ADR 0034) ------------------------------------
+
+
+@router.post("/logout", status_code=204)
+async def logout(response: Response) -> None:
+    """Clear this browser's session cookies. (Use /auth/logout-all to revoke every token.)"""
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    response.delete_cookie(CSRF_COOKIE, path="/")
+
+
+class MfaLogin(BaseModel):
+    mfa_token: str = Field(max_length=2000)
+    code: str = Field(min_length=6, max_length=20)  # 6-digit app code or a recovery code
+
+
+def _check_second_factor(user: User, code: str) -> bool:
+    """Accept an authenticator code (once per time step) or an unused recovery code."""
+    secret = twofactor.unseal(user.totp_secret) if user.totp_secret else None
+    if secret is not None:
+        step = twofactor.verify_code(secret, code, user.totp_last_step)
+        if step is not None:
+            user.totp_last_step = step
+            return True
+    remaining = twofactor.use_recovery_code(code, user.recovery_codes)
+    if remaining is not None:
+        user.recovery_codes = remaining
+        return True
+    return False
+
+
+@router.post("/login/2fa", response_model=SessionOut)
+async def login_second_factor(body: MfaLogin, session: Session, response: Response) -> SessionOut:
+    expired = HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign-in expired. Start again.")
+    claims = decode_token(body.mfa_token, purpose="mfa")
+    if claims is None:
+        raise expired
+    user = await session.get(User, claims.user_id)
+    org = await session.get(Organization, claims.org_id)
+    if (
+        user is None
+        or org is None
+        or not user.is_active
+        or not org.is_active
+        or user.org_id != org.id
+        or user.token_version != claims.version
+        or not user.totp_enabled
+    ):
+        raise expired
+    if _locked(user):
+        raise _LOCKED
+    if not _check_second_factor(user, body.code):
+        await _count_failure(session, user)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong code.")
+    return await _finish_login(session, user, org, response)
+
+
+class PasswordConfirm(BaseModel):
+    password: str = Field(max_length=200)
+
+
+class TwoFactorSetup(BaseModel):
+    secret: str  # for typing into the app by hand
+    otpauth_uri: str  # for a QR code
+
+
+class CodeIn(BaseModel):
+    code: str = Field(min_length=6, max_length=20)
+
+
+class DisableIn(BaseModel):
+    password: str = Field(max_length=200)
+    code: str = Field(min_length=6, max_length=20)
+
+
+class RecoveryCodes(BaseModel):
+    recovery_codes: list[str]  # shown once; store them somewhere safe
+
+
+@router.post("/2fa/setup", response_model=TwoFactorSetup)
+async def two_factor_setup(
+    body: PasswordConfirm, principal: CurrentUser, session: Session
+) -> TwoFactorSetup:
+    """Start turning on two-factor sign-in: add this secret to an authenticator app."""
+    user = principal.user
+    if user.totp_enabled:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor sign-in is already on.")
+    if not verify_password(body.password, user.password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password is wrong.")
+    secret = twofactor.new_secret()
+    user.totp_secret = twofactor.seal(secret)
+    user.totp_last_step = None
+    await session.commit()
+    return TwoFactorSetup(secret=secret, otpauth_uri=twofactor.otpauth_uri(secret, user.email))
+
+
+@router.post("/2fa/enable", response_model=RecoveryCodes)
+async def two_factor_enable(
+    body: CodeIn, principal: CurrentUser, session: Session
+) -> RecoveryCodes:
+    """Finish turning it on with the first code the app shows. Returns recovery codes once."""
+    user = principal.user
+    if user.totp_enabled:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor sign-in is already on.")
+    secret = twofactor.unseal(user.totp_secret) if user.totp_secret else None
+    if secret is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Start setup first.")
+    step = twofactor.verify_code(secret, body.code, None)
+    if step is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Wrong code. Check the phone's clock.")
+    codes, hashes = twofactor.new_recovery_codes()
+    user.totp_enabled = True
+    user.totp_last_step = step
+    user.recovery_codes = hashes
+    add_activity(
+        session,
+        org_id=user.org_id,
+        user_id=user.id,
+        kind="user.2fa_on",
+        summary=f"{user.full_name} turned on two-factor sign-in",
+    )
+    await session.commit()
+    return RecoveryCodes(recovery_codes=codes)
+
+
+@router.post("/2fa/recovery-codes", response_model=RecoveryCodes)
+async def two_factor_new_codes(
+    body: CodeIn, principal: CurrentUser, session: Session
+) -> RecoveryCodes:
+    """Replace your recovery codes (the old ones stop working)."""
+    user = principal.user
+    if not user.totp_enabled:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor sign-in is off.")
+    if not _check_second_factor(user, body.code):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Wrong code.")
+    codes, hashes = twofactor.new_recovery_codes()
+    user.recovery_codes = hashes
+    await session.commit()
+    return RecoveryCodes(recovery_codes=codes)
+
+
+@router.post("/2fa/disable", status_code=204)
+async def two_factor_disable(body: DisableIn, principal: CurrentUser, session: Session) -> None:
+    user = principal.user
+    if not user.totp_enabled:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor sign-in is off.")
+    if principal.org.require_2fa:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Your firm requires two-factor sign-in.")
+    if not verify_password(body.password, user.password_hash) or not _check_second_factor(
+        user, body.code
+    ):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Wrong password or code.")
+    user.totp_enabled = False
+    user.totp_secret = None
+    user.totp_last_step = None
+    user.recovery_codes = None
+    add_activity(
+        session,
+        org_id=user.org_id,
+        user_id=user.id,
+        kind="user.2fa_off",
+        summary=f"{user.full_name} turned off two-factor sign-in",
+    )
+    await session.commit()

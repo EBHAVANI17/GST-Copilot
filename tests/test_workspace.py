@@ -866,3 +866,183 @@ async def test_outward_returns_use_client_state(client: AsyncClient) -> None:
     assert r.status_code == 404
     acts = (await client.get("/activity?kind=returns", headers=auth(owner))).json()
     assert len(acts) == 1 and "1 sales rows" in acts[0]["summary"]
+
+
+# --- M10: two-factor sign-in, cookie sessions, rate limits (ADR 0034) ---------------
+
+
+def test_totp_matches_rfc6238_vectors() -> None:
+    from gst_copilot.workspace import twofactor
+
+    secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"  # "12345678901234567890"
+    assert twofactor.code_at(secret, 59 // 30) == "287082"
+    assert twofactor.code_at(secret, 1111111109 // 30) == "081804"
+    assert twofactor.verify_code(secret, "287082", None, now=59) == 1
+    assert twofactor.verify_code(secret, "287082", 1, now=59) is None  # never twice
+    assert twofactor.verify_code(secret, "28708", None, now=59) is None
+
+
+def test_totp_secret_sealed_at_rest(monkeypatch: pytest.MonkeyPatch) -> None:
+    from gst_copilot.workspace import twofactor
+
+    secret = twofactor.new_secret()
+    sealed = twofactor.seal(secret)
+    assert secret not in sealed and twofactor.unseal(sealed) == secret
+    assert twofactor.seal(secret) != sealed  # fresh nonce each time
+    tampered = sealed[:-2] + ("A" if sealed[-2] != "A" else "B") + sealed[-1]
+    assert twofactor.unseal(tampered) is None
+    monkeypatch.setattr(get_settings(), "secret_key", "another-key")
+    assert twofactor.unseal(sealed) is None
+
+
+def _code(secret: str, ahead: int = 0) -> str:
+    from gst_copilot.workspace import twofactor
+
+    return twofactor.code_at(secret, twofactor.current_step() + ahead)
+
+
+async def _enable_2fa(client: AsyncClient, token: str) -> tuple[str, list[str]]:
+    r = await client.post("/auth/2fa/setup", headers=auth(token), json={"password": "nope-12345"})
+    assert r.status_code == 400
+    r = await client.post("/auth/2fa/setup", headers=auth(token), json={"password": PASSWORD})
+    assert r.status_code == 200
+    secret = r.json()["secret"]
+    assert r.json()["otpauth_uri"].startswith("otpauth://totp/GST%20Copilot")
+    r = await client.post("/auth/2fa/enable", headers=auth(token), json={"code": "000000"})
+    assert r.status_code == 400
+    r = await client.post("/auth/2fa/enable", headers=auth(token), json={"code": _code(secret)})
+    assert r.status_code == 200, r.text
+    codes = r.json()["recovery_codes"]
+    assert len(codes) == 10
+    return secret, codes
+
+
+async def test_two_factor_sign_in(client: AsyncClient) -> None:
+    owner = await signup(client)
+    secret, codes = await _enable_2fa(client, owner)
+    me = (await client.get("/auth/me", headers=auth(owner))).json()
+    assert me["user"]["totp_enabled"] is True
+
+    login = {"email": "owner@sharma.in", "password": PASSWORD}
+    r = await client.post("/auth/login", json=login)
+    assert r.status_code == 200 and r.json()["mfa_required"] is True and "token" not in r.json()
+    mfa = r.json()["mfa_token"]
+    # The challenge token is not a session.
+    assert (await client.get("/auth/me", headers=auth(mfa))).status_code == 401
+    r = await client.post("/auth/login/2fa", json={"mfa_token": mfa, "code": "123456"})
+    assert r.status_code == 401
+    code = _code(secret, 1)
+    r = await client.post("/auth/login/2fa", json={"mfa_token": mfa, "code": code})
+    assert r.status_code == 200 and r.json()["token"]
+    # The same code cannot be replayed.
+    r = await client.post("/auth/login/2fa", json={"mfa_token": mfa, "code": code})
+    assert r.status_code == 401
+    # A recovery code works once.
+    r = await client.post("/auth/login/2fa", json={"mfa_token": mfa, "code": codes[0].upper()})
+    assert r.status_code == 200
+    r = await client.post("/auth/login/2fa", json={"mfa_token": mfa, "code": codes[0]})
+    assert r.status_code == 401
+
+    r = await client.post(
+        "/auth/2fa/disable", headers=auth(owner), json={"password": PASSWORD, "code": codes[1]}
+    )
+    assert r.status_code == 204
+    r = await client.post("/auth/login", json=login)
+    assert "token" in r.json()
+
+
+async def test_firm_can_require_two_factor(client: AsyncClient) -> None:
+    owner = await signup(client)
+    staff_id, staff = await add_member(client, owner, "ravi@sharma.in")
+    r = await client.patch("/org", headers=auth(owner), json={"require_2fa": True})
+    assert r.status_code == 409  # the owner turns it on for themselves first
+    await _enable_2fa(client, owner)
+    r = await client.patch("/org", headers=auth(owner), json={"require_2fa": True})
+    assert r.status_code == 200 and r.json()["require_2fa"] is True
+
+    # Staff without 2FA: only /auth answers until they enrol.
+    assert (await client.get("/clients", headers=auth(staff))).status_code == 403
+    me = (await client.get("/auth/me", headers=auth(staff))).json()
+    assert me["must_enroll_2fa"] is True
+    temp = (await client.post(f"/org/users/{staff_id}/reset-password", headers=auth(owner))).json()
+    r = await client.post(
+        "/auth/password",
+        headers=auth(
+            (
+                await client.post(
+                    "/auth/login",
+                    json={"email": "ravi@sharma.in", "password": temp["temporary_password"]},
+                )
+            ).json()["token"]
+        ),
+        json={"current_password": temp["temporary_password"], "new_password": PASSWORD},
+    )
+    assert r.status_code == 200, r.text
+    staff = r.json()["token"]
+    secret, codes = await _enable_2fa(client, staff)
+    assert (await client.get("/clients", headers=auth(staff))).status_code == 200
+    r = await client.post(
+        "/auth/2fa/disable", headers=auth(staff), json={"password": PASSWORD, "code": codes[0]}
+    )
+    assert r.status_code == 409
+
+    # Lost phone: an admin resets it, which also signs them out.
+    r = await client.post(f"/org/users/{staff_id}/reset-2fa", headers=auth(owner))
+    assert r.status_code == 200 and r.json()["totp_enabled"] is False
+    assert (await client.get("/auth/me", headers=auth(staff))).status_code == 401
+
+
+async def test_cookie_session_needs_csrf_for_changes(client: AsyncClient) -> None:
+    r = await client.post(
+        "/auth/signup",
+        json={
+            "firm_name": "Cookie & Co",
+            "full_name": "Asha",
+            "email": "a@c.in",
+            "password": PASSWORD,
+        },
+    )
+    set_cookie = r.headers.get_list("set-cookie")
+    session_cookie = next(c for c in set_cookie if c.startswith("gstc_session="))
+    assert "HttpOnly" in session_cookie and "SameSite=lax" in session_cookie
+    csrf = client.cookies.get("gstc_csrf")
+    assert csrf
+
+    # No Authorization header: the cookie signs the request.
+    assert (await client.get("/auth/me")).status_code == 200
+    body = {"name": "Acme", "gstin": GSTIN_A}
+    r = await client.post("/clients", json=body)
+    assert r.status_code == 403 and "CSRF" in r.json()["detail"]
+    r = await client.post("/clients", json=body, headers={"X-CSRF-Token": "wrong"})
+    assert r.status_code == 403
+    r = await client.post("/clients", json=body, headers={"X-CSRF-Token": csrf})
+    assert r.status_code == 201
+
+    r = await client.post("/auth/logout")
+    assert r.status_code == 204
+    assert client.cookies.get("gstc_session") is None
+    assert (await client.get("/auth/me")).status_code == 401
+
+
+async def test_rate_limits(client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from gst_copilot.workspace.ratelimit import counter
+
+    s = get_settings()
+    monkeypatch.setattr(s, "rate_limit_enabled", True)
+    monkeypatch.setattr(s, "rate_limit_auth_per_minute", 3)
+    monkeypatch.setattr(s, "rate_limit_api_per_minute", 5)
+    monkeypatch.setattr(counter, "_redis_down_until", float("inf"))  # count in memory
+    counter.reset()
+    try:
+        bad = {"email": "x@y.in", "password": "wrong-pass-1"}
+        codes = [(await client.post("/auth/login", json=bad)).status_code for _ in range(4)]
+        assert codes == [401, 401, 401, 429]
+        r = await client.post("/auth/login", json=bad)
+        assert r.status_code == 429 and int(r.headers["retry-after"]) <= 60
+        # Health checks are never limited.
+        for _ in range(10):
+            assert (await client.get("/health")).status_code == 200
+        codes = [(await client.get("/auth/config")).status_code for _ in range(6)]
+        assert codes[-1] == 429 and codes[:5] == [200] * 5
+    finally:
+        counter.reset()

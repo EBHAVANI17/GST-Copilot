@@ -48,6 +48,18 @@ class Settings(BaseSettings):
     # Wrong passwords allowed per email before login is locked for a while.
     login_max_failures: int = 10
     login_lockout_minutes: int = 15
+    # --- Security hardening (M10, ADR 0034) ---
+    # Session cookie flags. None: Secure in staging/production, not on local http.
+    cookie_secure: bool | None = None
+    # Requests per minute. Sign-in endpoints are counted per client IP; the rest per user
+    # (or per IP when anonymous). Redis (REDIS_URL) shares counts across API processes;
+    # without it each process counts on its own.
+    rate_limit_enabled: bool = True
+    rate_limit_auth_per_minute: int = 10
+    rate_limit_tools_per_minute: int = 30
+    rate_limit_api_per_minute: int = 240
+    # Read the client IP from X-Forwarded-For (only behind a proxy you control).
+    trust_proxy_headers: bool = False
     # Where links in emails point, e.g. https://gst.example.in (no trailing slash).
     app_base_url: str = "http://localhost:8000"
 

@@ -7,3 +7,5 @@ anonymously, so the suite runs with AUTH_REQUIRED=false. Workspace tests switch 
 import os
 
 os.environ.setdefault("AUTH_REQUIRED", "false")
+
+os.environ.setdefault("RATE_LIMIT_ENABLED", "false")

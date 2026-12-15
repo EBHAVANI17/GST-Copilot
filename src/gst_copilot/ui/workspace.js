@@ -1,8 +1,10 @@
 /* GST Copilot: multi-user firm workspace (M7, ADR 0030).
  *
  * Loaded before app.js. It:
- *  - signs people in (or creates a firm account) and keeps the token in localStorage,
- *  - wraps window.fetch so every API call carries the token, and tool calls
+ *  - signs people in (or creates a firm account). The session lives in an HttpOnly
+ *    cookie the page cannot read (M10, ADR 0034); localStorage only remembers that we
+ *    are signed in,
+ *  - wraps window.fetch so every change carries the CSRF token, and tool calls
  *    (/ask, /reconcile, /check-invoice) carry the selected client,
  *  - renders the Dashboard, Tasks, Clients, Team and Activity tabs.
  */
@@ -57,7 +59,13 @@
     return (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
   }
 
-  function token() { return localStorage.getItem(TOKEN_KEY); }
+  // "1" while signed in. The session itself is in the HttpOnly cookie.
+  function token() { return localStorage.getItem(TOKEN_KEY) === '1' ? '1' : null; }
+  function markSignedIn() { localStorage.setItem(TOKEN_KEY, '1'); }
+  function csrfToken() {
+    const m = document.cookie.match(/(?:^|;\s*)gstc_csrf=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
   function can(perm) { return !!(ws.me && ws.me.permissions[perm]); }
   function userName(id) {
     const u = ws.users.find((x) => x.id === id);
@@ -113,8 +121,10 @@
     init = Object.assign({}, init || {});
     const headers = new Headers(init.headers || (typeof input !== 'string' ? input.headers : undefined));
     const t = token();
-    if (t && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${t}`);
+    const method = (init.method || (typeof input !== 'string' && input.method) || 'GET').toUpperCase();
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && csrfToken()) headers.set('X-CSRF-Token', csrfToken());
     init.headers = headers;
+    init.credentials = 'same-origin';
 
     const path = url.split('?')[0];
     const clientId = localStorage.getItem(CLIENT_KEY);
@@ -130,7 +140,7 @@
       }
     }
     const res = await rawFetch(url, init);
-    if (res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/password')) {
+    if (res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/password') && !path.startsWith('/auth/2fa')) {
       if (t) {
         localStorage.removeItem(TOKEN_KEY);
         showAuth('Your session ended. Please sign in again.');
@@ -153,8 +163,8 @@
 
   function setAuthMode(mode) {
     document.querySelectorAll('.auth-switch-btn').forEach((b) => b.classList.toggle('active', b.dataset.authMode === mode));
-    document.querySelector('.auth-switch').classList.toggle('hidden', mode === 'setpw' || mode === 'forgot');
-    ['login', 'signup', 'forgot', 'setpw'].forEach((m) =>
+    document.querySelector('.auth-switch').classList.toggle('hidden', mode === 'setpw' || mode === 'forgot' || mode === 'mfa');
+    ['login', 'signup', 'forgot', 'setpw', 'mfa'].forEach((m) =>
       document.getElementById(`${m}-form`).classList.toggle('hidden', mode !== m));
     document.getElementById('auth-error').classList.add('hidden');
     document.getElementById('auth-info').classList.add('hidden');
@@ -197,7 +207,7 @@
         });
         ws.setpwToken = null;
         history.replaceState(null, '', window.location.pathname + window.location.search);
-        localStorage.setItem(TOKEN_KEY, data.token);
+        markSignedIn();
         setAuthMode('login');
         await start();
         toast('Password set. Welcome!');
@@ -217,8 +227,35 @@
           method: 'POST',
           json: { email: document.getElementById('login-email').value, password: document.getElementById('login-password').value },
         });
-        localStorage.setItem(TOKEN_KEY, data.token);
         document.getElementById('login-password').value = '';
+        if (data.mfa_required) {
+          ws.mfaToken = data.mfa_token;
+          setAuthMode('mfa');
+          document.getElementById('mfa-code').focus();
+          return;
+        }
+        markSignedIn();
+        await start();
+      } catch (err) {
+        showAuth(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('mfa-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button[type=submit]');
+      btn.disabled = true;
+      try {
+        await api('/auth/login/2fa', {
+          method: 'POST',
+          json: { mfa_token: ws.mfaToken, code: document.getElementById('mfa-code').value.trim() },
+        });
+        ws.mfaToken = null;
+        document.getElementById('mfa-code').value = '';
+        setAuthMode('login');
+        markSignedIn();
         await start();
       } catch (err) {
         showAuth(err.message);
@@ -242,7 +279,7 @@
             password: document.getElementById('signup-password').value,
           },
         });
-        localStorage.setItem(TOKEN_KEY, data.token);
+        markSignedIn();
         await start();
         toast('Firm created. Add your team from the Team tab.');
       } catch (err) {
@@ -267,6 +304,7 @@
       signOut();
     });
     document.getElementById('btn-change-password').addEventListener('click', () => openPasswordDrawer(false));
+    document.getElementById('btn-two-factor').addEventListener('click', () => openTwoFactorDrawer(false));
     document.getElementById('btn-reminders').addEventListener('click', async () => {
       try {
         ws.me.user = await api('/auth/me', { method: 'PATCH', json: { email_reminders: !ws.me.user.email_reminders } });
@@ -289,7 +327,8 @@
     btn.textContent = `Daily due-date email: ${ws.me.user.email_reminders ? 'on' : 'off'}`;
   }
 
-  function signOut() {
+  async function signOut() {
+    try { await rawFetch('/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch (_) { /* reload anyway */ }
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(CLIENT_KEY);
     window.location.reload();
@@ -313,15 +352,106 @@
           method: 'POST',
           json: { current_password: document.getElementById('pw-current').value, new_password: document.getElementById('pw-new').value },
         });
-        localStorage.setItem(TOKEN_KEY, data.token);
+        markSignedIn();
         ws.me.user = data.user;
         closeDrawer();
         toast('Password changed. Other devices were signed out.');
+        if (ws.me.must_enroll_2fa) await start();
       } catch (err) {
         const el = document.getElementById('pw-error');
         el.textContent = err.message;
         el.classList.remove('hidden');
       }
+    });
+  }
+
+  // ------------------------------------------------------- two-factor (M10)
+
+  function openTwoFactorDrawer(forced) {
+    const on = ws.me.user.totp_enabled;
+    openDrawer('Two-factor sign-in', forced ? 'REQUIRED' : 'ACCOUNT', on ? `
+      <div class="alert alert-success">Two-factor sign-in is on. Each sign-in asks for a code from your authenticator app.</div>
+      <form id="tf-codes-form" class="ws-form">
+        <div class="form-group"><label for="tf-codes-code">Code from your app, to get new recovery codes</label>
+          <input type="text" id="tf-codes-code" class="text-input" inputmode="numeric" autocomplete="one-time-code" required></div>
+        <button type="submit" class="btn btn-secondary">New recovery codes</button>
+      </form>
+      <form id="tf-off-form" class="ws-form">
+        <div class="form-group"><label for="tf-off-password">Password</label>
+          <input type="password" id="tf-off-password" class="text-input" autocomplete="current-password" required></div>
+        <div class="form-group"><label for="tf-off-code">Code from your app (or a recovery code)</label>
+          <input type="text" id="tf-off-code" class="text-input" autocomplete="one-time-code" required></div>
+        <button type="submit" class="btn btn-outline">Turn off</button>
+      </form>
+      <div id="tf-error" class="alert alert-error hidden"></div>
+      <div id="tf-result"></div>` : `
+      ${forced ? '<div class="alert alert-warning">Your firm requires two-factor sign-in. Turn it on to continue.</div>' : ''}
+      <p class="section-desc">Use any authenticator app (Google Authenticator, Microsoft Authenticator, 1Password and others). Each sign-in will ask for the 6-digit code it shows.</p>
+      <form id="tf-setup-form" class="ws-form">
+        <div class="form-group"><label for="tf-password">Confirm your password</label>
+          <input type="password" id="tf-password" class="text-input" autocomplete="current-password" required></div>
+        <button type="submit" class="btn btn-primary">Start</button>
+      </form>
+      <div id="tf-step2" class="hidden">
+        <p class="section-desc">In the app, add an account and enter this key (time-based):</p>
+        <p class="tf-secret" id="tf-secret"></p>
+        <p class="section-desc"><a id="tf-uri" class="text-link" href="#">Open in an authenticator app on this device</a></p>
+        <form id="tf-enable-form" class="ws-form">
+          <div class="form-group"><label for="tf-code">The 6-digit code the app shows</label>
+            <input type="text" id="tf-code" class="text-input" inputmode="numeric" autocomplete="one-time-code" required minlength="6" maxlength="6"></div>
+          <button type="submit" class="btn btn-primary">Turn on</button>
+        </form>
+      </div>
+      <div id="tf-error" class="alert alert-error hidden"></div>
+      <div id="tf-result"></div>`);
+    const fail = (err) => {
+      const el = document.getElementById('tf-error');
+      el.textContent = err.message;
+      el.classList.remove('hidden');
+    };
+    const showCodes = (codes) => {
+      document.getElementById('tf-result').innerHTML = `
+        <div class="alert alert-warning">Save these recovery codes somewhere safe. Each works once if you lose your phone. They are shown only now.</div>
+        <pre class="tf-codes">${codes.map(h).join('\n')}</pre>
+        <button type="button" class="btn btn-primary" id="tf-done">Done</button>`;
+      document.getElementById('tf-done').addEventListener('click', async () => { closeDrawer(); await start(); });
+    };
+    const q = (id) => document.getElementById(id);
+    if (on) {
+      q('tf-codes-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try { showCodes((await api('/auth/2fa/recovery-codes', { method: 'POST', json: { code: q('tf-codes-code').value.trim() } })).recovery_codes); } catch (err) { fail(err); }
+      });
+      q('tf-off-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api('/auth/2fa/disable', { method: 'POST', json: { password: q('tf-off-password').value, code: q('tf-off-code').value.trim() } });
+          ws.me.user.totp_enabled = false;
+          closeDrawer();
+          toast('Two-factor sign-in is off.');
+        } catch (err) { fail(err); }
+      });
+      return;
+    }
+    q('tf-setup-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api('/auth/2fa/setup', { method: 'POST', json: { password: q('tf-password').value } });
+        q('tf-secret').textContent = r.secret.replace(/(.{4})/g, '$1 ').trim();
+        q('tf-uri').href = r.otpauth_uri;
+        q('tf-setup-form').classList.add('hidden');
+        q('tf-step2').classList.remove('hidden');
+        q('tf-code').focus();
+      } catch (err) { fail(err); }
+    });
+    q('tf-enable-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api('/auth/2fa/enable', { method: 'POST', json: { code: q('tf-code').value.trim() } });
+        ws.me.user.totp_enabled = true;
+        q('tf-step2').classList.add('hidden');
+        showCodes(r.recovery_codes);
+      } catch (err) { fail(err); }
     });
   }
 
@@ -352,6 +482,12 @@
     document.querySelectorAll('.mgr-only').forEach((el) => el.classList.toggle('hidden', !can('manage_clients')));
     document.querySelectorAll('.admin-only').forEach((el) => el.classList.toggle('hidden', !can('manage_team')));
 
+    if (ws.me.must_enroll_2fa) {
+      // The firm requires two-factor sign-in: nothing else answers until it is on.
+      if (user.must_change_password) openPasswordDrawer(true);
+      else openTwoFactorDrawer(true);
+      return;
+    }
     await Promise.all([loadUsers(), loadClientOptions()]);
     goto('tab-dashboard');
     if (user.must_change_password) openPasswordDrawer(true);
@@ -792,6 +928,7 @@
     const scopeBox = document.getElementById('team-scope');
     scopeBox.classList.toggle('hidden', !can('manage_firm'));
     document.getElementById('team-scope-select').value = org.staff_client_scope || 'all';
+    document.getElementById('team-2fa-select').value = String(!!org.require_2fa);
     const admin = can('manage_team');
     const meId = ws.me.user.id;
     const table = document.getElementById('team-table');
@@ -806,10 +943,11 @@
             : ROLE_LABEL[u.role]}</td>
           <td>${u.open_tasks}${u.overdue_tasks ? ` <span class="badge badge-red">${u.overdue_tasks} overdue</span>` : ''}</td>
           <td>${u.last_login_at ? fmtWhen(u.last_login_at) : '<span class="ws-task-sub">Never</span>'}</td>
-          <td>${u.is_active ? (u.must_change_password ? '<span class="badge badge-amber">Invited</span>' : '<span class="badge badge-green">Active</span>') : '<span class="badge badge-gray">Deactivated</span>'}</td>
+          <td>${u.is_active ? (u.must_change_password ? '<span class="badge badge-amber">Invited</span>' : '<span class="badge badge-green">Active</span>') : '<span class="badge badge-gray">Deactivated</span>'}${u.totp_enabled ? ' <span class="badge badge-indigo">2FA</span>' : ''}</td>
           ${admin ? `<td class="ws-actions">${u.id === meId ? '' : `
             ${ws.config.email_enabled && u.is_active ? `<button type="button" class="text-link" data-invite="${u.id}">Email sign-in link</button>` : ''}
             <button type="button" class="text-link" data-reset="${u.id}">Reset password</button>
+            ${u.totp_enabled ? `<button type="button" class="text-link" data-reset2fa="${u.id}">Reset 2FA</button>` : ''}
             <button type="button" class="text-link" data-toggle="${u.id}" data-active="${u.is_active}">${u.is_active ? 'Deactivate' : 'Reactivate'}</button>`}</td>` : ''}
         </tr>`).join('')}</tbody>`;
     table.querySelectorAll('[data-role]').forEach((sel) => sel.addEventListener('change', async () => {
@@ -827,6 +965,11 @@
         await api(`/org/users/${b.dataset.invite}/send-invite`, { method: 'POST' });
         toast('Sign-in link emailed.');
       } catch (err) { toast(err.message, 'error'); }
+    }));
+    table.querySelectorAll('[data-reset2fa]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('Turn off two-factor sign-in for this member (lost phone)? They are signed out everywhere.')) return;
+      try { await api(`/org/users/${b.dataset.reset2fa}/reset-2fa`, { method: 'POST' }); toast('Two-factor sign-in reset.'); } catch (err) { toast(err.message, 'error'); }
+      renderTeam();
     }));
     table.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('Give this member a new one-time password? They are signed out everywhere.')) return;
@@ -999,6 +1142,14 @@
         toast(e.target.value === 'assigned'
           ? 'Staff now see only the clients they lead or are added to.'
           : 'Staff now see all of the firm\'s clients.');
+      } catch (err) { toast(err.message, 'error'); renderTeam(); }
+    });
+    document.getElementById('team-2fa-select').addEventListener('change', async (e) => {
+      try {
+        await api('/org', { method: 'PATCH', json: { require_2fa: e.target.value === 'true' } });
+        toast(e.target.value === 'true'
+          ? 'Every member must now turn on two-factor sign-in.'
+          : 'Two-factor sign-in is now optional.');
       } catch (err) { toast(err.message, 'error'); renderTeam(); }
     });
     document.getElementById('btn-bulk-users').addEventListener('click', openBulkUsers);

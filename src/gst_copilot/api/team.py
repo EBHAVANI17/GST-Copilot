@@ -28,6 +28,8 @@ class OrgUpdate(BaseModel):
     gstin: str | None = Field(default=None, max_length=15)
     # "all": staff see every client; "assigned": only clients they lead or are on (M8).
     staff_client_scope: Literal["all", "assigned"] | None = None
+    # Every member must turn on two-factor sign-in (M10).
+    require_2fa: bool | None = None
 
     @field_validator("gstin")
     @classmethod
@@ -93,6 +95,12 @@ async def update_org(body: OrgUpdate, principal: Owner, session: Session) -> Org
         org.gstin = body.gstin
     if body.staff_client_scope is not None:
         org.staff_client_scope = body.staff_client_scope
+    if body.require_2fa is not None:
+        if body.require_2fa and not principal.user.totp_enabled:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, "Turn on two-factor sign-in for yourself first."
+            )
+        org.require_2fa = body.require_2fa
     add_activity(
         session,
         org_id=org.id,
@@ -350,3 +358,26 @@ async def reset_password(user_id: int, principal: Admin, session: Session) -> Cr
     )
     await session.commit()
     return CreatedUser(user=UserOut.of(user), temporary_password=temp)
+
+
+@router.post("/users/{user_id}/reset-2fa", response_model=UserOut)
+async def reset_two_factor(user_id: int, principal: Admin, session: Session) -> UserOut:
+    """Turn off two-factor sign-in for someone who lost their phone and recovery codes.
+    Signs them out everywhere; if the firm requires 2FA they enrol again at next sign-in."""
+    user = await _member(session, principal, user_id)
+    if user.id == principal.user.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Use your own account menu for this.")
+    user.totp_enabled = False
+    user.totp_secret = None
+    user.totp_last_step = None
+    user.recovery_codes = None
+    user.token_version += 1
+    add_activity(
+        session,
+        org_id=principal.org.id,
+        user_id=principal.user.id,
+        kind="user.2fa_reset",
+        summary=f"{principal.user.full_name} reset two-factor sign-in for {user.full_name}",
+    )
+    await session.commit()
+    return UserOut.of(user)
