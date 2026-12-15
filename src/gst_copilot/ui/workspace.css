@@ -145,3 +145,11 @@
 .ws-chip-x:hover { color: var(--danger); }
 .ws-member-add .select-input { max-width: 280px; }
 .ws-chip-empty { padding: 4px 10px; color: var(--text-dim); }
+
+/* M9 Draft Returns */
+.returns-section { margin: 0.75rem 0; }
+.returns-section summary { cursor: pointer; font-weight: 600; display: flex; gap: 0.5rem; align-items: center; }
+.returns-section .muted, #tab-returns .muted { color: var(--text-muted, #6b7280); font-weight: 400; }
+#tab-returns td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.btn-sm { padding: 0.2rem 0.6rem; font-size: 0.8rem; }
+#dz-sales { margin-bottom: 1rem; }

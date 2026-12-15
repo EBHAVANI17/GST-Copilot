@@ -195,6 +195,12 @@
         </svg>
         <span>Reconcile ITC</span>
       </button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-returns">
+        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+          <path d="M5 2h7l4 4v12H5zM12 2v4h4M8 10h5M8 14h5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Draft Returns</span>
+      </button>
       <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-invoice">
         <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
           <path d="M10 2L3 5v6c0 4.5 3 8.5 7 9.5 4-1 7-5 7-9.5V5l-7-3z"/>
@@ -556,6 +562,51 @@
       </section>
 
       <!-- ==================== TAB 3: CHECK INVOICE ==================== -->
+      <section id="tab-returns" class="tab-pane" role="tabpanel">
+        <div class="panel-card">
+          <div class="card-intro">
+            <div>
+              <h2 class="card-title">GSTR-1 and GSTR-3B 3.1 Draft</h2>
+              <p class="card-desc">Upload the month's sales register. Every figure is a sum of your rows: B2B, B2CL, B2CS, exports, notes, HSN and document summaries, and GSTR-3B Tables 3.1 and 3.2.</p>
+            </div>
+            <div class="sample-actions">
+              <a class="btn btn-secondary" href="/returns/sales-template" download>Download CSV template</a>
+            </div>
+          </div>
+          <div class="privacy-notice">
+            <span><strong>Strict In-Memory Processing:</strong> the sales register is read in memory and never stored. Only row counts are logged.</span>
+          </div>
+          <form id="returns-form" class="reconcile-form">
+            <div class="dropzone" id="dz-sales">
+              <input type="file" id="input-sales" accept=".csv" class="visually-hidden" required>
+              <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+                <path d="M14 2v6h6M8 13h8M8 17h5"/>
+              </svg>
+              <div class="dropzone-text">
+                <span class="dropzone-title">Sales Register (outward supplies)</span>
+                <span class="dropzone-hint" id="file-label-sales">Drop CSV or click to browse</span>
+              </div>
+            </div>
+            <div class="reconcile-controls">
+              <div class="tolerance-input">
+                <label for="returns-state">Your state code:</label>
+                <input type="text" id="returns-state" class="number-input" maxlength="2" pattern="[0-9]{2}" placeholder="29">
+              </div>
+              <div class="tolerance-input">
+                <label for="returns-b2cl">B2CL limit (Rupees, optional):</label>
+                <input type="number" id="returns-b2cl" class="number-input" min="0" step="1" placeholder="by date">
+              </div>
+              <div class="recon-buttons">
+                <button type="submit" id="returns-submit" class="btn btn-primary">Draft returns</button>
+              </div>
+            </div>
+          </form>
+          <div id="returns-error" class="alert alert-error hidden" role="alert"></div>
+          <div id="returns-output" class="hidden"></div>
+        </div>
+      </section>
+
       <section id="tab-invoice" class="tab-pane" role="tabpanel">
         <div class="panel-card">
           <div class="card-intro">
@@ -690,5 +741,6 @@
 
   <script src="/ui/workspace.js"></script>
   <script src="/ui/app.js"></script>
+  <script src="/ui/returns.js"></script>
 </body>
 </html>

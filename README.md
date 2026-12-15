@@ -29,6 +29,7 @@ A date-aware GST compliance assistant for small businesses and their accountants
 | M7 | Multi-user firm workspace: accounts, roles, seats, clients, tasks, audit | ✅ |
 | M7.1 | Invoice rate checks + firm HSN/SAC list, state-wise QRMP dates, email invites, password reset, daily reminders | ✅ |
 | M8 | Client-level access: staff see only the clients they lead or are added to (firm setting) | ✅ |
+| M9 | GSTR-1 tables and GSTR-3B 3.1/3.2 drafted from a sales register | ✅ |
 
 Milestone summaries: [M3](docs/milestones/m3.md), [M4](docs/milestones/m4.md), [M5](docs/milestones/m5.md), [M6](docs/milestones/m6.md), [M7](docs/milestones/m7.md)
 
@@ -231,6 +232,8 @@ src/gst_copilot/
   api/tasks.py       compliance tasks, return calendar, comments (M7)
   api/dashboard.py   /dashboard and /activity (M7)
   api/rates.py       the firm's HSN/SAC rate list (M7.1)
+  api/returns.py     POST /returns/outward: GSTR-1 and GSTR-3B 3.1 draft (M9)
+  returns/           sales register reader and outward return compiler (M9)
   workspace/         passwords and tokens, roles, client access, due dates, audit, email, CLI (M7, M8)
   config.py          settings from environment variables
   logging.py         JSON logs with request IDs

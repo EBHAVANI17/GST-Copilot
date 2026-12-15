@@ -11,7 +11,7 @@
 
   const TOKEN_KEY = 'gstc_token';
   const CLIENT_KEY = 'gstc_client';
-  const TOOL_PATHS = ['/ask', '/ask/stream', '/reconcile', '/check-invoice', '/check-invoice/upload'];
+  const TOOL_PATHS = ['/ask', '/ask/stream', '/reconcile', '/returns/outward', '/check-invoice', '/check-invoice/upload'];
   const STATUS_LABEL = { todo: 'To do', in_progress: 'In progress', review: 'In review', done: 'Done' };
   const STATUS_BADGE = { todo: 'badge-gray', in_progress: 'badge-indigo', review: 'badge-amber', done: 'badge-green' };
   const KIND_LABEL = {

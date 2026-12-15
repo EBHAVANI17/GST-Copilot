@@ -27,6 +27,7 @@ from gst_copilot.api.feedback import router as feedback_router
 from gst_copilot.api.health import router as health_router
 from gst_copilot.api.rates import router as rates_router
 from gst_copilot.api.reconcile import router as reconcile_router
+from gst_copilot.api.returns import router as returns_router
 from gst_copilot.api.tasks import router as tasks_router
 from gst_copilot.api.team import router as team_router
 from gst_copilot.api.warmup import warm_up
@@ -78,6 +79,7 @@ def create_app() -> FastAPI:
     app.include_router(tasks_router)
     app.include_router(dashboard_router)
     app.include_router(rates_router)
+    app.include_router(returns_router)  # M9 (ADR 0033)
 
     if UI_DIR.exists():
         app.mount("/ui", StaticFiles(directory=UI_DIR, html=True), name="ui")

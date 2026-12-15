@@ -840,3 +840,29 @@ async def test_staff_restricted_to_their_clients(client: AsyncClient) -> None:
     assert r.status_code == 200 and r.json() == []
     assert (await client.get(f"/clients/{bharat['id']}", headers=auth(ravi))).status_code == 404
     assert meena and mgr_id
+
+
+# --- M9: outward returns under a client ---------------------------------------------
+
+
+async def test_outward_returns_use_client_state(client: AsyncClient) -> None:
+    owner = await signup(client)
+    acme = (
+        await client.post("/clients", headers=auth(owner), json={"name": "Acme", "gstin": GSTIN_A})
+    ).json()
+    csv = (
+        "doc_no,doc_date,place_of_supply,taxable_value,igst,cgst,sgst,hsn\n"
+        f"S1,2026-11-01,{acme['state_code']},1000,0,90,90,1001\n"
+    )
+    files = {"sales_register": ("s.csv", csv.encode(), "text/csv")}
+    r = await client.post(
+        f"/returns/outward?client_id={acme['id']}", headers=auth(owner), files=files
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["supplier_state"] == acme["state_code"]
+    assert body["gstr1"]["b2cs"][0]["supply"] == "Intra-state"
+    r = await client.post("/returns/outward?client_id=99999", headers=auth(owner), files=files)
+    assert r.status_code == 404
+    acts = (await client.get("/activity?kind=returns", headers=auth(owner))).json()
+    assert len(acts) == 1 and "1 sales rows" in acts[0]["summary"]
