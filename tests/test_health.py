@@ -80,3 +80,15 @@ async def test_slow_dependency_times_out_instead_of_hanging(
     r = await client.get("/ready")
     assert r.status_code == 503
     assert r.json()["checks"]["postgres"]["error"] == "TimeoutError"
+
+
+async def test_ready_without_redis_or_warm_up(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Free hosting: no Redis and models loaded on first use still count as ready."""
+    monkeypatch.setattr(health, "CHECKS", {"postgres": ok, "redis": broken, "models": broken})
+    monkeypatch.setattr(health.get_settings(), "redis_url", "")
+    monkeypatch.setattr(health.get_settings(), "warmup_enabled", False)
+    r = await client.get("/ready")
+    assert r.status_code == 200
+    assert set(r.json()["checks"]) == {"postgres"}

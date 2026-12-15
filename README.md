@@ -37,6 +37,10 @@ A date-aware GST compliance assistant for small businesses and their accountants
 
 Milestone summaries: [M3](docs/milestones/m3.md), [M4](docs/milestones/m4.md), [M5](docs/milestones/m5.md), [M6](docs/milestones/m6.md), [M7](docs/milestones/m7.md)
 
+## Deploy for free
+
+Render (free web service) plus Neon (free Postgres): `render.yaml` is a one-click Blueprint. Steps, limits and why Cloudflare cannot host it: [docs/deploy/free-hosting.md](docs/deploy/free-hosting.md).
+
 ## Targets (SLOs)
 
 | Metric | Target | Current |

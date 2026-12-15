@@ -1,0 +1,53 @@
+# Render Blueprint: one free web service running the Docker image.
+# Deploy: Render dashboard > New > Blueprint > pick this repository.
+# Full guide: docs/deploy/free-hosting.md
+#
+# The database is NOT created here: Render's free Postgres is deleted after 30 days.
+# Create a free Neon database (pgvector included, no expiry) and paste its connection
+# string as DATABASE_URL when Render asks for it.
+services:
+  - type: web
+    name: gst-copilot
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false # paste the Neon connection string (postgresql://...?sslmode=require)
+      - key: SECRET_KEY
+        generateValue: true
+      - key: APP_ENV
+        value: production
+      - key: RUN_MIGRATIONS
+        value: "true"
+      # No Redis on the free plan: rate limits count in memory; no background worker.
+      - key: REDIS_URL
+        value: ""
+      # Small memory: load the embedding model on the first Ask Law question, not at
+      # start, and skip the reranker.
+      - key: WARMUP_ENABLED
+        value: "false"
+      - key: RERANKER
+        value: none
+      - key: DB_POOL_SIZE
+        value: "3"
+      - key: DB_MAX_OVERFLOW
+        value: "2"
+      # Render's proxy does not strip a client-sent X-Forwarded-For, so it is not
+      # trusted; sign-ins are counted per proxy address with a higher limit, and
+      # per-account lockout still stops password guessing.
+      - key: TRUST_PROXY_HEADERS
+        value: "false"
+      - key: RATE_LIMIT_AUTH_PER_MINUTE
+        value: "60"
+      - key: AUTH_REQUIRED
+        value: "true"
+      - key: ALLOW_SIGNUP
+        value: "true"
+      # Optional, set in the dashboard:
+      #   PLATFORM_ADMIN_EMAILS  your email, for the Platform tab (needs 2FA)
+      #   EMAIL_BACKEND=smtp, SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD,
+      #   EMAIL_FROM, APP_BASE_URL   for invite and password-reset emails
+      #   LLM_BASE_URL, LLM_API_KEY, LLM_MODEL   for written answers in Ask Law

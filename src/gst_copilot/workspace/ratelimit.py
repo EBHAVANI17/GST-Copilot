@@ -49,7 +49,7 @@ class Counter:
 
     async def hit(self, key: str, window: int) -> int:
         """Count one request for `key` in this window; returns the count so far."""
-        if time.monotonic() >= self._redis_down_until:
+        if get_settings().redis_url and time.monotonic() >= self._redis_down_until:
             try:
                 if self._redis is None:
                     from redis.asyncio import from_url

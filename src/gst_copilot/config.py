@@ -8,8 +8,31 @@ and only the environment changes.
 
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _asyncpg_url(url: str) -> str:
+    """Accept the Postgres URL as hosting dashboards print it.
+
+    postgres:// and postgresql:// get the asyncpg driver; libpq's sslmode=... becomes
+    asyncpg's ssl=...; channel_binding (Neon) is dropped, as asyncpg does not take it.
+    """
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            url = "postgresql+asyncpg://" + url[len(prefix) :]
+    if not url.startswith("postgresql+asyncpg://"):
+        return url
+    parts = urlsplit(url)
+    query = []
+    for key, value in parse_qsl(parts.query, keep_blank_values=True):
+        if key == "sslmode":
+            query.append(("ssl", value))
+        elif key != "channel_binding":
+            query.append((key, value))
+    return urlunsplit(parts._replace(query=urlencode(query)))
 
 
 class Settings(BaseSettings):
@@ -18,8 +41,17 @@ class Settings(BaseSettings):
     app_env: Literal["local", "ci", "staging", "production"] = "local"
     log_level: str = "INFO"
 
+    # Hosting dashboards (Render, Neon, Supabase) give "postgres://...?sslmode=require";
+    # that form is accepted and turned into the asyncpg form (see _asyncpg_url).
     database_url: str = "postgresql+asyncpg://gst:gst@localhost:5432/gst_copilot"
+    # Empty: run without Redis (free hosting). Rate limits then count in memory, the
+    # readiness check skips Redis, and the background worker cannot run.
     redis_url: str = "redis://localhost:6379/0"
+
+    @field_validator("database_url")
+    @classmethod
+    def _normalise_database_url(cls, v: str) -> str:
+        return _asyncpg_url(v.strip())
 
     # Database connection pool settings (M6, ADR 0029)
     db_pool_size: int = 10

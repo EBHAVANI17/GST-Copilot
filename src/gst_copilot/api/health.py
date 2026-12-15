@@ -83,7 +83,11 @@ async def health() -> Liveness:
 @router.get("/ready", response_model=Readiness)
 async def ready(response: Response) -> Readiness:
     # Run all checks at the same time, so the slowest one sets the total time.
-    names = list(CHECKS)
+    s = get_settings()
+    # Without Redis (REDIS_URL empty) or warm-up (models load on first use, as on small
+    # free hosting plans), those checks do not apply.
+    skip = ({"redis"} if not s.redis_url else set()) | (set() if s.warmup_enabled else {"models"})
+    names = [n for n in CHECKS if n not in skip]
     results = await asyncio.gather(*(_run_check(n, CHECKS[n]) for n in names))
     checks = dict(zip(names, results, strict=True))
     all_ok = all(c.ok for c in checks.values())
