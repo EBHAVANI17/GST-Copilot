@@ -22,35 +22,62 @@
   <div id="custom-cursor-ring" class="cursor-ring" aria-hidden="true"></div>
   <div id="custom-cursor-dot" class="cursor-dot" aria-hidden="true"></div>
 
-  <!-- ==================== SIGN IN / FIRM SIGN-UP (M7) ==================== -->
-  <div id="auth-screen" class="auth-screen hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-    <div class="auth-card panel-card">
-      <div class="brand auth-brand">
-        <svg class="brand-icon" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <rect width="32" height="32" rx="8" fill="#1e293b"/>
-          <path d="M16 5L7 9v8c0 6.075 3.84 11.41 9 12.8 5.16-1.39 9-6.725 9-12.8V9l-9-4z" fill="#0f172a" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/>
-          <path d="M11 16l3.5 3.5 7-7" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <div>
-          <h1 class="brand-title" id="auth-title">GST Copilot for Firms</h1>
-          <p class="brand-tagline">One workspace for your whole tax team</p>
+  <!-- ==================== SIGN IN / FIRM SIGN-UP (M7, redesigned) ==================== -->
+  <div id="auth-screen" class="auth-screen hidden" role="dialog" aria-modal="true" aria-labelledby="auth-heading">
+    <div class="auth-shell">
+      <aside class="auth-side" aria-hidden="true">
+        <a class="auth-side-logo" href="/" tabindex="-1">
+          <svg viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="8" fill="#0f172a"/><path d="M16 5L7 9v8c0 6.075 3.84 11.41 9 12.8 5.16-1.39 9-6.725 9-12.8V9l-9-4z" fill="#0f172a" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round"/><path d="M11 16l3.5 3.5 7-7" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>GST Copilot</span>
+        </a>
+        <div class="auth-side-copy">
+          <h2>Your firm's GST work, in one place.</h2>
+          <ul>
+            <li><b>Return calendar</b> for every client, assigned and tracked</li>
+            <li><b>Notice Desk</b> reads notices and drafts the reply</li>
+            <li><b>Answers from the law</b>, with the section cited</li>
+            <li><b>ITC reconciliation</b> and GSTR-1 / 3B drafts</li>
+          </ul>
         </div>
-      </div>
-      <div class="auth-switch" role="tablist">
-        <button type="button" class="auth-switch-btn active" data-auth-mode="login">Sign in</button>
-        <button type="button" class="auth-switch-btn" data-auth-mode="signup" id="auth-signup-tab">Create firm account</button>
-      </div>
+        <div class="auth-side-card">
+          <div class="asc-row"><span>ASMT-10 &middot; Acme Traders</span><span class="asc-pill">2 days left</span></div>
+          <div class="asc-row"><span>GSTR-3B Nov &middot; Bharat Foods</span><span class="asc-pill blue">In review</span></div>
+          <div class="asc-row"><span>ITC recon &middot; Delhi Textiles</span><span class="asc-pill green">Done</span></div>
+        </div>
+        <p class="auth-side-foot">Information, not tax advice. Your firm's data is visible only to members of your firm.</p>
+      </aside>
+
+      <div class="auth-main">
+        <div class="auth-topbar">
+          <a class="text-link auth-home" href="/">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4l-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Home
+          </a>
+          <button type="button" class="text-link hidden" id="auth-close">Continue without signing in</button>
+        </div>
+        <div class="auth-card">
+          <div class="auth-mobile-brand">
+            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f172a"/><path d="M16 5L7 9v8c0 6.075 3.84 11.41 9 12.8 5.16-1.39 9-6.725 9-12.8V9l-9-4z" fill="#0f172a" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round"/><path d="M11 16l3.5 3.5 7-7" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>GST Copilot</span>
+          </div>
+          <div class="auth-titles">
+            <h1 id="auth-heading">Welcome back</h1>
+            <p id="auth-sub">Sign in to your firm's workspace.</p>
+          </div>
+          <div class="auth-switch" role="tablist">
+            <button type="button" class="auth-switch-btn active" data-auth-mode="login">Sign in</button>
+            <button type="button" class="auth-switch-btn" data-auth-mode="signup" id="auth-signup-tab">Create firm account</button>
+          </div>
       <form id="login-form" class="auth-form">
         <div class="form-group">
           <label for="login-email">Work email</label>
-          <input type="email" id="login-email" class="text-input" autocomplete="username" required>
+          <input type="email" id="login-email" class="text-input" autocomplete="username" required placeholder="you@yourfirm.in">
         </div>
         <div class="form-group">
-          <label for="login-password">Password</label>
-          <input type="password" id="login-password" class="text-input" autocomplete="current-password" required>
+          <div class="label-row"><label for="login-password">Password</label><button type="button" class="text-link auth-forgot-inline hidden" id="auth-forgot-link">Forgot password?</button></div>
+          <div class="pw-field"><input type="password" id="login-password" class="text-input" autocomplete="current-password" required><button type="button" class="pw-toggle" data-pw-toggle aria-label="Show password" title="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
         </div>
         <button type="submit" class="btn btn-primary auth-submit">Sign in</button>
-        <button type="button" class="text-link auth-forgot hidden" id="auth-forgot-link">Forgot password?</button>
       </form>
       <form id="mfa-form" class="auth-form hidden">
         <p class="section-desc">Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
@@ -74,7 +101,7 @@
         <p class="section-desc">Choose your password to finish signing in.</p>
         <div class="form-group">
           <label for="setpw-password">New password (10+ characters, letters and numbers)</label>
-          <input type="password" id="setpw-password" class="text-input" autocomplete="new-password" required minlength="10">
+          <div class="pw-field"><input type="password" id="setpw-password" class="text-input" autocomplete="new-password" required minlength="10"><button type="button" class="pw-toggle" data-pw-toggle aria-label="Show password" title="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
         </div>
         <button type="submit" class="btn btn-primary auth-submit">Set password and sign in</button>
       </form>
@@ -85,8 +112,8 @@
           <input type="text" id="signup-firm" class="text-input" placeholder="e.g. Sharma &amp; Associates" required minlength="2" maxlength="200">
         </div>
         <div class="form-group">
-          <label for="signup-firm-gstin">Firm GSTIN (optional)</label>
-          <input type="text" id="signup-firm-gstin" class="text-input" maxlength="15">
+          <label for="signup-firm-gstin">Firm GSTIN <span class="optional">optional</span></label>
+          <input type="text" id="signup-firm-gstin" class="text-input" maxlength="15" placeholder="29ABCDE1234F1Z5" autocapitalize="characters">
         </div>
         <div class="form-group">
           <label for="signup-name">Your full name</label>
@@ -94,16 +121,19 @@
         </div>
         <div class="form-group">
           <label for="signup-email">Work email</label>
-          <input type="email" id="signup-email" class="text-input" autocomplete="username" required>
+          <input type="email" id="signup-email" class="text-input" autocomplete="username" required placeholder="you@yourfirm.in">
         </div>
         <div class="form-group">
-          <label for="signup-password">Password (10+ characters, letters and numbers)</label>
-          <input type="password" id="signup-password" class="text-input" autocomplete="new-password" required minlength="10">
+          <label for="signup-password">Password</label>
+          <div class="pw-field"><input type="password" id="signup-password" class="text-input" autocomplete="new-password" required minlength="10" aria-describedby="signup-pw-hint"><button type="button" class="pw-toggle" data-pw-toggle aria-label="Show password" title="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
         </div>
+        <p class="field-hint" id="signup-pw-hint">At least 10 characters, with letters and numbers.</p>
         <button type="submit" class="btn btn-primary auth-submit">Create firm and sign in</button>
       </form>
       <div id="auth-error" class="alert alert-error hidden" role="alert"></div>
-      <p class="auth-footnote">Information, not tax advice. Your firm's data is visible only to members of your firm.</p>
+          <p class="auth-footnote">By continuing you agree that answers are information, not tax advice.</p>
+        </div>
+      </div>
     </div>
   </div>
 

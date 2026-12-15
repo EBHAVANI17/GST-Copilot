@@ -19,10 +19,13 @@ async def client() -> AsyncIterator[AsyncClient]:
         yield c
 
 
-async def test_root_redirects_to_ui(client: AsyncClient) -> None:
+async def test_root_serves_landing_page(client: AsyncClient) -> None:
     response = await client.get("/")
-    assert response.status_code == 307
-    assert response.headers["location"] == "/ui"
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    text = response.text
+    for marker in ('href="/ui/#signup"', 'href="/ui/#login"', 'id="features"', 'id="faq"'):
+        assert marker in text
 
 
 async def test_ui_index_served(client: AsyncClient) -> None:
@@ -44,6 +47,7 @@ async def test_ui_index_served(client: AsyncClient) -> None:
         "tab-team",
         "tab-returns",
         "tab-notices",
+        "auth-heading",
     ):
         assert marker in text
 
@@ -57,6 +61,9 @@ async def test_ui_static_assets_served(client: AsyncClient) -> None:
         ("workspace.css", "text/css"),
         ("returns.js", "javascript"),
         ("notices.js", "javascript"),
+        ("landing.html", "text/html"),
+        ("landing.css", "text/css"),
+        ("landing.js", "javascript"),
     ]:
         res = await client.get(f"/ui/{filename}")
         assert res.status_code == 200, f"Failed to fetch {filename}"
@@ -85,6 +92,9 @@ def test_no_emojis_in_frontend_assets() -> None:
         "workspace.css",
         "returns.js",
         "notices.js",
+        "landing.html",
+        "landing.css",
+        "landing.js",
     ]
     for asset in assets:
         path = UI_DIR / asset
