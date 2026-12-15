@@ -86,8 +86,12 @@ jobs:
           pytest -q -m ui
       - name: Backup and restore round trip (M12)
         run: |
-          sudo apt-get install -y -qq postgresql-client-16 > /dev/null || true
+          # The runner's pg_dump is newer than the Postgres 16 service: use 16's tools.
+          sudo apt-get install -y -qq postgresql-common > /dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq postgresql-client-16 > /dev/null
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          pg_dump --version
           PGPASSWORD=gst psql -h localhost -U gst -d gst_copilot -c "CREATE DATABASE restore_test"
           BACKUP_DIR=/tmp/backups scripts/backup.sh
           DATABASE_URL=postgresql://gst:gst@localhost:5432/restore_test \

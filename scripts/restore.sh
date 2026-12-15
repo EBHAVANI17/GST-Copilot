@@ -13,6 +13,16 @@ dump="${1:?Usage: scripts/restore.sh BACKUP_FILE --yes}"
 : "${DATABASE_URL:?Set DATABASE_URL}"
 PG_URL="${DATABASE_URL/+asyncpg/}"
 
+# pg_dump/pg_restore must match the server's major version: a newer pg_dump writes
+# settings (e.g. transaction_timeout in 17) that an older server rejects on restore.
+server_major="$(psql "$PG_URL" -tA -c "SHOW server_version_num" | cut -c1-2)"
+tool_major="$(pg_restore --version | grep -oE '[0-9]+' | head -1)"
+if [ "$server_major" != "$tool_major" ]; then
+  echo "pg_restore is version $tool_major but the server is $server_major." >&2
+  echo "Use matching client tools (e.g. PATH=/usr/lib/postgresql/$server_major/bin:\$PATH)." >&2
+  exit 3
+fi
+
 if [ "${2:-}" != "--yes" ]; then
   echo "This replaces ALL data in ${PG_URL%%\?*} with $dump."
   echo "Run again with --yes to go ahead."

@@ -14,6 +14,16 @@ KEEP_DAYS="${KEEP_DAYS:-14}"
 # libpq does not understand SQLAlchemy's "+asyncpg" driver suffix.
 PG_URL="${DATABASE_URL/+asyncpg/}"
 
+# pg_dump/pg_restore must match the server's major version: a newer pg_dump writes
+# settings (e.g. transaction_timeout in 17) that an older server rejects on restore.
+server_major="$(psql "$PG_URL" -tA -c "SHOW server_version_num" | cut -c1-2)"
+tool_major="$(pg_dump --version | grep -oE '[0-9]+' | head -1)"
+if [ "$server_major" != "$tool_major" ]; then
+  echo "pg_dump is version $tool_major but the server is $server_major." >&2
+  echo "Use matching client tools (e.g. PATH=/usr/lib/postgresql/$server_major/bin:\$PATH)." >&2
+  exit 3
+fi
+
 mkdir -p "$BACKUP_DIR"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 out="$BACKUP_DIR/gst_copilot-$stamp.dump"
