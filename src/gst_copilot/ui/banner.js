@@ -5,17 +5,17 @@
   'use strict';
 
   const PAGES = {
-    'tab-dashboard': { eyebrow: '', title: '', sub: 'Here is what needs your firm\'s attention.', img: 'photo-team-desk.jpg' },
-    'tab-tasks': { eyebrow: 'Your work', title: 'Compliance tasks', sub: 'Every return and reply, assigned to someone and tracked to its due date.', img: 'feat-calendar.svg' },
-    'tab-clients': { eyebrow: 'Portfolio', title: 'Clients', sub: 'Each client\'s GSTIN, filing frequency, team and open work in one place.', img: 'photo-professional.jpg' },
-    'tab-notices': { eyebrow: 'Notice Desk', title: 'Department notices', sub: 'Upload a notice: the reply date, provisions and amount are read, and a reply is drafted.', img: 'feat-notice.svg' },
-    'tab-ask': { eyebrow: 'Research', title: 'Ask the law', sub: 'Plain-English answers from the CGST Act, Rules and circulars, with the section quoted.', img: 'feat-law.svg' },
-    'tab-reconcile': { eyebrow: 'Input tax credit', title: 'Reconcile ITC', sub: 'Match the purchase register against GSTR-2B and see every mismatch with its reason.', img: 'feat-itc.svg' },
-    'tab-returns': { eyebrow: 'Returns', title: 'Draft GSTR-1 and 3B', sub: 'Turn a sales register into GSTR-1 tables and the 3B summary, ready to review.', img: 'photo-tax-forms.jpg' },
-    'tab-invoice': { eyebrow: 'Before you book it', title: 'Check an invoice', sub: 'GSTIN, tax arithmetic, place of supply and rate, checked against your rate list.', img: 'about-ledger.svg' },
-    'tab-team': { eyebrow: 'People', title: 'Your team', sub: 'Add employees, set their roles and choose which clients staff can see.', img: 'photo-signin.jpg' },
-    'tab-activity': { eyebrow: 'On the record', title: 'Activity trail', sub: 'Who did what, and when, across the firm.', img: 'photo-team-quote.jpg' },
-    'tab-platform': { eyebrow: 'Operator', title: 'Platform', sub: 'Firms, plans and seats across this installation.', img: 'quote-band.svg' },
+    'tab-dashboard': { eyebrow: '', title: '', sub: 'Your practice at a glance: open work, upcoming due dates and notices awaiting reply.', img: 'photo-team-desk.jpg' },
+    'tab-tasks': { eyebrow: 'Practice management', title: 'Compliance tasks', sub: 'Every return, reply and reconciliation, with a named owner, a status and a statutory due date.', img: 'photo-tasks.jpg' },
+    'tab-clients': { eyebrow: 'Client portfolio', title: 'Clients', sub: 'GSTIN, registration type, filing frequency, assigned team and open engagements for each client.', img: 'photo-professional.jpg' },
+    'tab-notices': { eyebrow: 'Notice management', title: 'Department notices', sub: 'Record each notice, extract the reply deadline, provisions invoked and amount, and prepare a reply for review.', img: 'photo-notices.jpg' },
+    'tab-ask': { eyebrow: 'Legal research', title: 'GST law research', sub: 'Answers drawn from the CGST Act, Rules, notifications and circulars, with the source provision cited.', img: 'photo-law.jpg' },
+    'tab-reconcile': { eyebrow: 'Input tax credit', title: 'ITC reconciliation', sub: 'Match the purchase register with GSTR-2B and review each mismatch with its reason and credit at risk.', img: 'photo-reconcile.jpg' },
+    'tab-returns': { eyebrow: 'Return preparation', title: 'GSTR-1 and GSTR-3B', sub: 'Prepare GSTR-1 tables and the GSTR-3B summary from the sales register, ready for partner review.', img: 'photo-returns.jpg' },
+    'tab-invoice': { eyebrow: 'Pre-booking review', title: 'Invoice validation', sub: 'Verify GSTIN, tax computation, place of supply and applicable rate before the invoice is booked.', img: 'photo-invoice.jpg' },
+    'tab-team': { eyebrow: 'Firm administration', title: 'Team and access', sub: 'Manage users, assign roles and control which clients each staff member can access.', img: 'photo-signin.jpg' },
+    'tab-activity': { eyebrow: 'Governance', title: 'Audit trail', sub: 'A complete, time-stamped record of actions taken across the firm.', img: 'photo-team-quote.jpg' },
+    'tab-platform': { eyebrow: 'Platform administration', title: 'Platform', sub: 'Firms, subscription plans and seat usage across this installation.', img: 'photo-platform.jpg' },
   };
 
   const el = (id) => document.getElementById(id);
@@ -41,7 +41,7 @@
       ? new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
       : page.eyebrow;
     el('pb-title').textContent = isDash ? greeting() : page.title;
-    el('pb-sub').textContent = isDash && me && me.org ? `Here is what needs ${me.org.name}'s attention.` : page.sub;
+    el('pb-sub').textContent = isDash && me && me.org ? `${me.org.name}: open work, upcoming due dates and notices awaiting reply.` : page.sub;
     const src = `/ui/img/${page.img}`;
     const img = el('pb-img');
     if (img.getAttribute('src') !== src) img.setAttribute('src', src);

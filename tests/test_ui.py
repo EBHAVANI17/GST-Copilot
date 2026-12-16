@@ -34,9 +34,9 @@ async def test_ui_index_served(client: AsyncClient) -> None:
     assert "text/html" in response.headers["content-type"]
     text = response.text
     assert "GST Copilot" in text
-    assert "Ask Law" in text
-    assert "Reconcile ITC" in text
-    assert "Check Invoice" in text
+    assert "Research" in text
+    assert "Reconciliation" in text
+    assert "Invoices" in text
     assert "Strict In-Memory Processing" in text
     # M7 workspace: sign-in screen and team tabs
     for marker in (
