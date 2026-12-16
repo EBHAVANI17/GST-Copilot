@@ -1,0 +1,3 @@
+Meena Iyer, meena.iyer@yourfirm.example, manager
+Ravi Kumar, ravi.kumar@yourfirm.example, staff
+Anjali Desai, anjali.desai@yourfirm.example, staff
