@@ -1,5 +1,5 @@
 /* Meadow theme for the app and the sign-in screen, matching the landing page:
-   a cream framed workspace over a sky background, pixel-style display headings
+   a full-width cream workspace, pixel-style display headings
    (Pixelify Sans) and Inter for everything else. Loaded after app.css and
    workspace.css, so it only overrides. */
 @font-face {
@@ -19,7 +19,7 @@
 [data-theme="light"] {
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-display: "Pixelify Sans", "Courier New", monospace;
-  --bg-sky: linear-gradient(180deg, #8ccbf8 0%, #a7d8ff 30%, #d6ecfb 100%);
+  --bg-sky: #FBF5EC;
   --bg-frame: #FBF5EC;
   --bg-app: #FBF5EC;
   --bg-card: #ffffff;
@@ -54,7 +54,7 @@
 }
 
 [data-theme="dark"] {
-  --bg-sky: linear-gradient(180deg, #0f1d2b 0%, #13263a 40%, #172a1d 100%);
+  --bg-sky: #161B14;
   --bg-frame: #161B14;
   --bg-app: #161B14;
   --bg-card: #1F261C;
@@ -84,19 +84,18 @@
   --cursor-glow-color: rgba(107, 175, 93, 0.1);
 }
 
-/* ---------- Page: sky behind a rounded cream frame ---------- */
-body { background: var(--bg-sky) fixed; font-family: var(--font-sans); }
+/* ---------- Page: full-width cream workspace, like the landing page ---------- */
+body { background: var(--bg-sky); font-family: var(--font-sans); }
 .ambient-orb, .ambient-mesh { display: none; }
 .app-layout {
-  max-width: 1320px;
-  margin: 24px auto;
-  padding: 22px 40px 48px;
+  max-width: none;
+  margin: 0;
+  padding: 22px max(40px, calc((100vw - 1320px) / 2)) 48px;
   background: var(--bg-frame);
-  border-radius: 32px;
-  box-shadow: 0 30px 80px -40px rgba(30, 60, 90, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.55);
-  min-height: calc(100vh - 48px);
+  border-radius: 0;
+  box-shadow: none;
+  min-height: 100vh;
 }
-[data-theme="dark"] .app-layout { box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.8), inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
 
 /* ---------- Header ---------- */
 .app-header { border-bottom: 0; padding-bottom: 6px; margin-bottom: 14px; }
@@ -256,7 +255,8 @@ body { background: var(--bg-sky) fixed; font-family: var(--font-sans); }
 .privacy-notice { border-radius: 14px; }
 
 /* ---------- Sign-in screen ---------- */
-.auth-screen { background: var(--bg-sky); }
+.auth-screen { background: linear-gradient(180deg, #F5E6D3 0%, #FBF5EC 100%); }
+[data-theme="dark"] .auth-screen { background: var(--bg-sky); }
 .auth-shell { padding: 20px; gap: 20px; min-height: 100vh; }
 .auth-side {
   border-radius: 28px;
@@ -304,7 +304,7 @@ body { background: var(--bg-sky) fixed; font-family: var(--font-sans); }
 
 /* ---------- Small screens ---------- */
 @media (max-width: 900px) {
-  .app-layout { margin: 10px; padding: 16px 16px 40px; border-radius: 24px; }
+  .app-layout { margin: 0; padding: 16px 16px 40px; border-radius: 0; }
   .page-banner { grid-template-columns: 1fr; }
   .pb-media { height: 130px; order: -1; }
   .pb-media::before { display: none; }
