@@ -1,0 +1,11 @@
+Pictures used by the landing page, sign-in screen and app banners.
+
+Photographs (free to use under the Pexels licence, https://www.pexels.com/license/):
+  photo-team-desk.jpg     https://www.pexels.com/photo/4308091/  (Ketut Subiyanto)
+  photo-signin.jpg        https://www.pexels.com/photo/4308105/  (Ketut Subiyanto)
+  photo-team-quote.jpg    https://www.pexels.com/photo/4308104/  (Ketut Subiyanto)
+  photo-professional.jpg  https://www.pexels.com/photo/6392977/
+  photo-tax-forms.jpg     https://www.pexels.com/photo/6963053/
+
+Illustrations (*.svg) are original, drawn in code by scripts/gen_ui_images.py.
+Replace any file with your own licensed picture under the same name.

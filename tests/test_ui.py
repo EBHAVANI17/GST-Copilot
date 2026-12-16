@@ -68,6 +68,7 @@ async def test_ui_static_assets_served(client: AsyncClient) -> None:
         ("banner.js", "javascript"),
         ("img/hero.svg", "image/svg+xml"),
         ("img/feat-notice.svg", "image/svg+xml"),
+        ("img/photo-team-desk.jpg", "image/jpeg"),
         ("fonts/inter-latin.woff2", "font/woff2"),
         ("fonts/pixelify-sans-latin.woff2", "font/woff2"),
     ]:

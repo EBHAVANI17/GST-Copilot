@@ -242,8 +242,8 @@ body { background: var(--bg-sky) fixed; font-family: var(--font-sans); }
   border-radius: 28px;
   color: #fff;
   background:
-    linear-gradient(180deg, rgba(20, 40, 18, 0) 30%, rgba(20, 40, 18, 0.55) 62%, rgba(20, 40, 18, 0.9) 100%),
-    url("/ui/img/hero.svg") center / cover no-repeat;
+    linear-gradient(180deg, rgba(20, 40, 18, 0.1) 0%, rgba(20, 40, 18, 0.62) 38%, rgba(20, 40, 18, 0.92) 100%),
+    url("/ui/img/photo-signin.jpg") center / cover no-repeat;
   box-shadow: 0 30px 60px -30px rgba(20, 40, 18, 0.6);
 }
 .auth-side-logo {

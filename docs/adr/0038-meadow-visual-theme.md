@@ -22,11 +22,15 @@ The same look should carry into the sign-in screen and the pages inside the app.
   - Ligatures are off in the pixel face, because "fi" fuses.
   - Figures always use Inter, because the pixel face draws 5 much like S.
 - **Pictures:**
-  - Eight original illustrations in `ui/img/`, drawn in code by
-    `scripts/gen_ui_images.py` with layered gradients, haze and soft shadows.
-  - They need no licence and weigh 3 to 15 KB each.
-  - Any one can be replaced by a photo under the same name; pages crop with
-    `object-fit: cover`.
+  - Photographs of people at work come from Pexels and are free to use under the
+    Pexels licence. They are used in the hero, the about section, the quote band,
+    the sign-in panel and the app banners for people pages. Sources are listed in
+    `ui/img/CREDITS.txt`.
+  - GST illustrations are drawn in code by `scripts/gen_ui_images.py`. They show a
+    tax invoice with the CGST and SGST split, a GSTR-3B marked filed, the due-date
+    calendar, an ASMT-10 notice, a GSTR-2B match and the CGST Act. The featured-tool
+    cards and the tool tabs use them.
+  - Any picture can be replaced by another licensed one under the same name.
 - **Landing page:** hero with a wave-edged picture, about section, featured tools,
   feature grid, Notice Desk spotlight, quote band, steps, security, FAQ and CTA.
 - **App:**
@@ -41,5 +45,5 @@ The same look should carry into the sign-in screen and the pages inside the app.
 ## Consequences
 
 - Restyling is one file (`theme.css`); removing its `<link>` restores the previous look.
-- The pictures are illustrations, not photographs. A firm that wants photographs can
-  drop licensed images in place.
+- The photographs are stock images. A firm can drop in photos of its own team under
+  the same file names.
