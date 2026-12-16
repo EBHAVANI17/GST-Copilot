@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
 
-from sqlalchemy import Select, Text, func, select
+from sqlalchemy import Text, func, select
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,7 +44,8 @@ class RetrievedChunk:
         return f"{self.doc_id}#{self.chunk_index}"
 
 
-def _base(query_vector: list[float], as_of: date | None = None) -> Select[Any]:
+# Returns a Select. Its row type is spelled differently across SQLAlchemy releases, so Any.
+def _base(query_vector: list[float], as_of: date | None = None) -> Any:
     distance = Chunk.embedding.cosine_distance(query_vector)
     stmt = select(
         Chunk.id,
