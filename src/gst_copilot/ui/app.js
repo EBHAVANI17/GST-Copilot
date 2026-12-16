@@ -722,6 +722,14 @@ function handleFileSelection(file, target) {
     fileLabelTwob.textContent = `${file.name} (${sizeKb} KB)`;
     dzTwob.classList.add('file-selected');
   }
+  // Files from "Load sample data" or a drag-and-drop never pass through the file box, which
+  // is required: put them there too, or the browser refuses to submit the form.
+  const input = document.getElementById(target === 'books' ? 'input-books' : 'input-twob');
+  if (input && input.files[0] !== file && typeof DataTransfer !== 'undefined') {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+  }
 }
 
 // Built-in synthetic sample CSVs for one-click demo

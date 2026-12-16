@@ -135,3 +135,13 @@ def test_two_factor_sign_in(page: Any) -> None:
     page.fill("#mfa-code", twofactor.code_at(secret, twofactor.current_step() + 1))
     page.click("#mfa-form button[type=submit]")
     page.wait_for_selector("#user-menu:not(.hidden)")
+
+
+def test_reconcile_with_sample_data(page: Any) -> None:
+    # "Load sample data" must fill the required file boxes, or the browser blocks the submit.
+    _signup(page, "UI Recon Firm")
+    page.click('[data-tab="tab-reconcile"]')
+    page.click("#load-sample-recon")
+    page.click("#recon-submit")
+    page.wait_for_selector("#recon-results-container:not(.hidden)")
+    assert "Tax / Amount Mismatch" in page.inner_text("#recon-results-container")
