@@ -1,0 +1,7 @@
+name,gstin,trade_name,filing_frequency,contact_name,contact_email,contact_phone,assigned_email,notes
+Acme Traders Private Limited,29ABCCE1234F1ZY,Acme Traders,monthly,Rakesh Rao,accounts@acmetraders.example,9845000001,,"Wholesale electronics, Bengaluru. Open ASMT-10 for FY 2024-25."
+Bharat Foods LLP,27AAKFB4821L1Z9,Bharat Foods,monthly,Priya Kulkarni,finance@bharatfoods.example,9822000002,,"Packaged foods, Pune."
+Delhi Textiles,07AAGFD7310M1ZD,Delhi Textiles,quarterly,Amit Bansal,amit@delhitextiles.example,9811000003,,"Fabric trader, quarterly filer under QRMP."
+Coastal Logistics Private Limited,33AAHCC5521K1ZR,Coastal Logistics,monthly,S. Venkatesh,gst@coastallogistics.example,9840000004,,"Freight and warehousing, Chennai. GTA under RCM."
+Sunrise Pharma Distributors,24AAPFS6634D1Z3,Sunrise Pharma,monthly,Hetal Shah,hetal@sunrisepharma.example,9825000005,,"Pharma distribution, Ahmedabad."
+Greenleaf Agro Exports,29AAJFG2290P1ZQ,Greenleaf Agro,monthly,N. Gowda,exports@greenleafagro.example,9880000006,,Exporter under LUT; refund claims.
