@@ -41,7 +41,7 @@
           <td class="num">${rupees(n.amount)}</td>
           <td>${dueBadge(n)}</td>
           <td><span class="badge ${BADGE[n.status]}">${STATUS[n.status]}</span></td>
-        </tr>`).join('') : '<tr><td colspan="6" class="ws-empty">No notices here. Use "Add notice" to read one.</td></tr>'}
+        </tr>`).join('') : '<tr><td colspan="6" class="ws-empty">No notices recorded. Use "Record notice" to add one.</td></tr>'}
       </tbody>`;
     table.querySelectorAll('[data-notice]').forEach((tr) =>
       tr.addEventListener('click', () => openNotice(Number(tr.dataset.notice)).catch((e) => W().toast(e.message, 'error'))));
@@ -51,7 +51,7 @@
 
   function openNew() {
     const { ws } = W();
-    openDrawer('Add notice', 'NOTICE', `
+    openDrawer('Record notice', 'NOTICE', `
       <form id="notice-read-form" class="ws-form">
         <div class="form-group"><label for="nr-file">Notice (PDF or text file)</label>
           <input type="file" id="nr-file" accept=".pdf,.txt,application/pdf,text/plain"></div>

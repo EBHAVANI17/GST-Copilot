@@ -1,0 +1,18 @@
+Pictures used by the landing page, sign-in screen and app banners.
+
+Photographs (free to use under the Pexels licence, https://www.pexels.com/license/):
+  photo-team-desk.jpg     https://www.pexels.com/photo/7580644/
+  photo-professional.jpg  https://www.pexels.com/photo/16749987/
+  photo-tax-forms.jpg     https://www.pexels.com/photo/5520330/
+  photo-team-quote.jpg    https://www.pexels.com/photo/776615/  (Marily Torres)
+  photo-signin.jpg        https://www.pexels.com/photo/36714214/
+  photo-tasks.jpg         https://www.pexels.com/photo/36766664/
+  photo-notices.jpg       https://www.pexels.com/photo/5668494/
+  photo-law.jpg           https://www.pexels.com/photo/7691663/
+  photo-reconcile.jpg     https://www.pexels.com/photo/12885860/
+  photo-returns.jpg       https://www.pexels.com/photo/8729721/
+  photo-invoice.jpg       https://www.pexels.com/photo/7641827/
+  photo-platform.jpg      https://www.pexels.com/photo/36765715/
+
+Illustrations (*.svg) are original, drawn in code by scripts/gen_ui_images.py.
+Replace any file with your own licensed picture under the same name.

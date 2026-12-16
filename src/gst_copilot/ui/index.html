@@ -6,7 +6,10 @@
   <title>GST Copilot - Statutory Compliance Engine</title>
   <link rel="icon" type="image/svg+xml" href="/ui/favicon.svg">
   <link rel="stylesheet" href="/ui/app.css">
+  <link rel="preload" href="/ui/fonts/pixelify-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/ui/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/ui/workspace.css">
+  <link rel="stylesheet" href="/ui/theme.css">
 </head>
 <body>
   <!-- Ambient Motion Graphic Background -->
@@ -27,16 +30,16 @@
     <div class="auth-shell">
       <aside class="auth-side" aria-hidden="true">
         <a class="auth-side-logo" href="/" tabindex="-1">
-          <svg viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="8" fill="#0f172a"/><path d="M16 5L7 9v8c0 6.075 3.84 11.41 9 12.8 5.16-1.39 9-6.725 9-12.8V9l-9-4z" fill="#0f172a" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round"/><path d="M11 16l3.5 3.5 7-7" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="9" fill="#3F7A36"/><path d="M16 6L8 9.5v6.6c0 5.3 3.4 9.9 8 11.2 4.6-1.3 8-5.9 8-11.2V9.5L16 6z" fill="#F5E6D3"/><path d="M12 16.2l3 3 5.5-5.6" stroke="#3F7A36" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span>GST Copilot</span>
         </a>
         <div class="auth-side-copy">
-          <h2>Your firm's GST work, in one place.</h2>
+          <h2>GST compliance management for professional practices.</h2>
           <ul>
-            <li><b>Return calendar</b> for every client, assigned and tracked</li>
-            <li><b>Notice Desk</b> reads notices and drafts the reply</li>
-            <li><b>Answers from the law</b>, with the section cited</li>
-            <li><b>ITC reconciliation</b> and GSTR-1 / 3B drafts</li>
+            <li><b>Statutory calendar</b> for every client, assigned and tracked</li>
+            <li><b>Notice management</b> with deadlines and reply drafts</li>
+            <li><b>Legal research</b> with the governing provision cited</li>
+            <li><b>ITC reconciliation</b> and GSTR-1 / GSTR-3B preparation</li>
           </ul>
         </div>
         <div class="auth-side-card">
@@ -44,7 +47,7 @@
           <div class="asc-row"><span>GSTR-3B Nov &middot; Bharat Foods</span><span class="asc-pill blue">In review</span></div>
           <div class="asc-row"><span>ITC recon &middot; Delhi Textiles</span><span class="asc-pill green">Done</span></div>
         </div>
-        <p class="auth-side-foot">Information, not tax advice. Your firm's data is visible only to members of your firm.</p>
+        <p class="auth-side-foot">Information, not tax advice. Firm data is accessible only to authorised members of the firm.</p>
       </aside>
 
       <div class="auth-main">
@@ -57,7 +60,7 @@
         </div>
         <div class="auth-card">
           <div class="auth-mobile-brand">
-            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f172a"/><path d="M16 5L7 9v8c0 6.075 3.84 11.41 9 12.8 5.16-1.39 9-6.725 9-12.8V9l-9-4z" fill="#0f172a" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round"/><path d="M11 16l3.5 3.5 7-7" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#3F7A36"/><path d="M16 6L8 9.5v6.6c0 5.3 3.4 9.9 8 11.2 4.6-1.3 8-5.9 8-11.2V9.5L16 6z" fill="#F5E6D3"/><path d="M12 16.2l3 3 5.5-5.6" stroke="#3F7A36" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span>GST Copilot</span>
           </div>
           <div class="auth-titles">
@@ -66,7 +69,7 @@
           </div>
           <div class="auth-switch" role="tablist">
             <button type="button" class="auth-switch-btn active" data-auth-mode="login">Sign in</button>
-            <button type="button" class="auth-switch-btn" data-auth-mode="signup" id="auth-signup-tab">Create firm account</button>
+            <button type="button" class="auth-switch-btn" data-auth-mode="signup" id="auth-signup-tab">Register firm</button>
           </div>
       <form id="login-form" class="auth-form">
         <div class="form-group">
@@ -128,7 +131,7 @@
           <div class="pw-field"><input type="password" id="signup-password" class="text-input" autocomplete="new-password" required minlength="10" aria-describedby="signup-pw-hint"><button type="button" class="pw-toggle" data-pw-toggle aria-label="Show password" title="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
         </div>
         <p class="field-hint" id="signup-pw-hint">At least 10 characters, with letters and numbers.</p>
-        <button type="submit" class="btn btn-primary auth-submit">Create firm and sign in</button>
+        <button type="submit" class="btn btn-primary auth-submit">Register firm and sign in</button>
       </form>
       <div id="auth-error" class="alert alert-error hidden" role="alert"></div>
           <p class="auth-footnote">By continuing you agree that answers are information, not tax advice.</p>
@@ -143,13 +146,11 @@
       <div class="header-main">
         <div class="brand">
           <svg class="brand-icon" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect width="32" height="32" rx="8" fill="#1e293b"/>
-            <path d="M16 5L7 9v8c0 6.075 3.84 11.41 9 12.8 5.16-1.39 9-6.725 9-12.8V9l-9-4z" fill="#0f172a" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/>
-            <path d="M11 16l3.5 3.5 7-7" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect width="32" height="32" rx="9" fill="#3F7A36"/><path d="M16 6L8 9.5v6.6c0 5.3 3.4 9.9 8 11.2 4.6-1.3 8-5.9 8-11.2V9.5L16 6z" fill="#F5E6D3"/><path d="M12 16.2l3 3 5.5-5.6" stroke="#3F7A36" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
           <div>
             <h1 class="brand-title">GST Copilot</h1>
-            <p class="brand-tagline">Statutory Compliance &amp; Deterministic ITC Engine</p>
+            <p class="brand-tagline">GST Compliance Management</p>
           </div>
         </div>
         <div class="header-status">
@@ -233,26 +234,26 @@
           <circle cx="8.5" cy="8.5" r="5.5"/>
           <path d="M13 13l4.5 4.5" stroke-linecap="round"/>
         </svg>
-        <span>Ask Law</span>
+        <span>Research</span>
       </button>
       <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-reconcile">
         <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
           <path d="M4 4h12v12H4zM4 10h12M10 4v12" stroke-linecap="round"/>
         </svg>
-        <span>Reconcile ITC</span>
+        <span>Reconciliation</span>
       </button>
       <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-returns">
         <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
           <path d="M5 2h7l4 4v12H5zM12 2v4h4M8 10h5M8 14h5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <span>Draft Returns</span>
+        <span>Returns</span>
       </button>
       <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-invoice">
         <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
           <path d="M10 2L3 5v6c0 4.5 3 8.5 7 9.5 4-1 7-5 7-9.5V5l-7-3z"/>
           <path d="M7 10l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <span>Check Invoice</span>
+        <span>Invoices</span>
       </button>
       <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-team" id="nav-team">
         <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
@@ -265,7 +266,7 @@
         <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
           <path d="M2 10h4l2-6 4 12 2-6h4" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <span>Activity</span>
+        <span>Audit Trail</span>
       </button>
       <button class="nav-tab hidden" role="tab" aria-selected="false" data-tab="tab-platform" id="nav-platform">
         <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
@@ -275,6 +276,16 @@
         <span>Platform</span>
       </button>
     </nav>
+
+    <!-- Page banner: a title and a picture for the open tab (filled in by banner.js) -->
+    <section class="page-banner" id="page-banner">
+      <div class="pb-copy">
+        <p class="pb-eyebrow" id="pb-eyebrow">Legal research</p>
+        <h2 class="pb-title" id="pb-title">GST law research</h2>
+        <p class="pb-sub" id="pb-sub">Answers drawn from the CGST Act, Rules, notifications and circulars, with the source provision cited.</p>
+      </div>
+      <div class="pb-media"><img id="pb-img" src="/ui/img/photo-law.jpg" alt="" width="1000" height="667"></div>
+    </section>
 
     <!-- Main Content Area -->
     <main class="app-content">
@@ -305,7 +316,7 @@
       <section id="tab-tasks" class="tab-pane" role="tabpanel">
         <div class="panel-card">
           <div class="table-header-controls">
-            <h3 class="panel-subtitle">Compliance tasks</h3>
+            <h3 class="panel-subtitle">Task register</h3>
             <div class="table-filters">
               <select id="task-filter-assignee" class="select-input">
                 <option value="me">Assigned to me</option>
@@ -322,7 +333,7 @@
               </select>
               <label class="ws-check"><input type="checkbox" id="task-filter-overdue"> Overdue only</label>
               <button type="button" class="btn btn-secondary" id="btn-new-task">New task</button>
-              <button type="button" class="btn btn-primary mgr-only hidden" id="btn-generate-tasks">Generate return calendar</button>
+              <button type="button" class="btn btn-primary mgr-only hidden" id="btn-generate-tasks">Generate compliance calendar</button>
             </div>
           </div>
           <div class="table-wrapper">
@@ -336,8 +347,8 @@
         <div class="panel-card">
           <div class="table-header-controls">
             <div>
-              <h3 class="panel-subtitle">Notice desk</h3>
-              <p class="section-desc">Upload a department notice: the form, reference, period, provisions and reply date are read for you, a reply task is opened, and a first reply draft cites the law.</p>
+              <h3 class="panel-subtitle">Notice register</h3>
+              <p class="section-desc">Record a departmental notice to extract its form, reference, period, provisions and reply deadline. A response task is created automatically and a reply draft can be prepared for review.</p>
             </div>
             <div class="table-filters">
               <select id="notice-filter-status" class="select-input">
@@ -348,7 +359,7 @@
                 <option value="closed">Closed</option>
                 <option value="">All</option>
               </select>
-              <button type="button" class="btn btn-primary" id="btn-new-notice">Add notice</button>
+              <button type="button" class="btn btn-primary" id="btn-new-notice">Record notice</button>
             </div>
           </div>
           <div class="table-wrapper">
@@ -363,7 +374,7 @@
           <div class="table-header-controls">
             <h3 class="panel-subtitle">Client portfolio</h3>
             <div class="table-filters">
-              <input type="text" id="client-search" class="search-input" placeholder="Search name or GSTIN...">
+              <input type="text" id="client-search" class="search-input" placeholder="Search by client name or GSTIN">
               <select id="client-filter-assigned" class="select-input">
                 <option value="">All clients</option>
                 <option value="me">My clients</option>
@@ -388,7 +399,7 @@
               <h3 class="panel-subtitle">Team members</h3>
               <p class="section-desc" id="team-seats"></p>
               <div class="ws-scope hidden" id="team-scope">
-                <label for="team-scope-select">Staff can see</label>
+                <label for="team-scope-select">Staff client access</label>
                 <select id="team-scope-select" class="select-input">
                   <option value="all">All of the firm's clients</option>
                   <option value="assigned">Only clients they lead or are added to</option>
@@ -401,7 +412,7 @@
               </div>
             </div>
             <div class="table-filters admin-only hidden">
-              <button type="button" class="btn btn-secondary" id="btn-bulk-users">Add many</button>
+              <button type="button" class="btn btn-secondary" id="btn-bulk-users">Bulk import</button>
               <button type="button" class="btn btn-primary" id="btn-new-user">Add employee</button>
             </div>
           </div>
@@ -414,7 +425,7 @@
           <h3 class="panel-subtitle">Data and privacy</h3>
           <p class="section-desc">Your firm's data belongs to you. Download all of it at any time, choose how long the activity trail and Ask Law history are kept, or delete the firm.</p>
           <div class="ws-scope">
-            <label for="retention-select">Keep activity and Ask Law history for</label>
+            <label for="retention-select">Retention period for audit trail and research history</label>
             <select id="retention-select" class="select-input">
               <option value="0" id="retention-default">Platform default</option>
               <option value="90">90 days</option>
@@ -424,7 +435,7 @@
             </select>
           </div>
           <div class="table-filters">
-            <button type="button" class="btn btn-secondary" id="btn-export-firm">Download all firm data (JSON)</button>
+            <button type="button" class="btn btn-secondary" id="btn-export-firm">Export firm data (JSON)</button>
             <button type="button" class="btn btn-outline btn-danger" id="btn-delete-firm">Delete firm</button>
           </div>
         </div>
@@ -452,7 +463,7 @@
         <div class="panel-card">
           <div class="table-header-controls">
             <div>
-              <h3 class="panel-subtitle">Activity trail</h3>
+              <h3 class="panel-subtitle">Activity log</h3>
               <p class="section-desc" id="activity-scope"></p>
             </div>
             <div class="table-filters">
@@ -475,7 +486,7 @@
       <section id="tab-ask" class="tab-pane active" role="tabpanel">
         <div class="panel-card">
           <div class="prompt-suggestions">
-            <span class="suggestion-label">Suggested queries:</span>
+            <span class="suggestion-label">Suggested research topics:</span>
             <button type="button" class="chip-btn" data-query="Can I claim ITC on the tax part of capital goods if I've claimed depreciation on it?">Depreciation on capital goods</button>
             <button type="button" class="chip-btn" data-query="What documents can be used to claim input tax credit under rule 36?">Documents under Rule 36</button>
             <button type="button" class="chip-btn" data-query="What conditions must be met to claim input tax credit under section 16?">Conditions under Section 16</button>
@@ -488,7 +499,7 @@
             </div>
             <div class="ask-controls">
               <div class="as-of-control">
-                <label for="ask-as-of">Statutory As-of Date (optional):</label>
+                <label for="ask-as-of">Law as on date (optional)</label>
                 <input type="date" id="ask-as-of" class="date-input">
               </div>
               <button type="submit" id="ask-submit" class="btn btn-primary">
@@ -543,14 +554,14 @@
                 </button>
                 <span id="feedback-status" class="feedback-status"></span>
               </div>
-              <button type="button" id="toggle-timings-btn" class="text-link">Show Timings &amp; Latency</button>
+              <button type="button" id="toggle-timings-btn" class="text-link">Show response timings</button>
             </div>
 
             <div id="ask-timings" class="timings-panel hidden"></div>
 
             <!-- Sources List -->
             <div class="sources-panel">
-              <h3 class="panel-subtitle">Indexed Sources &amp; Retrieved Context</h3>
+              <h3 class="panel-subtitle">Sources and cited provisions</h3>
               <div id="sources-list" class="sources-list"></div>
             </div>
 
@@ -597,11 +608,11 @@
 
             <div class="reconcile-controls">
               <div class="tolerance-control">
-                <label for="recon-tolerance">Tolerance (Rupees):</label>
+                <label for="recon-tolerance">Tolerance (&#8377;)</label>
                 <input type="number" id="recon-tolerance" value="1.00" min="0" max="100" step="0.01" class="number-input">
               </div>
               <div class="recon-buttons">
-                <button type="button" id="load-sample-recon" class="btn btn-secondary">Load Demo Samples</button>
+                <button type="button" id="load-sample-recon" class="btn btn-secondary">Load sample data</button>
                 <button type="submit" id="recon-submit" class="btn btn-primary">
                   <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M2 8a6 6 0 1111.3 2.8M14 4v4h-4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -622,7 +633,7 @@
 
           <!-- Reconcile Results Section -->
           <div id="recon-results-container" class="recon-results-container hidden">
-            <h3 class="panel-subtitle">Classification Summary</h3>
+            <h3 class="panel-subtitle">Reconciliation summary</h3>
             <div id="summary-cards" class="summary-cards-grid"></div>
 
             <!-- Draft GSTR-3B Table 4 -->
@@ -630,7 +641,7 @@
               <div class="section-heading">
                 <div>
                   <h3 class="panel-subtitle">Draft Form GSTR-3B: Table 4 (ITC)</h3>
-                  <p class="section-desc">Auditable compilation compliant with CBIC Circular 170/02/2022-GST.</p>
+                  <p class="section-desc">Compiled in accordance with CBIC Circular 170/02/2022-GST.</p>
                 </div>
               </div>
               <div class="table-wrapper">
@@ -653,9 +664,9 @@
             <!-- Detailed Invoices Table -->
             <div class="table-section">
               <div class="table-header-controls">
-                <h3 class="panel-subtitle">Invoice Mismatch Breakdown</h3>
+                <h3 class="panel-subtitle">Invoice-level variances</h3>
                 <div class="table-filters">
-                  <input type="text" id="recon-search" class="search-input" placeholder="Search GSTIN, invoice #...">
+                  <input type="text" id="recon-search" class="search-input" placeholder="Search by GSTIN or invoice number">
                   <select id="recon-filter-label" class="select-input">
                     <option value="">All Categories</option>
                   </select>
@@ -686,7 +697,7 @@
         <div class="panel-card">
           <div class="card-intro">
             <div>
-              <h2 class="card-title">GSTR-1 and GSTR-3B 3.1 Draft</h2>
+              <h2 class="card-title">Sales register upload</h2>
               <p class="card-desc">Upload the month's sales register. Every figure is a sum of your rows: B2B, B2CL, B2CS, exports, notes, HSN and document summaries, and GSTR-3B Tables 3.1 and 3.2.</p>
             </div>
             <div class="sample-actions">
@@ -710,15 +721,15 @@
             </div>
             <div class="reconcile-controls">
               <div class="tolerance-input">
-                <label for="returns-state">Your state code:</label>
+                <label for="returns-state">State code of registration</label>
                 <input type="text" id="returns-state" class="number-input" maxlength="2" pattern="[0-9]{2}" placeholder="29">
               </div>
               <div class="tolerance-input">
-                <label for="returns-b2cl">B2CL limit (Rupees, optional):</label>
+                <label for="returns-b2cl">B2CL threshold (&#8377;, optional)</label>
                 <input type="number" id="returns-b2cl" class="number-input" min="0" step="1" placeholder="by date">
               </div>
               <div class="recon-buttons">
-                <button type="submit" id="returns-submit" class="btn btn-primary">Draft returns</button>
+                <button type="submit" id="returns-submit" class="btn btn-primary">Prepare returns</button>
               </div>
             </div>
           </form>
@@ -731,12 +742,12 @@
         <div class="panel-card">
           <div class="card-intro">
             <div>
-              <h2 class="card-title">Pre-Accounting Invoice Validator</h2>
-              <p class="card-desc">Verifies GSTIN checksum format, place of supply, and arithmetic before bills reach your ledger.</p>
+              <h2 class="card-title">Invoice details</h2>
+              <p class="card-desc">Validates GSTIN, place of supply, applicable rate and tax computation before an invoice is booked.</p>
             </div>
             <div class="sample-actions">
-              <button type="button" id="btn-load-valid-inv" class="btn btn-secondary">Load Valid Sample</button>
-              <button type="button" id="btn-load-invalid-inv" class="btn btn-secondary">Load Invalid Sample</button>
+              <button type="button" id="btn-load-valid-inv" class="btn btn-secondary">Load compliant sample</button>
+              <button type="button" id="btn-load-invalid-inv" class="btn btn-secondary">Load non-compliant sample</button>
             </div>
           </div>
 
@@ -761,19 +772,19 @@
                 <input type="text" id="inv-supplier-gstin" class="text-input" placeholder="e.g. 27AAPFU0939F1ZV" required maxlength="15">
               </div>
               <div class="form-group">
-                <label for="inv-invoice-no">Invoice Number *</label>
+                <label for="inv-invoice-no">Invoice number *</label>
                 <input type="text" id="inv-invoice-no" class="text-input" placeholder="e.g. INV-2024-001" required maxlength="50">
               </div>
               <div class="form-group">
-                <label for="inv-invoice-date">Invoice Date *</label>
+                <label for="inv-invoice-date">Invoice date *</label>
                 <input type="date" id="inv-invoice-date" class="date-input" required>
               </div>
               <div class="form-group">
-                <label for="inv-pos">Place of Supply (2-digit State) *</label>
+                <label for="inv-pos">Place of supply (state code) *</label>
                 <input type="text" id="inv-pos" class="text-input" placeholder="e.g. 27" required maxlength="2">
               </div>
               <div class="form-group">
-                <label for="inv-taxable-val">Taxable Value (&#8377;) *</label>
+                <label for="inv-taxable-val">Taxable value (&#8377;) *</label>
                 <input type="number" id="inv-taxable-val" class="number-input" placeholder="100000.00" step="0.01" min="0" required>
               </div>
               <div class="form-group">
@@ -793,7 +804,7 @@
                 <input type="text" id="inv-hsn" class="text-input" placeholder="e.g. 8471 or 998314" maxlength="12" inputmode="numeric">
               </div>
               <div class="form-group">
-                <label for="inv-total">Total Invoice Value (&#8377;) *</label>
+                <label for="inv-total">Total invoice value (&#8377;) *</label>
                 <input type="number" id="inv-total" class="number-input font-bold" placeholder="118000.00" step="0.01" min="0" required>
               </div>
             </div>
@@ -822,11 +833,11 @@
         <div class="panel-card ws-section ws-only hidden" id="rates-card">
           <div class="table-header-controls">
             <div>
-              <h3 class="panel-subtitle">Your firm's HSN / SAC rate list</h3>
+              <h3 class="panel-subtitle">HSN / SAC rate schedule</h3>
               <p class="section-desc">When an invoice gives an HSN/SAC, its tax is checked exactly against the rate here in force on the invoice date. A shorter code covers longer ones (8471 covers 84713010).</p>
             </div>
             <div class="table-filters">
-              <input type="text" id="rate-search" class="search-input" placeholder="Search code or description...">
+              <input type="text" id="rate-search" class="search-input" placeholder="Search by code or description">
               <button type="button" class="btn btn-secondary mgr-only hidden" id="btn-import-rates">Import CSV</button>
               <input type="file" id="input-import-rates" accept=".csv" class="visually-hidden">
               <button type="button" class="btn btn-primary mgr-only hidden" id="btn-new-rate">Add rate</button>
@@ -863,5 +874,6 @@
   <script src="/ui/app.js"></script>
   <script src="/ui/returns.js"></script>
   <script src="/ui/notices.js"></script>
+  <script src="/ui/banner.js"></script>
 </body>
 </html>

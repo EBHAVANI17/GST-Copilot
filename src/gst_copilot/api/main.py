@@ -7,6 +7,7 @@ In Docker:     see Dockerfile and docker-compose.yml
 import asyncio
 import hmac
 import logging
+import mimetypes
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -43,6 +44,8 @@ from gst_copilot.workspace.ratelimit import rate_limit_middleware
 
 log = logging.getLogger("gst_copilot.request")
 UI_DIR = Path(__file__).resolve().parent.parent / "ui"
+# Older Pythons and slim images may not know the web-font type; browsers want it exact.
+mimetypes.add_type("font/woff2", ".woff2")
 
 
 def create_app() -> FastAPI:

@@ -163,7 +163,7 @@
 
   const AUTH_TITLES = {
     login: ['Welcome back', 'Sign in to your firm\'s workspace.'],
-    signup: ['Create your firm\'s workspace', 'You will be the owner. Add your team and clients next.'],
+    signup: ['Register your firm', 'You will be the account owner and can then add your team and clients.'],
     forgot: ['Reset your password', 'We will email you a link to choose a new one.'],
     setpw: ['Choose your password', 'Set a password to finish signing in.'],
     mfa: ['Two-step verification', 'Enter the code from your authenticator app.'],
@@ -390,7 +390,7 @@
   function openDeleteFirm() {
     const name = ws.org ? ws.org.name : '';
     openDrawer('Delete firm', 'PERMANENT', `
-      <div class="alert alert-error">This deletes ${h(name)} and everything in it at once: members, clients, tasks, rates, activity and Ask Law history. It cannot be undone. Download your data first.</div>
+      <div class="alert alert-error">This deletes ${h(name)} and everything in it at once: members, clients, tasks, rates, audit trail and research history. It cannot be undone. Download your data first.</div>
       <form id="del-form" class="ws-form">
         <div class="form-group"><label for="del-name">Type the firm's name: ${h(name)}</label>
           <input type="text" id="del-name" class="text-input" required autocomplete="off"></div>
@@ -634,7 +634,7 @@
   // -------------------------------------------------------------- dashboard
 
   function taskRowsCompact(tasks) {
-    if (!tasks.length) return '<p class="ws-empty">Nothing open. Well done.</p>';
+    if (!tasks.length) return '<p class="ws-empty">No open tasks.</p>';
     return `<ul class="ws-task-list">${tasks.map((t) => `
       <li class="ws-task-item" data-task="${t.id}">
         <div><span class="ws-task-title">${h(t.title)}</span>
@@ -721,7 +721,7 @@
           <td>${mgr || t.assignee_id === null
             ? `<select class="select-input ws-inline-select" data-assignee="${t.id}">${mgr ? userOptions(t.assignee_id) : `<option value="">Unassigned</option><option value="${ws.me.user.id}">Assign to me</option>`}</select>`
             : h(userName(t.assignee_id) || '-')}</td>
-        </tr>`).join('') : '<tr><td colspan="6" class="ws-empty">No tasks match. Managers can fill the calendar with "Generate return calendar".</td></tr>'}
+        </tr>`).join('') : '<tr><td colspan="6" class="ws-empty">No tasks match. Managers can create tasks with "Generate compliance calendar".</td></tr>'}
       </tbody>`;
     table.querySelectorAll('[data-status]').forEach((sel) => sel.addEventListener('change', () =>
       updateTask(Number(sel.dataset.status), { status: sel.value })));
@@ -763,7 +763,7 @@
         <div><div class="ws-comment-head"><strong>${h(c.user_name || 'Former member')}</strong> <span>${fmtWhen(c.created_at)}</span></div>
         <div class="ws-comment-body">${h(c.body)}</div></div></div>`).join('') : '<p class="ws-empty">No comments yet.</p>'}</div>
       <form id="task-comment-form" class="ws-form">
-        <textarea id="task-comment" class="ask-textarea" rows="2" maxlength="5000" placeholder="Write a comment for the team..." required></textarea>
+        <textarea id="task-comment" class="ask-textarea" rows="2" maxlength="5000" placeholder="Add a review note..." required></textarea>
         <button type="submit" class="btn btn-primary">Comment</button>
       </form>
       ${can('assign_tasks') ? '<button type="button" class="btn btn-outline ws-danger ws-mt" id="task-delete">Delete task</button>' : ''}`);
@@ -831,7 +831,7 @@
   function openGenerate() {
     const now = new Date();
     const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    openDrawer('Generate return calendar', 'CALENDAR', `
+    openDrawer('Generate compliance calendar', 'CALENDAR', `
       <p class="section-desc">Creates GSTR-1, GSTR-3B and ITC reconciliation tasks for every active client for the chosen tax period,
       using standard statutory due dates (quarterly filers get QRMP tasks at quarter end). Each task goes to the client's assigned employee.
       Tasks that already exist are skipped, so it is safe to run again.</p>
@@ -977,7 +977,7 @@
       localStorage.setItem(CLIENT_KEY, String(id));
       document.getElementById('client-context-select').value = String(id);
       closeDrawer();
-      toast(`Now working for ${c.name}. Ask Law, Reconcile ITC and Check Invoice results are filed under this client.`);
+      toast(`Now working for ${c.name}. Research, ITC reconciliation and invoice validation results are filed under this client.`);
       goto('tab-reconcile');
     });
     document.getElementById('cl-task').addEventListener('click', () => openNewTask(id));
