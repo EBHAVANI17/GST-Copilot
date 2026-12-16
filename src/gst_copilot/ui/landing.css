@@ -1,4 +1,4 @@
-/* Public landing page: a cream framed page over a sky background, pixel-style display
+/* Public landing page: a full-width cream page, pixel-style display
    headings (Pixelify Sans) and Inter for text. Fonts and pictures are served from /ui. */
 @font-face {
   font-family: "Pixelify Sans";
@@ -21,7 +21,7 @@
   --brown-ink: #9A5F2E;
   --cream: #F5E6D3;
   --paper: #FBF5EC;
-  --sky: #A7D8FF;
+  --sky: #F5E6D3;
   --white: #F9FAFB;
   --ink: #2B2A26;
   --ink-2: #4E4A42;
