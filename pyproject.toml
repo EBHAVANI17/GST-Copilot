@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gst-copilot"
-version = "0.32.0"
+version = "0.33.0"
 description = "Date-aware GST compliance assistant: cited Q&A, ITC reconciliation, invoice checks, return preparation"
 requires-python = ">=3.11"
 dependencies = [
@@ -43,7 +43,7 @@ where = ["src"]
 # The web UI (HTML, CSS, JS, SVG) ships inside the package; without this the wheel,
 # and so the Docker image, has no pages and "/" answers 404.
 [tool.setuptools.package-data]
-gst_copilot = ["ui/*.html", "ui/*.css", "ui/*.js", "ui/*.svg"]
+gst_copilot = ["ui/*.html", "ui/*.css", "ui/*.js", "ui/*.svg", "ui/fonts/*", "ui/img/*"]
 
 [tool.ruff]
 line-length = 100

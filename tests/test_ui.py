@@ -64,6 +64,12 @@ async def test_ui_static_assets_served(client: AsyncClient) -> None:
         ("landing.html", "text/html"),
         ("landing.css", "text/css"),
         ("landing.js", "javascript"),
+        ("theme.css", "text/css"),
+        ("banner.js", "javascript"),
+        ("img/hero.svg", "image/svg+xml"),
+        ("img/feat-notice.svg", "image/svg+xml"),
+        ("fonts/inter-latin.woff2", "font/woff2"),
+        ("fonts/pixelify-sans-latin.woff2", "font/woff2"),
     ]:
         res = await client.get(f"/ui/{filename}")
         assert res.status_code == 200, f"Failed to fetch {filename}"
@@ -95,6 +101,9 @@ def test_no_emojis_in_frontend_assets() -> None:
         "landing.html",
         "landing.css",
         "landing.js",
+        "theme.css",
+        "banner.js",
+        *(f"img/{p.name}" for p in sorted((UI_DIR / "img").glob("*.svg"))),
     ]
     for asset in assets:
         path = UI_DIR / asset

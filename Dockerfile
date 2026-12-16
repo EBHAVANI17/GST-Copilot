@@ -16,7 +16,7 @@ COPY --from=builder /wheels /wheels
 RUN pip install /wheels/* && rm -rf /wheels
 # Fail the build, rather than deploy a site with no pages, if the web UI is missing.
 RUN python -c "import pathlib, gst_copilot; ui = pathlib.Path(gst_copilot.__file__).parent / 'ui'; \
-missing = [f for f in ('index.html', 'landing.html', 'app.js') if not (ui / f).is_file()]; \
+missing = [f for f in ('index.html', 'landing.html', 'app.js', 'theme.css', 'img/hero.svg', 'fonts/inter-latin.woff2') if not (ui / f).is_file()]; \
 assert not missing, f'web UI missing from the package: {missing}'"
 COPY alembic.ini ./
 COPY migrations ./migrations
