@@ -61,6 +61,16 @@
     <main id="main">
       <!-- Hero -->
       <section class="hero">
+        <!-- Moving background graphics: soft light, a ledger grid, a live network of
+             connected points (canvas) and drifting GST form tags. -->
+        <div class="hero-bg" aria-hidden="true">
+          <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
+          <svg class="hero-grid" width="100%" height="100%"><defs><pattern id="ledger" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M44 0H0V44" fill="none" stroke="#E2D4BF" stroke-width="1"/></pattern><radialGradient id="gridfade" cx="30%" cy="45%" r="75%"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="gridmask"><rect width="100%" height="100%" fill="url(#gridfade)"/></mask></defs><rect width="100%" height="100%" fill="url(#ledger)" mask="url(#gridmask)"/></svg>
+          <canvas class="hero-net"></canvas>
+          <span class="tag t1">GSTR-1</span><span class="tag t2">GSTR-3B</span><span class="tag t3">ITC</span>
+          <span class="tag t4">&#8377;</span><span class="tag t5">GSTR-2B</span><span class="tag t6">HSN</span>
+          <span class="tag t7">ASMT-10</span><span class="tag t8">18%</span>
+        </div>
         <div class="hero-copy">
           <p class="eyebrow">GST compliance management for tax practices</p>
           <h1 class="display">
@@ -94,13 +104,19 @@
           </div>
           <div class="float-card fc-3" aria-hidden="true">
             <small>ITC matched with GSTR-2B</small>
-            <b>&#8377; 96,480 <span class="fc-up">98%</span></b>
+            <b>&#8377; <span data-count="96480">96,480</span> <span class="fc-up"><span data-count="98">98</span>%</span></b>
           </div>
           <div class="float-card fc-2" aria-hidden="true">
             <span class="fc-icon"><svg><use href="#i-check"/></svg></span>
             <div><b>GSTR-3B filed</b><small>Bharat Foods &middot; Nov 2026</small></div>
           </div>
         </div>
+      </section>
+
+
+      <!-- Moving band of the forms the product covers -->
+      <section class="marquee" aria-label="Forms and processes covered">
+        <div class="marquee-track"><div class="mq-set"><span>GSTR-1</span><span>GSTR-3B</span><span>GSTR-2B</span><span>GSTR-9</span><span>GSTR-9C</span><span>ASMT-10</span><span>DRC-01</span><span>DRC-03</span><span>REG-17</span><span>ITC-04</span><span>E-invoice</span><span>E-way bill</span><span>HSN summary</span><span>RCM</span><span>QRMP</span></div><div class="mq-set" aria-hidden="true"><span>GSTR-1</span><span>GSTR-3B</span><span>GSTR-2B</span><span>GSTR-9</span><span>GSTR-9C</span><span>ASMT-10</span><span>DRC-01</span><span>DRC-03</span><span>REG-17</span><span>ITC-04</span><span>E-invoice</span><span>E-way bill</span><span>HSN summary</span><span>RCM</span><span>QRMP</span></div></div>
       </section>
 
       <!-- Outcome strip -->

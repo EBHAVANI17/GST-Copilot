@@ -47,3 +47,16 @@ The same look should carry into the sign-in screen and the pages inside the app.
 - Restyling is one file (`theme.css`); removing its `<link>` restores the previous look.
 - The photographs are stock images. A firm can drop in photos of its own team under
   the same file names.
+
+## Update: full-screen landing page with motion
+
+The landing page no longer sits in a framed card on a sky background. It runs edge to edge on
+the paper colour, and content stays in a centred 1224px column (`--gutter`). The hero fills
+the first screen and has moving graphics behind it: slowly drifting soft colour blobs, a faint
+ledger grid, a canvas network of connected points that reaches toward the pointer, and GST
+form tags that float up in the margins. The hero text rises in line by line, the photo slowly
+zooms and tilts toward the pointer, the figures on the demo cards count up, and a dark band
+of the forms the product covers scrolls sideways. Lower sections reveal as they scroll into
+view. Everything is pure CSS and a small script with no library. The canvas pauses when the
+hero is off screen, and all motion is switched off for visitors who ask for reduced motion.
+The signed-in app keeps its framed layout.
