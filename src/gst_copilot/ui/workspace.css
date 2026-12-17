@@ -220,3 +220,4 @@
 .ws-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85em; width: 100%; }
 #detail-drawer .ws-actions { flex-wrap: wrap; margin-top: 8px; white-space: normal; }
 @media (max-width: 640px) { .ws-grid-2 { grid-template-columns: 1fr; } }
+.ws-steps { margin: 8px 0 12px 20px; padding: 0; line-height: 1.7; }

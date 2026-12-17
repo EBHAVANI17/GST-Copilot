@@ -41,6 +41,7 @@ def server() -> Iterator[str]:
         "RERANKER": "fake",
         "EMAIL_BACKEND": "console",
         "RATE_LIMIT_ENABLED": "false",
+        "GSP_MODE": "sandbox",
     }
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "gst_copilot.api.main:app", "--port", str(port)],
@@ -145,3 +146,34 @@ def test_reconcile_with_sample_data(page: Any) -> None:
     page.click("#recon-submit")
     page.wait_for_selector("#recon-results-container:not(.hidden)")
     assert "Tax / Amount Mismatch" in page.inner_text("#recon-results-container")
+
+
+def test_gstr1_filing_in_sandbox(page: Any) -> None:
+    # Prepare, approve (a one-person firm may approve its own), upload and file with EVC.
+    _signup(page, "UI Filing Firm")
+    page.click('[data-tab="tab-clients"]')
+    page.click("#btn-new-client")
+    page.fill("#cf-name", "Acme Traders")
+    page.fill("#cf-gstin", "29ABCCE1234F1ZY")
+    page.click("#client-form button[type=submit]")
+    page.wait_for_selector("#clients-table >> text=Acme Traders")
+    if page.is_visible("#drawer-close"):
+        page.click("#drawer-close")
+    page.click('[data-tab="tab-returns"]')
+    page.wait_for_selector("#filings-table >> text=No returns prepared")
+    page.click("#btn-new-filing")
+    page.click("#fn-sample")
+    page.wait_for_function("document.getElementById('fn-file').files.length === 1")
+    page.click("#fn-submit")
+    page.wait_for_selector("#fd-approve")
+    assert "65,160.00" in page.inner_text("#drawer-body")
+    page.click("#fd-approve")
+    page.fill("#fd-user", "acmetraders")
+    page.fill("#fd-otp", "575757")
+    page.click("#fd-upload button[type=submit]")
+    page.fill("#fd-pan", "ABCDE1234F")
+    page.fill("#fd-evc", "575757")
+    page.click("#fd-file button[type=submit]")
+    page.wait_for_selector("text=Practice run in the GSP sandbox")
+    page.click("#drawer-close")
+    assert "SANDBOX-AA29112026" in page.inner_text("#filings-table")

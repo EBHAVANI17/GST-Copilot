@@ -113,6 +113,14 @@ Open the site's home page and scroll slowly. Point at the moving band of forms a
    B2CS, 1 export, a credit note to a registered buyer and one to an unregistered buyer,
    1 reverse-charge document, the HSN summary, and GSTR-3B Table 3.1. The cancelled
    invoice is left out automatically.
+3. Under **GSTR-1 filing**, click **Prepare GSTR-1**, pick Acme Traders, click **Use the
+   sample register** and **Prepare return**. Total tax: Rs 65,160.00.
+4. Approve it (in a real firm a second manager does this: the preparer cannot), then
+   either **Download GSTR-1 JSON** for the portal's "Prepare offline" upload, or, with
+   `GSP_MODE=sandbox`, file it in the sandbox: username `acmetraders`, OTP `575757`,
+   PAN `ABCDE1234F`, EVC OTP `575757`. The register shows a practice ARN.
+   Say: *"Maker-checker, the JSON the portal accepts, and the ARN on record. With a GSP
+   contract the same screen files directly."*
 
 ### Step 7: Close on trust (1 minute)
 Open **Audit Trail** and **Team**. Say:
@@ -143,8 +151,11 @@ Let them say the number. A number they calculate themselves is the one they beli
 ## 6. Questions you will be asked, and honest answers
 
 **"Does it file returns on the GST portal?"**
-No. It prepares and checks; the firm reviews and files on the portal. This keeps the
-professional in control, and no portal passwords are shared.
+It prepares GSTR-1 in the portal's JSON format, runs maker-checker approval and keeps
+the ARN. Filing is by uploading that JSON on the portal today; direct filing through a
+GST Suvidha Provider is built in and switched on once the firm signs with one (the
+sandbox shows the steps). No portal passwords are stored: the client's OTP opens each
+session.
 
 **"Is our client data safe?"**
 Each firm's data is fully separated. There is two-step sign-in, role-based access, an audit
@@ -170,7 +181,8 @@ reconciliation done here".
 ## 7. Be honest about the limits
 
 Saying these yourself builds more trust than being caught out:
-- It does not connect to the GST portal; GSTR-2B is uploaded as a file.
+- It does not file directly with GSTN until a GSP is connected; GSTR-2B is uploaded as
+  a file.
 - The law library needs updating to the latest Act, Rules and circulars.
 - The demo runs on free hosting, so the first load can be slow; a paid plan removes that.
 - Email reminders need an email service connected before going live.

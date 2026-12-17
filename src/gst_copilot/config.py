@@ -80,6 +80,11 @@ class Settings(BaseSettings):
     # Wrong passwords allowed per email before login is locked for a while.
     login_max_failures: int = 10
     login_lockout_minutes: int = 15
+    # --- Filing through a GST Suvidha Provider (ADR 0039) ---
+    # "off": the firm downloads the GSTR-1 JSON and uploads it on the portal itself.
+    # "sandbox": a practice run of the OTP, upload and EVC steps; nothing reaches GSTN.
+    # A provider name turns on live filing once its adapter and keys are configured.
+    gsp_mode: str = "off"
     # --- Security hardening (M10, ADR 0034) ---
     # Session cookie flags. None: Secure in staging/production, not on local http.
     cookie_secure: bool | None = None

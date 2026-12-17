@@ -25,6 +25,7 @@ from gst_copilot.db.models import (
     Client,
     ClientMember,
     ComplianceTask,
+    Filing,
     Notice,
     Organization,
     RateEntry,
@@ -84,6 +85,7 @@ async def export_firm(principal: Owner, session: Session) -> Response:
         "tasks": await rows(ComplianceTask, ComplianceTask.org_id == oid),
         "task_comments": await rows(TaskComment, TaskComment.task_id.in_(task_ids)),
         "notices": await rows(Notice, Notice.org_id == oid),
+        "filings": await rows(Filing, Filing.org_id == oid),
         "rates": await rows(RateEntry, RateEntry.org_id == oid),
         "activity": await rows(Activity, Activity.org_id == oid),
     }

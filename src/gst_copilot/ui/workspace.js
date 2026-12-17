@@ -623,6 +623,7 @@
         'tab-activity': renderActivity,
         'tab-platform': renderPlatform,
         'tab-notices': () => (window.gstcNotices ? window.gstcNotices.render() : Promise.resolve()),
+        'tab-returns': () => (window.gstcFilings ? window.gstcFilings.render() : Promise.resolve()),
         'tab-invoice': renderRates,
       };
       const fn = loaders[tab.dataset.tab];
