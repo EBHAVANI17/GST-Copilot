@@ -8,6 +8,7 @@ change a model, write a new migration (alembic revision --autogenerate).
 
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -354,6 +355,42 @@ class Notice(Base):
     )
 
 
+class Filing(Base):
+    """A return prepared for one client and period, and how far it got (ADR 0039).
+
+    Statuses run prepared -> approved -> uploaded -> filed. The return JSON is kept so it
+    can be downloaded again or uploaded through a GSP; the sales register is not."""
+
+    __tablename__ = "filings"
+    __table_args__ = (
+        UniqueConstraint("client_id", "form", "period", name="uq_filings_client_form_period"),
+        Index("ix_filings_org_status", "org_id", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    form: Mapped[str] = mapped_column(String(10), default="GSTR1")
+    period: Mapped[str] = mapped_column(String(7))  # "2026-11"
+    status: Mapped[str] = mapped_column(String(10), default="prepared")
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
+    summary: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
+    warnings: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    prepared_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    method: Mapped[str | None] = mapped_column(String(20))  # "portal" | "sandbox" | GSP name
+    gsp_reference: Mapped[str | None] = mapped_column(String(60))
+    gsp_errors: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    arn: Mapped[str | None] = mapped_column(String(40))
+    filed_on: Mapped[date | None] = mapped_column(Date)
+    filed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
 WORKSPACE_TABLES = [
     Organization.__table__,
     User.__table__,
@@ -364,4 +401,5 @@ WORKSPACE_TABLES = [
     Activity.__table__,
     RateEntry.__table__,
     Notice.__table__,
+    Filing.__table__,
 ]
