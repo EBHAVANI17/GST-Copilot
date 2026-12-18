@@ -1,0 +1,11 @@
+doc_no,doc_date,customer_trn,customer_name,emirate,supply_type,amount,vat
+INV-2026-101,2026-12-02,100234567800003,Al Noor Trading LLC,DU,standard,120000.00,6000.00
+INV-2026-102,2026-12-04,100345678900003,Gulf Star Contracting,DU,standard,45000.00,2250.00
+INV-2026-103,2026-12-07,,Walk-in customers (cash sales),DU,standard,18500.00,925.00
+INV-2026-104,2026-12-09,100456789000003,Emirates Marine Services,AD,standard,76000.00,3800.00
+INV-2026-105,2026-12-11,100567890100003,Sharjah Packaging FZE,SH,standard,22000.00,1100.00
+INV-2026-106,2026-12-14,,Riyadh Industrial Co (Saudi Arabia),DU,zero_rated,95000.00,0.00
+INV-2026-107,2026-12-16,,Residential lease Unit 1204,DU,exempt,60000.00,0.00
+INV-2026-108,2026-12-18,100234567800003,Al Noor Trading LLC,DU,standard,-8000.00,-400.00
+INV-2026-109,2026-12-22,100678901200003,Ajman Steel Works,AJ,standard,31000.00,1550.00
+INV-2026-110,2026-12-28,,Mumbai Exports Pvt Ltd (India),DU,zero_rated,40000.00,0.00

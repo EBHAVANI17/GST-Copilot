@@ -131,6 +131,17 @@ Open the site's home page and scroll slowly. Point at the moving band of forms a
    Say: *"This is the monthly 3B working your team does in Excel, with the challan amount
    at the bottom."*
 
+### Step 6b: A UAE client, same workspace (1 minute)
+1. In **Clients**, click **Add client**, choose country **United Arab Emirates (VAT)**,
+   name *Al Noor Trading LLC*, TRN `100123456700003`.
+2. In **Returns**, click **Prepare VAT 201 (UAE)**, then **Use the sample registers** and
+   **Prepare VAT 201**. **Result:** sales by emirate (boxes 1a to 1g), reverse charge,
+   zero-rated and exempt sales, imports, recoverable input tax with entertainment left
+   out, and VAT payable of AED 8,215.00. Set a filing date after 28 Jan 2027 to see the
+   penalty estimates.
+   Say: *"Each client is filed under its own country's rules. India and the UAE today;
+   the next country is a pack, not a rebuild."*
+
 ### Step 7: Close on trust (1 minute)
 Open **Audit Trail** and **Team**. Say:
 - *"Every action is recorded, with who did it and when."*

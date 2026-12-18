@@ -206,6 +206,7 @@ class Client(Base):
     trade_name: Mapped[str | None] = mapped_column(String(200))
     gstin: Mapped[str] = mapped_column(String(15))
     state_code: Mapped[str] = mapped_column(String(2))
+    country: Mapped[str] = mapped_column(String(2), default="IN", server_default="IN")
     filing_frequency: Mapped[str] = mapped_column(String(10), default="monthly")  # | quarterly
     contact_name: Mapped[str | None] = mapped_column(String(200))
     contact_email: Mapped[str | None] = mapped_column(String(254))
