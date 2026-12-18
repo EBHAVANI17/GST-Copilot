@@ -1,11 +1,11 @@
-"""Return filing: GSTR-1 per client and month, from draft to ARN (ADR 0039).
+"""Return filing: GSTR-1 and GSTR-3B per client and month, from draft to ARN (ADR 0039, 0040).
 
-prepared  A member uploaded the sales register; the GSTR-1 JSON is built and kept.
+prepared  A member uploaded the registers; the return JSON is built and kept.
 approved  A manager other than the preparer checked it (maker-checker).
 uploaded  The JSON was saved with GSTN through a GSP and GSTN accepted it.
 filed     Filed with EVC through the GSP, or on the portal by hand with the ARN recorded.
 
-The sales register is read in memory and not stored, as in /returns/outward.
+The registers are read in memory and not stored, as in /returns/outward.
 """
 
 import re
@@ -20,15 +20,22 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.api.clients import get_client
+from gst_copilot.config import get_settings
 from gst_copilot.db.models import Client, ComplianceTask, Filing, User
 from gst_copilot.db.session import get_session
 from gst_copilot.filing.gsp import Gsp, GspError, get_gsp, gsp_info
+from gst_copilot.recon.csvio import parse_invoices
+from gst_copilot.recon.gstr3b import TaxBreakdown, compile_table4
+from gst_copilot.recon.matcher import reconcile
+from gst_copilot.recon.models import Invoice, Source
+from gst_copilot.returns import gstr3b as g3b
 from gst_copilot.returns.outward import compile_outward
 from gst_copilot.returns.portal_json import ASSUMPTIONS, build_gstr1, gstr1_totals
-from gst_copilot.returns.sales import parse_sales
+from gst_copilot.returns.sales import SalesLine, parse_sales
 from gst_copilot.workspace.access import visible_clients
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CurrentUser, Manager, Principal
+from gst_copilot.workspace.duedates import monthly_items
 
 router = APIRouter(prefix="/filings", tags=["filings"])
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -88,7 +95,7 @@ async def _out(session: AsyncSession, f: Filing, client: Client | None = None) -
         status=f.status,
         summary=f.summary or {},
         warnings=f.warnings or [],
-        assumptions=ASSUMPTIONS,
+        assumptions=g3b.ASSUMPTIONS if f.form == "GSTR3B" else ASSUMPTIONS,
         prepared_by=names.get(f.prepared_by or 0),
         approved_by=names.get(f.approved_by or 0),
         approved_at=f.approved_at,
@@ -119,8 +126,107 @@ def _require(f: Filing, *states: str) -> None:
         )
 
 
+FORM_NAMES = {"GSTR1": "GSTR-1", "GSTR3B": "GSTR-3B"}
+TASK_KINDS = {"GSTR1": "gstr1", "GSTR3B": "gstr3b"}
+
+
 def _label(f: Filing, c: Client) -> str:
-    return f"GSTR-1 {f.period} for {c.name}"
+    return f"{FORM_NAMES.get(f.form, f.form)} {f.period} for {c.name}"
+
+
+def _fp(f: Filing) -> str:
+    """The return period as GSTN writes it, MMYYYY: 'fp' in GSTR-1, 'ret_period' in 3B."""
+    p = f.payload or {}
+    return str(p.get("fp") or p.get("ret_period"))
+
+
+async def _read_sales(upload: UploadFile) -> list[SalesLine]:
+    name = upload.filename or "sales register"
+    data = await upload.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, f"{name}: larger than 5 MB.")
+    try:
+        lines = parse_sales(data.decode("utf-8-sig"), name)
+    except UnicodeDecodeError:
+        raise HTTPException(422, f"{name}: not a UTF-8 CSV file.") from None
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    if not lines:
+        raise HTTPException(422, f"{name}: no rows.")
+    if len(lines) > MAX_ROWS:
+        raise HTTPException(413, f"{name}: over {MAX_ROWS} rows.")
+    return lines
+
+
+async def _read_invoices(upload: UploadFile, source: Source) -> list[Invoice]:
+    name = upload.filename or source
+    data = await upload.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, f"{name}: larger than 5 MB.")
+    try:
+        rows = parse_invoices(data.decode("utf-8-sig"), source, name)
+    except UnicodeDecodeError:
+        raise HTTPException(422, f"{name}: not a UTF-8 CSV file.") from None
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(422, str(exc)) from None
+    if len(rows) > MAX_ROWS:
+        raise HTTPException(413, f"{name}: over {MAX_ROWS} rows.")
+    return rows
+
+
+async def _existing(session: AsyncSession, c: Client, form: str, period: str) -> Filing | None:
+    f = (
+        await session.execute(
+            select(Filing).where(
+                Filing.client_id == c.id, Filing.form == form, Filing.period == period
+            )
+        )
+    ).scalar_one_or_none()
+    if f is not None and f.status == "filed" and f.method != "sandbox":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"{FORM_NAMES[form]} for {period} is already filed (ARN {f.arn}). Corrections go in "
+            "the next period's return.",
+        )
+    return f
+
+
+async def _save_draft(
+    session: AsyncSession,
+    principal: Principal,
+    c: Client,
+    existing: Filing | None,
+    *,
+    form: str,
+    period: str,
+    payload: dict[str, Any],
+    summary: dict[str, Any],
+    warnings: list[str],
+    note: str,
+) -> FilingOut:
+    f = existing or Filing(org_id=principal.org.id, client_id=c.id, form=form, period=period)
+    f.payload, f.summary, f.warnings = payload, summary, warnings
+    f.status, f.prepared_by = "prepared", principal.user.id
+    f.approved_by = f.approved_at = f.method = f.gsp_reference = f.arn = None
+    f.filed_on = f.filed_by = None
+    f.gsp_errors = []
+    if existing is None:
+        session.add(f)
+    if f.id:
+        _sessions.pop(f.id, None)
+    await session.flush()
+    add_activity(
+        session,
+        org_id=principal.org.id,
+        user_id=principal.user.id,
+        client_id=c.id,
+        kind="filing.prepared",
+        summary=f"Prepared {_label(f, c)} {note}",
+        details={"filing_id": f.id, "total_tax": summary.get("total_tax")},
+    )
+    await session.commit()
+    await session.refresh(f)
+    return await _out(session, f, c)
 
 
 @router.get("/gsp")
@@ -140,21 +246,7 @@ async def prepare(
 ) -> FilingOut:
     """Build the GSTR-1 for a client and month. Replaces an earlier draft not yet filed."""
     c = await get_client(session, principal, client_id)
-    name = sales_register.filename or "sales register"
-    data = await sales_register.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
-        raise HTTPException(413, f"{name}: larger than 5 MB.")
-    try:
-        lines = parse_sales(data.decode("utf-8-sig"), name)
-    except UnicodeDecodeError:
-        raise HTTPException(422, f"{name}: not a UTF-8 CSV file.") from None
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from None
-    if not lines:
-        raise HTTPException(422, f"{name}: no rows.")
-    if len(lines) > MAX_ROWS:
-        raise HTTPException(413, f"{name}: over {MAX_ROWS} rows.")
-
+    lines = await _read_sales(sales_register)
     draft = compile_outward(lines, c.state_code, b2cl_limit)
     try:
         payload, warnings = build_gstr1(draft, c.gstin, period)
@@ -164,43 +256,178 @@ async def prepare(
     if outside:
         warnings.append(f"Rows dated in {', '.join(outside)}, outside {period}; check them.")
     summary = {**gstr1_totals(payload), "rows": len(lines), "draft_counts": draft.counts}
+    existing = await _existing(session, c, "GSTR1", period)
+    return await _save_draft(
+        session,
+        principal,
+        c,
+        existing,
+        form="GSTR1",
+        period=period,
+        payload=payload,
+        summary=summary,
+        warnings=warnings + draft.warnings,
+        note=f"from {len(lines)} sales rows",
+    )
 
-    existing = (
+
+Money = Annotated[Decimal, Form(ge=0, le=Decimal("1e13"))]
+TURNOVER_BANDS = ("upto_1_5cr", "1_5cr_to_5cr", "above_5cr")
+
+
+def _tb(t: TaxBreakdown) -> g3b.Tax:
+    return g3b.Tax(t.igst, t.cgst, t.sgst, t.cess)
+
+
+@router.post("/gstr3b", response_model=FilingOut, status_code=status.HTTP_201_CREATED)
+async def prepare_gstr3b(  # noqa: PLR0913
+    principal: CurrentUser,
+    session: Session,
+    sales_register: Annotated[UploadFile, File(description="The month's sales register CSV")],
+    client_id: Annotated[int, Form()],
+    period: Annotated[str, Form(pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="YYYY-MM")],
+    purchase_register: Annotated[UploadFile | None, File()] = None,
+    gstr2b: Annotated[UploadFile | None, File()] = None,
+    itc_igst: Money = Decimal(0),
+    itc_cgst: Money = Decimal(0),
+    itc_sgst: Money = Decimal(0),
+    itc_cess: Money = Decimal(0),
+    rcm_igst: Money = Decimal(0),
+    rcm_cgst: Money = Decimal(0),
+    rcm_sgst: Money = Decimal(0),
+    rcm_cess: Money = Decimal(0),
+    opening_igst: Money = Decimal(0),
+    opening_cgst: Money = Decimal(0),
+    opening_sgst: Money = Decimal(0),
+    opening_cess: Money = Decimal(0),
+    turnover_band: Annotated[str, Form()] = "upto_1_5cr",
+    file_on: Annotated[date | None, Form(description="Planned filing and payment date")] = None,
+) -> FilingOut:
+    """Build the GSTR-3B: liability from the sales register, ITC from the purchase register
+    reconciled with GSTR-2B (or typed in), set-off, cash to pay, interest and late fee."""
+    c = await get_client(session, principal, client_id)
+    if turnover_band not in TURNOVER_BANDS:
+        raise HTTPException(422, f"turnover_band must be one of {', '.join(TURNOVER_BANDS)}.")
+    year, month = int(period[:4]), int(period[5:])
+    due_item = next(
+        (
+            i
+            for i in monthly_items(year, month, c.filing_frequency, c.state_code)
+            if i.kind == "gstr3b"
+        ),
+        None,
+    )
+    if due_item is None:
+        raise HTTPException(
+            422,
+            f"{c.name} files quarterly (QRMP): prepare the GSTR-3B for the last month of the "
+            "quarter (Jun, Sep, Dec or Mar), covering the whole quarter.",
+        )
+    filed_on = file_on or date.today()
+
+    lines = await _read_sales(sales_register)
+    draft = compile_outward(lines, c.state_code, None)
+    warnings: list[str] = list(draft.warnings)
+    outside = sorted({ln.doc_date.strftime("%Y-%m") for ln in lines} - {period})
+    if outside and c.filing_frequency != "quarterly":
+        warnings.append(f"Sales rows dated in {', '.join(outside)}, outside {period}; check them.")
+
+    manual_itc = g3b.Tax(itc_igst, itc_cgst, itc_sgst, itc_cess)
+    table4: dict[str, g3b.Tax] = {}
+    itc_source = "none"
+    if (purchase_register is None) != (gstr2b is None):
+        raise HTTPException(422, "Upload both the purchase register and GSTR-2B, or neither.")
+    if purchase_register is not None and gstr2b is not None:
+        if manual_itc.total:
+            raise HTTPException(422, "Give ITC either from the registers or typed in, not both.")
+        books = await _read_invoices(purchase_register, "books")
+        twob = await _read_invoices(gstr2b, "gstr2b")
+        tol = Decimal(str(get_settings().recon_tolerance_rupees))
+        t4 = compile_table4(books, twob, reconcile(books, twob, tol))
+        table4 = {
+            "4(A)(5)": _tb(t4.a5_all_other_itc.tax),
+            "4(B)(1)": _tb(t4.b1_permanent_reversals.tax),
+            "4(B)(2)": _tb(t4.b2_temporary_reversals.tax),
+            "4(D)(1)": _tb(t4.d1_reclaimed.tax),
+            "4(D)(2)": _tb(t4.d2_ineligible.tax),
+        }
+        itc_source = "reconciled"
+        if t4.b2_temporary_reversals.invoice_count:
+            warnings.append(
+                f"{t4.b2_temporary_reversals.invoice_count} invoice(s) in your books are not in "
+                "GSTR-2B: their ITC is held back in 4(B)(2) until the supplier files."
+            )
+    elif manual_itc.total:
+        table4 = {"4(A)(5)": manual_itc}
+        itc_source = "manual"
+        warnings.append(
+            "ITC was typed in, not checked against GSTR-2B. If it is more than GSTR-2B allows, "
+            "GSTN flags the gap (DRC-01C): reconcile before you file."
+        )
+
+    try:
+        r = g3b.compute(
+            period=period,
+            due=due_item.due_date,
+            filed_on=filed_on,
+            table_3_1=draft.table_3_1,
+            table4=table4,
+            rcm=g3b.Tax(rcm_igst, rcm_cgst, rcm_sgst, rcm_cess),
+            opening_credit=g3b.Tax(opening_igst, opening_cgst, opening_sgst, opening_cess),
+            turnover_band=turnover_band,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    warnings += r.warnings
+
+    # Cross-check with this period's GSTR-1 (DRC-01B compares the two).
+    g1 = (
         await session.execute(
             select(Filing).where(
                 Filing.client_id == c.id, Filing.form == "GSTR1", Filing.period == period
             )
         )
     ).scalar_one_or_none()
-    if existing is not None and existing.status == "filed" and existing.method != "sandbox":
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            f"GSTR-1 for {period} is already filed (ARN {existing.arn}). Corrections go in "
-            "the next period's amendment tables.",
+    gstr1_check: dict[str, Any] = {"status": g1.status if g1 else None}
+    if g1 is None:
+        warnings.append(
+            f"No GSTR-1 for {period} here yet. File GSTR-1 first: the portal fills 3B Table 3 "
+            "from it, and gaps between the two are flagged (DRC-01B)."
         )
-    f = existing or Filing(org_id=principal.org.id, client_id=c.id, form="GSTR1", period=period)
-    f.payload, f.summary, f.warnings = payload, summary, warnings + draft.warnings
-    f.status, f.prepared_by = "prepared", principal.user.id
-    f.approved_by = f.approved_at = f.method = f.gsp_reference = f.arn = None
-    f.filed_on = f.filed_by = None
-    f.gsp_errors = []
-    if existing is None:
-        session.add(f)
-    if f.id:
-        _sessions.pop(f.id, None)
-    await session.flush()
-    add_activity(
+    else:
+        g1_tax = Decimal((g1.summary or {}).get("total_tax", "0"))
+        b3_tax = r.outward.total
+        gstr1_check.update(gstr1_tax=f"{g1_tax:.2f}", gstr3b_tax=f"{b3_tax:.2f}")
+        if abs(g1_tax - b3_tax) > 1:
+            warnings.append(
+                f"Outward tax differs from GSTR-1: GSTR-1 Rs {g1_tax:,.2f}, this 3B "
+                f"Rs {b3_tax:,.2f}. If 3B is lower, GSTN may ask for the reason (DRC-01B)."
+            )
+        if g1.status != "filed":
+            warnings.append(f"GSTR-1 for {period} is {g1.status}, not filed yet: file it first.")
+
+    payload = g3b.build_json(r, c.gstin, draft.table_3_1, draft.table_3_2)
+    summary = {
+        **r.summary(),
+        "itc_source": itc_source,
+        "turnover_band": turnover_band,
+        "task_period": due_item.period,
+        "gstr1_check": gstr1_check,
+        "rows": len(lines),
+    }
+    existing = await _existing(session, c, "GSTR3B", period)
+    return await _save_draft(
         session,
-        org_id=principal.org.id,
-        user_id=principal.user.id,
-        client_id=c.id,
-        kind="filing.prepared",
-        summary=f"Prepared {_label(f, c)} from {len(lines)} sales rows",
-        details={"filing_id": f.id, "total_tax": summary["total_tax"]},
+        principal,
+        c,
+        existing,
+        form="GSTR3B",
+        period=period,
+        payload=payload,
+        summary=summary,
+        warnings=warnings,
+        note=f"from {len(lines)} sales rows, cash payable Rs {summary['total_payable']}",
     )
-    await session.commit()
-    await session.refresh(f)
-    return await _out(session, f, c)
 
 
 @router.get("", response_model=list[FilingOut])
@@ -234,7 +461,7 @@ async def get_filing(filing_id: int, principal: CurrentUser, session: Session) -
 
 @router.get("/{filing_id}/json", response_model=None)
 async def download_json(filing_id: int, principal: CurrentUser, session: Session) -> Response:
-    """The GSTR-1 JSON, for the portal's 'Prepare offline' upload."""
+    """The return JSON, for the portal's offline upload."""
     import json
 
     f = await _filing(session, principal, filing_id)
@@ -243,7 +470,7 @@ async def download_json(filing_id: int, principal: CurrentUser, session: Session
         json.dumps(p, separators=(",", ":")),
         media_type="application/json",
         headers={
-            "Content-Disposition": f'attachment; filename="GSTR1_{p["gstin"]}_{p["fp"]}.json"'
+            "Content-Disposition": f'attachment; filename="{f.form}_{p["gstin"]}_{_fp(f)}.json"'
         },
     )
 
@@ -326,13 +553,13 @@ async def delete_filing(filing_id: int, principal: Manager, session: Session) ->
 
 
 async def _close_task(session: AsyncSession, f: Filing) -> None:
-    """Mark the client's GSTR-1 task for the period done, if there is one."""
+    """Mark the client's task for this return and period done, if there is one."""
     task = (
         await session.execute(
             select(ComplianceTask).where(
                 ComplianceTask.client_id == f.client_id,
-                ComplianceTask.kind == "gstr1",
-                ComplianceTask.period == f.period,
+                ComplianceTask.kind == TASK_KINDS.get(f.form, f.form.lower()),
+                ComplianceTask.period == (f.summary or {}).get("task_period", f.period),
             )
         )
     ).scalar_one_or_none()
@@ -442,7 +669,7 @@ async def gsp_upload(
     _require(f, "approved", "uploaded")
     c = await get_client(session, principal, f.client_id)
     gsp = _gsp()
-    fp = f.payload["fp"]
+    fp = _fp(f)
     try:
         token = await gsp.open_session(c.gstin, body.username, body.otp)
         _sessions[f.id] = (token, c.gstin)
@@ -501,7 +728,7 @@ async def gsp_file(filing_id: int, body: FileIn, principal: Manager, session: Se
     gsp = _gsp()
     try:
         arn = await gsp.file_return(
-            _token(f, c.gstin), c.gstin, f.form, f.payload["fp"], _pan(body.pan), body.otp
+            _token(f, c.gstin), c.gstin, f.form, _fp(f), _pan(body.pan), body.otp
         )
     except GspError as exc:
         raise HTTPException(422, str(exc)) from None

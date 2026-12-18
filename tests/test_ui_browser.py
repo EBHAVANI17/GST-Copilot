@@ -177,3 +177,27 @@ def test_gstr1_filing_in_sandbox(page: Any) -> None:
     page.wait_for_selector("text=Practice run in the GSP sandbox")
     page.click("#drawer-close")
     assert "SANDBOX-AA29112026" in page.inner_text("#filings-table")
+
+
+def test_gstr3b_prepare_with_sample_registers(page: Any) -> None:
+    _signup(page, "UI 3B Firm")
+    page.click('[data-tab="tab-clients"]')
+    page.click("#btn-new-client")
+    page.fill("#cf-name", "Acme Traders")
+    page.fill("#cf-gstin", "29ABCCE1234F1ZY")
+    page.click("#client-form button[type=submit]")
+    page.wait_for_selector("#clients-table >> text=Acme Traders")
+    if page.is_visible("#drawer-close"):
+        page.click("#drawer-close")
+    page.click('[data-tab="tab-returns"]')
+    page.click("#btn-new-3b")
+    page.click("#f3-sample")
+    page.wait_for_function("document.getElementById('f3-2b').files.length === 1")
+    page.fill("#f3-rcm-igst", "900")
+    page.click("#f3-submit")
+    page.wait_for_selector("#g3-setoff")
+    body = page.inner_text("#drawer-body")
+    assert "Total cash to pay" in body and "4(C) Net ITC" in body
+    assert "No GSTR-1 for 2026-11" in body
+    page.click("#drawer-close")
+    assert "GSTR-3B" in page.inner_text("#filings-table")

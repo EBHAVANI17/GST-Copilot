@@ -113,7 +113,7 @@ Open the site's home page and scroll slowly. Point at the moving band of forms a
    B2CS, 1 export, a credit note to a registered buyer and one to an unregistered buyer,
    1 reverse-charge document, the HSN summary, and GSTR-3B Table 3.1. The cancelled
    invoice is left out automatically.
-3. Under **GSTR-1 filing**, click **Prepare GSTR-1**, pick Acme Traders, click **Use the
+3. Under **Return filing**, click **Prepare GSTR-1**, pick Acme Traders, click **Use the
    sample register** and **Prepare return**. Total tax: Rs 65,160.00.
 4. Approve it (in a real firm a second manager does this: the preparer cannot), then
    either **Download GSTR-1 JSON** for the portal's "Prepare offline" upload, or, with
@@ -121,6 +121,15 @@ Open the site's home page and scroll slowly. Point at the moving band of forms a
    PAN `ABCDE1234F`, EVC OTP `575757`. The register shows a practice ARN.
    Say: *"Maker-checker, the JSON the portal accepts, and the ARN on record. With a GSP
    contract the same screen files directly."*
+5. Click **Prepare GSTR-3B**, pick Acme Traders, click **Use the sample registers**
+   (sales, purchase register and GSTR-2B), type **900** under reverse charge IGST, set the
+   filing date a few days after the 20th, and click **Prepare GSTR-3B**.
+   **Result:** Table 3.1 liability, Table 4 ITC taken only where GSTR-2B supports it
+   (unmatched invoices held back in 4(B)(2)), the set-off in the legal order (IGST credit
+   first, CGST never against SGST), the reverse charge paid in cash, and interest and
+   late fee for the days late. It also cross-checks the month's GSTR-1.
+   Say: *"This is the monthly 3B working your team does in Excel, with the challan amount
+   at the bottom."*
 
 ### Step 7: Close on trust (1 minute)
 Open **Audit Trail** and **Team**. Say:
@@ -151,7 +160,8 @@ Let them say the number. A number they calculate themselves is the one they beli
 ## 6. Questions you will be asked, and honest answers
 
 **"Does it file returns on the GST portal?"**
-It prepares GSTR-1 in the portal's JSON format, runs maker-checker approval and keeps
+It prepares GSTR-1 in the portal's JSON format and GSTR-3B with ITC, set-off, interest
+and late fee, runs maker-checker approval and keeps
 the ARN. Filing is by uploading that JSON on the portal today; direct filing through a
 GST Suvidha Provider is built in and switched on once the firm signs with one (the
 sandbox shows the steps). No portal passwords are stored: the client's OTP opens each
