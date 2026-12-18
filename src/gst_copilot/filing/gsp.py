@@ -61,7 +61,7 @@ def _check_payload(gstin: str, fp: str, payload: dict[str, Any]) -> list[str]:
     errors = []
     if payload.get("gstin") != gstin:
         errors.append("GSTIN in the return does not match the session's GSTIN.")
-    if payload.get("fp") != fp:
+    if payload.get("fp", payload.get("ret_period")) != fp:
         errors.append("Return period in the JSON does not match the filing period.")
     for row in payload.get("b2cs", []):
         if row.get("txval", 0) < 0:
