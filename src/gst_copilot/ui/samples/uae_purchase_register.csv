@@ -1,0 +1,8 @@
+doc_no,doc_date,supplier_trn,supplier_name,purchase_type,amount,vat,recoverable
+P-8801,2026-12-01,100789012300003,Dubai Office Supplies LLC,standard,14000.00,700.00,Y
+P-8802,2026-12-03,100890123400003,Etisalat Business,standard,3200.00,160.00,Y
+P-8803,2026-12-05,100901234500003,Emirates Logistics LLC,standard,38000.00,1900.00,Y
+P-8804,2026-12-08,,Cloud software subscription (Ireland),reverse_charge,9000.00,450.00,Y
+P-8805,2026-12-12,,Machinery imported from Germany (customs),import,150000.00,7500.00,Y
+P-8806,2026-12-15,100112345600003,Atlantis Events (client entertainment),standard,6000.00,300.00,N
+P-8807,2026-12-20,100223456700003,Al Futtaim Motors (company van),standard,85000.00,4250.00,Y

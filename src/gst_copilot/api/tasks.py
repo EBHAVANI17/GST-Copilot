@@ -10,12 +10,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.api.clients import _check_assignee, get_client
+from gst_copilot.countries import due_items
 from gst_copilot.db.models import Client, ComplianceTask, TaskComment, User
 from gst_copilot.db.session import get_session
 from gst_copilot.workspace.access import can_see, visible_tasks
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CurrentUser, Manager, Principal
-from gst_copilot.workspace.duedates import DISCLAIMER, annual_item, monthly_items
+from gst_copilot.workspace.duedates import DISCLAIMER, annual_item
 from gst_copilot.workspace.schemas import TaskOut
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
@@ -260,8 +261,9 @@ async def generate_tasks(
     )
     created = skipped = 0
     for c in clients:
-        items = monthly_items(body.year, body.month, c.filing_frequency, c.state_code)
-        if body.include_annual:
+        country = c.country or "IN"
+        items = due_items(country, body.year, body.month, c.filing_frequency, c.state_code)
+        if body.include_annual and country == "IN":
             items.append(annual_item(body.year - 1 if body.month >= 4 else body.year - 2))
         for item in items:
             if (c.id, item.kind, item.period) in existing:

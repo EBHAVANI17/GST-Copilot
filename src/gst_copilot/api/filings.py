@@ -21,6 +21,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.api.clients import get_client
 from gst_copilot.config import get_settings
+from gst_copilot.countries import get_pack, uae_vat_item
+from gst_copilot.countries.ae import vat201
 from gst_copilot.db.models import Client, ComplianceTask, Filing, User
 from gst_copilot.db.session import get_session
 from gst_copilot.filing.gsp import Gsp, GspError, get_gsp, gsp_info
@@ -74,6 +76,7 @@ class FilingOut(BaseModel):
     filed_on: date | None
     filed_by: str | None
     updated_at: datetime | None
+    currency: str = "INR"
     disclaimer: str = DISCLAIMER
 
 
@@ -95,7 +98,7 @@ async def _out(session: AsyncSession, f: Filing, client: Client | None = None) -
         status=f.status,
         summary=f.summary or {},
         warnings=f.warnings or [],
-        assumptions=g3b.ASSUMPTIONS if f.form == "GSTR3B" else ASSUMPTIONS,
+        assumptions=FORM_ASSUMPTIONS.get(f.form, ASSUMPTIONS),
         prepared_by=names.get(f.prepared_by or 0),
         approved_by=names.get(f.approved_by or 0),
         approved_at=f.approved_at,
@@ -107,6 +110,8 @@ async def _out(session: AsyncSession, f: Filing, client: Client | None = None) -
         filed_on=f.filed_on,
         filed_by=names.get(f.filed_by or 0),
         updated_at=f.updated_at,
+        currency=get_pack(c.country or "IN").currency,
+        disclaimer=vat201.DISCLAIMER if f.form == "VAT201" else DISCLAIMER,
     )
 
 
@@ -126,8 +131,20 @@ def _require(f: Filing, *states: str) -> None:
         )
 
 
-FORM_NAMES = {"GSTR1": "GSTR-1", "GSTR3B": "GSTR-3B"}
-TASK_KINDS = {"GSTR1": "gstr1", "GSTR3B": "gstr3b"}
+FORM_NAMES = {"GSTR1": "GSTR-1", "GSTR3B": "GSTR-3B", "VAT201": "VAT 201"}
+TASK_KINDS = {"GSTR1": "gstr1", "GSTR3B": "gstr3b", "VAT201": "vat201"}
+FORM_ASSUMPTIONS = {"GSTR3B": g3b.ASSUMPTIONS, "VAT201": vat201.ASSUMPTIONS}
+
+
+def _needs(c: Client, form: str) -> None:
+    """A return belongs to one country: no GSTR-1 for a UAE client, no VAT 201 in India."""
+    pack = get_pack(c.country or "IN")
+    if form not in pack.returns:
+        raise HTTPException(
+            422,
+            f"{c.name} is registered in {pack.name}: {FORM_NAMES[form]} is not one of its "
+            f"returns ({', '.join(FORM_NAMES[x] for x in pack.returns)}).",
+        )
 
 
 def _label(f: Filing, c: Client) -> str:
@@ -137,7 +154,7 @@ def _label(f: Filing, c: Client) -> str:
 def _fp(f: Filing) -> str:
     """The return period as GSTN writes it, MMYYYY: 'fp' in GSTR-1, 'ret_period' in 3B."""
     p = f.payload or {}
-    return str(p.get("fp") or p.get("ret_period"))
+    return str(p.get("fp") or p.get("ret_period") or p.get("tax_period"))
 
 
 async def _read_sales(upload: UploadFile) -> list[SalesLine]:
@@ -246,6 +263,7 @@ async def prepare(
 ) -> FilingOut:
     """Build the GSTR-1 for a client and month. Replaces an earlier draft not yet filed."""
     c = await get_client(session, principal, client_id)
+    _needs(c, "GSTR1")
     lines = await _read_sales(sales_register)
     draft = compile_outward(lines, c.state_code, b2cl_limit)
     try:
@@ -306,6 +324,7 @@ async def prepare_gstr3b(  # noqa: PLR0913
     """Build the GSTR-3B: liability from the sales register, ITC from the purchase register
     reconciled with GSTR-2B (or typed in), set-off, cash to pay, interest and late fee."""
     c = await get_client(session, principal, client_id)
+    _needs(c, "GSTR3B")
     if turnover_band not in TURNOVER_BANDS:
         raise HTTPException(422, f"turnover_band must be one of {', '.join(TURNOVER_BANDS)}.")
     year, month = int(period[:4]), int(period[5:])
@@ -430,6 +449,87 @@ async def prepare_gstr3b(  # noqa: PLR0913
     )
 
 
+async def _read_text(upload: UploadFile) -> tuple[str, str]:
+    name = upload.filename or "register"
+    data = await upload.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, f"{name}: larger than 5 MB.")
+    try:
+        return data.decode("utf-8-sig"), name
+    except UnicodeDecodeError:
+        raise HTTPException(422, f"{name}: not a UTF-8 CSV file.") from None
+
+
+@router.post("/vat201", response_model=FilingOut, status_code=status.HTTP_201_CREATED)
+async def prepare_vat201(
+    principal: CurrentUser,
+    session: Session,
+    sales_register: Annotated[UploadFile, File(description="Sales for the tax period, CSV")],
+    client_id: Annotated[int, Form()],
+    period: Annotated[
+        str, Form(pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="Last month, YYYY-MM")
+    ],
+    purchase_register: Annotated[UploadFile | None, File()] = None,
+    file_on: Annotated[date | None, Form(description="Planned filing and payment date")] = None,
+    repeat_late: Annotated[bool, Form(description="Filed late before, in 24 months")] = False,
+) -> FilingOut:
+    """UAE VAT return (VAT 201): output tax by emirate, input tax, net VAT and penalties."""
+    c = await get_client(session, principal, client_id)
+    _needs(c, "VAT201")
+    item = uae_vat_item(int(period[:4]), int(period[5:]), c.filing_frequency)
+    if item is None:
+        raise HTTPException(
+            422,
+            f"{c.name} files quarterly: give the last month of the tax period "
+            "(Mar, Jun, Sep or Dec).",
+        )
+    try:
+        text, name = await _read_text(sales_register)
+        sales = vat201.parse_sales(text, name)
+        purchases: list[vat201.Line] = []
+        if purchase_register is not None:
+            text, name = await _read_text(purchase_register)
+            purchases = vat201.parse_purchases(text, name)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    if not sales and not purchases:
+        raise HTTPException(422, "The registers have no rows.")
+    if len(sales) + len(purchases) > MAX_ROWS:
+        raise HTTPException(413, f"Over {MAX_ROWS} rows.")
+    r = vat201.compute(
+        period=period,
+        due=item.due_date,
+        filed_on=file_on or date.today(),
+        sales=sales,
+        purchases=purchases,
+        repeat_late=repeat_late,
+    )
+    warnings = list(r.warnings)
+    if purchase_register is None:
+        warnings.append("No purchase register: no input tax is recovered (boxes 9 to 11 are 0).")
+    summary = {
+        **r.summary(),
+        "task_period": item.period,
+        "rows": len(sales) + len(purchases),
+        "sales_rows": len(sales),
+        "purchase_rows": len(purchases),
+    }
+    existing = await _existing(session, c, "VAT201", period)
+    return await _save_draft(
+        session,
+        principal,
+        c,
+        existing,
+        form="VAT201",
+        period=period,
+        payload=vat201.build_json(r, c.gstin),
+        summary=summary,
+        warnings=warnings,
+        note=f"from {len(sales)} sales and {len(purchases)} purchase rows, "
+        f"VAT payable AED {summary['box14_payable']}",
+    )
+
+
 @router.get("", response_model=list[FilingOut])
 async def list_filings(
     principal: CurrentUser,
@@ -466,12 +566,11 @@ async def download_json(filing_id: int, principal: CurrentUser, session: Session
 
     f = await _filing(session, principal, filing_id)
     p = f.payload
+    tax_id = p.get("gstin") or p.get("trn")
     return Response(
         json.dumps(p, separators=(",", ":")),
         media_type="application/json",
-        headers={
-            "Content-Disposition": f'attachment; filename="{f.form}_{p["gstin"]}_{_fp(f)}.json"'
-        },
+        headers={"Content-Disposition": f'attachment; filename="{f.form}_{tax_id}_{_fp(f)}.json"'},
     )
 
 
@@ -610,7 +709,13 @@ async def record_filed(
 # ---------- Filing through a GSP ----------
 
 
-def _gsp() -> Gsp:
+def _gsp(f: Filing) -> Gsp:
+    if f.form not in ("GSTR1", "GSTR3B"):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"{FORM_NAMES.get(f.form, f.form)} is submitted on the tax authority's portal "
+            "(EmaraTax for UAE VAT). Submit it there and record the reference here.",
+        )
     try:
         gsp = get_gsp()
     except GspError as exc:
@@ -655,7 +760,7 @@ async def gsp_otp(filing_id: int, body: OtpIn, principal: Manager, session: Sess
     _require(f, "approved", "uploaded")
     c = await get_client(session, principal, f.client_id)
     try:
-        await _gsp().request_otp(c.gstin, body.username)
+        await _gsp(f).request_otp(c.gstin, body.username)
     except GspError as exc:
         raise HTTPException(422, str(exc)) from None
 
@@ -668,7 +773,7 @@ async def gsp_upload(
     f = await _filing(session, principal, filing_id)
     _require(f, "approved", "uploaded")
     c = await get_client(session, principal, f.client_id)
-    gsp = _gsp()
+    gsp = _gsp(f)
     fp = _fp(f)
     try:
         token = await gsp.open_session(c.gstin, body.username, body.otp)
@@ -714,7 +819,7 @@ async def gsp_evc(filing_id: int, body: PanIn, principal: Manager, session: Sess
     _require(f, "uploaded")
     c = await get_client(session, principal, f.client_id)
     try:
-        await _gsp().request_evc_otp(_token(f, c.gstin), c.gstin, _pan(body.pan))
+        await _gsp(f).request_evc_otp(_token(f, c.gstin), c.gstin, _pan(body.pan))
     except GspError as exc:
         raise HTTPException(422, str(exc)) from None
 
@@ -725,7 +830,7 @@ async def gsp_file(filing_id: int, body: FileIn, principal: Manager, session: Se
     f = await _filing(session, principal, filing_id)
     _require(f, "uploaded")
     c = await get_client(session, principal, f.client_id)
-    gsp = _gsp()
+    gsp = _gsp(f)
     try:
         arn = await gsp.file_return(
             _token(f, c.gstin), c.gstin, f.form, _fp(f), _pan(body.pan), body.otp

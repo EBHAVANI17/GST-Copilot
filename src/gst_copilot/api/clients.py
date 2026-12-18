@@ -6,13 +6,13 @@ from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gst_copilot.countries import normalise_tax_id, region_of
 from gst_copilot.db.models import Activity, Client, ClientMember, ComplianceTask, User
 from gst_copilot.db.session import get_session
-from gst_copilot.recon.gstin import is_valid as gstin_is_valid
 from gst_copilot.workspace.access import can_see, visible_clients
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import Admin, CurrentUser, Manager, Principal
@@ -21,9 +21,11 @@ from gst_copilot.workspace.schemas import ActivityOut, ClientOut, TaskOut
 router = APIRouter(prefix="/clients", tags=["clients"])
 Session = Annotated[AsyncSession, Depends(get_session)]
 Frequency = Literal["monthly", "quarterly"]
+Country = Literal["IN", "AE"]
 CSV_COLUMNS = [
     "name",
     "gstin",
+    "country",
     "trade_name",
     "filing_frequency",
     "contact_name",
@@ -34,16 +36,10 @@ CSV_COLUMNS = [
 ]
 
 
-def _gstin(v: str) -> str:
-    v = v.strip().upper()
-    if not gstin_is_valid(v):
-        raise ValueError("not a valid GSTIN (format or check character)")
-    return v
-
-
 class ClientIn(BaseModel):
     name: str = Field(min_length=2, max_length=200)
-    gstin: str = Field(max_length=15)
+    gstin: str = Field(max_length=20, description="GSTIN in India, TRN in the UAE")
+    country: Country = "IN"
     trade_name: str | None = Field(default=None, max_length=200)
     filing_frequency: Frequency = "monthly"
     contact_name: str | None = Field(default=None, max_length=200)
@@ -52,7 +48,10 @@ class ClientIn(BaseModel):
     notes: str | None = Field(default=None, max_length=5000)
     assigned_to: int | None = None
 
-    _g = field_validator("gstin")(_gstin)
+    @model_validator(mode="after")
+    def _tax_id(self) -> "ClientIn":
+        self.gstin = normalise_tax_id(self.country, self.gstin)
+        return self
 
 
 class ClientUpdate(BaseModel):
@@ -150,7 +149,10 @@ async def create_client(body: ClientIn, principal: Manager, session: Session) ->
         raise HTTPException(status.HTTP_409_CONFLICT, f"Client {body.gstin} already exists.")
     await _check_assignee(session, principal, body.assigned_to)
     c = Client(
-        org_id=principal.org.id, state_code=body.gstin[:2], is_active=True, **body.model_dump()
+        org_id=principal.org.id,
+        state_code=region_of(body.country, body.gstin),
+        is_active=True,
+        **body.model_dump(),
     )
     session.add(c)
     await session.flush()
@@ -206,7 +208,9 @@ async def import_clients(
                 assigned_to=members.get(email),
             )
         except ValidationError as exc:
-            msg = "; ".join(f"{e['loc'][0]}: {e['msg']}" for e in exc.errors())
+            msg = "; ".join(
+                f"{e['loc'][0] if e['loc'] else 'gstin'}: {e['msg']}" for e in exc.errors()
+            )
             errors.append({"line": str(line), "error": msg})
             continue
         if body.gstin in seen or await _duplicate(session, principal.org.id, body.gstin):
@@ -216,7 +220,7 @@ async def import_clients(
         session.add(
             Client(
                 org_id=principal.org.id,
-                state_code=body.gstin[:2],
+                state_code=region_of(body.country, body.gstin),
                 is_active=True,
                 **body.model_dump(),
             )
