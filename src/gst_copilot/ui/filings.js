@@ -16,9 +16,10 @@
   const aed = (v) => 'AED ' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const money = (v, cur) => (cur === 'AED' ? aed(v) : rupees(v));
   const clientsIn = (country) => W().ws.clients.filter((c) => (c.country || 'IN') === country);
-  const statusBadge = (f) => f.practice
+  const statusBadge = (f) => (f.practice
     ? '<span class="badge badge-gray">Practice run</span>'
-    : `<span class="badge ${BADGE[f.status]}">${STATUS[f.status]}</span>`;
+    : `<span class="badge ${BADGE[f.status]}">${STATUS[f.status]}</span>`)
+    + (f.open_notes ? ` <span class="badge badge-red" title="Open review points">${f.open_notes} review</span>` : '');
 
   function lastMonth() {
     const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
@@ -356,6 +357,9 @@
         : `<div class="ws-note"><strong>Filed.</strong> ${f.form === 'VAT201' ? 'Reference' : 'ARN'} ${h(f.arn)} on ${W().fmtDate(f.filed_on)}${f.filed_by ? ` by ${h(f.filed_by)}` : ''}. The ${FORMS[f.form] || f.form} task for the period is marked done.</div>`;
     }
     if (f.status === 'prepared') {
+      if (can('assign_tasks') && f.open_notes) {
+        return `<p class="muted">Clear the ${f.open_notes} open review point(s) above before approving.</p>`;
+      }
       return can('assign_tasks')
         ? `<p>Check the figures and warnings above against the books, then approve. The person who prepared the return cannot approve it.</p>
            <div class="ws-actions"><button type="button" class="btn btn-primary" id="fd-approve">Approve return</button></div>`
@@ -442,8 +446,17 @@
       ${f.warnings.length ? `<div class="ws-warn"><strong>${f.status === 'prepared' ? 'Check before approving' : 'Warnings from the register checks'}:</strong>${f.warnings.map((w) => `<div>${h(w)}</div>`).join('')}</div>` : '<div class="ws-note">No warnings from the register checks.</div>'}
       <div class="ws-actions ws-mt">
         <a class="btn btn-secondary" id="fd-json" href="/filings/${f.id}/json" download>Download ${FORMS[f.form] || f.form} JSON</a>
+        <a class="btn btn-secondary" id="fd-workpaper" href="/filings/${f.id}/workpaper" target="_blank" rel="noopener">Working paper</a>
         ${can('assign_tasks') && !(f.status === 'filed' && !f.practice) ? '<button type="button" class="btn btn-outline ws-danger" id="fd-delete">Delete</button>' : ''}
       </div>
+      <h4 class="panel-subtitle ws-mt">Review points</h4>
+      <div id="fd-notes"><p class="muted">Loading...</p></div>
+      ${f.status === 'prepared' ? `
+        <form id="fd-note-form" class="ws-form">
+          <div class="form-group"><label for="fd-note-text">Raise a review point</label>
+            <textarea id="fd-note-text" class="ask-textarea" rows="2" maxlength="2000" required minlength="3" placeholder="e.g. Tie the B2B total to the sales ledger"></textarea></div>
+          <button type="submit" class="btn btn-outline">Add review point</button>
+        </form>` : ''}
       ${steps(f)}
       <details class="ws-mt"><summary class="muted">Assumptions</summary>
         <ul class="muted">${f.assumptions.map((a) => `<li>${h(a)}</li>`).join('')}</ul></details>
@@ -461,6 +474,26 @@
     const val = (elId) => document.getElementById(elId).value.trim();
 
     on('fd-approve', 'click', () => act('/approve', undefined, 'Return approved.'));
+    api(`/filings/${id}/notes`).then((notes) => {
+      const box = document.getElementById('fd-notes');
+      if (!box) return;
+      box.innerHTML = notes.length ? `<ol class="ws-notes">${notes.map((n) => `
+        <li class="${n.status === 'open' ? 'ws-note-open' : 'ws-note-cleared'}">
+          <div>${h(n.text)}</div>
+          <div class="muted">${h(n.author || '-')}, ${fmtDate(n.created_at)} - ${n.status === 'open' ? '<strong>open</strong>' : `cleared by ${h(n.cleared_by || '-')}, ${fmtDate(n.cleared_at)}`}</div>
+          ${n.response ? `<div class="ws-note-reply">${h(n.response)}</div>` : ''}
+          ${n.status === 'open' ? `<div class="ws-actions"><input class="text-input" id="fd-reply-${n.id}" maxlength="2000" placeholder="Response (optional)"><button type="button" class="btn btn-outline" data-clear="${n.id}">Clear</button></div>` : ''}
+        </li>`).join('')}</ol>` : '<p class="muted">No review points raised.</p>';
+      box.querySelectorAll('[data-clear]').forEach((b) => b.addEventListener('click', () => {
+        const nid = b.dataset.clear;
+        act(`/notes/${nid}/clear`, { response: document.getElementById(`fd-reply-${nid}`).value.trim() }, 'Review point cleared.');
+      }));
+    }).catch((e) => W().toast(e.message, 'error'));
+    on('fd-note-form', 'submit', (e) => {
+      e.preventDefault();
+      act('/notes', { text: val('fd-note-text') }, 'Review point raised. Approval waits until it is cleared.');
+    });
+
     on('fd-reopen', 'click', () => { if (confirm('Reopen this return? The approval is cleared.')) act('/reopen', undefined, 'Reopened.'); });
     on('fd-delete', 'click', async () => {
       if (!confirm('Delete this prepared return?')) return;

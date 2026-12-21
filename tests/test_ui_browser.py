@@ -229,3 +229,36 @@ def test_uae_vat201_prepare(page: Any) -> None:
     assert not page.is_visible("#fd-upload")  # no GSP route for UAE VAT
     page.click("#drawer-close")
     assert "VAT 201" in page.inner_text("#filings-table")
+
+
+def test_review_point_and_working_paper(page: Any) -> None:
+    _signup(page, "UI Review Firm")
+    page.click('[data-tab="tab-clients"]')
+    page.click("#btn-new-client")
+    page.fill("#cf-name", "Acme Traders")
+    page.fill("#cf-gstin", "29ABCCE1234F1ZY")
+    page.click("#client-form button[type=submit]")
+    page.wait_for_selector("#clients-table >> text=Acme Traders")
+    if page.is_visible("#drawer-close"):
+        page.click("#drawer-close")
+    page.click('[data-tab="tab-returns"]')
+    page.click("#btn-new-filing")
+    page.click("#fn-sample")
+    page.wait_for_function("document.getElementById('fn-file').files.length === 1")
+    page.click("#fn-submit")
+    page.wait_for_selector("#fd-note-form")
+    page.fill("#fd-note-text", "Tie the B2B total to the sales ledger")
+    page.click("#fd-note-form button[type=submit]")
+    page.wait_for_selector("#fd-notes >> text=open")
+    assert not page.is_visible("#fd-approve")  # blocked while a point is open
+    page.fill("[id^=fd-reply-]", "Agreed to the ledger")
+    page.click("[data-clear]")
+    page.wait_for_selector("#fd-approve")
+    page.click("#fd-approve")
+    page.wait_for_selector("#drawer-body >> text=Approved")
+    with page.expect_popup() as popup:
+        page.click("#fd-workpaper")
+    paper = popup.value
+    paper.wait_for_load_state()
+    text = paper.inner_text("body")
+    assert "Review points" in text and "Agreed to the ledger" in text and "SHA-256" in text

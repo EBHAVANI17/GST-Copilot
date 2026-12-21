@@ -14,7 +14,7 @@ from decimal import Decimal
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
-from fastapi.responses import Response
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,8 +23,9 @@ from gst_copilot.api.clients import get_client
 from gst_copilot.config import get_settings
 from gst_copilot.countries import get_pack, uae_vat_item
 from gst_copilot.countries.ae import vat201
-from gst_copilot.db.models import Client, ComplianceTask, Filing, User
+from gst_copilot.db.models import Activity, Client, ComplianceTask, Filing, FilingNote, User
 from gst_copilot.db.session import get_session
+from gst_copilot.filing import workpaper
 from gst_copilot.filing.gsp import Gsp, GspError, get_gsp, gsp_info
 from gst_copilot.recon.csvio import parse_invoices
 from gst_copilot.recon.gstr3b import TaxBreakdown, compile_table4
@@ -77,12 +78,18 @@ class FilingOut(BaseModel):
     filed_by: str | None
     updated_at: datetime | None
     currency: str = "INR"
+    open_notes: int = 0
     disclaimer: str = DISCLAIMER
 
 
 async def _out(session: AsyncSession, f: Filing, client: Client | None = None) -> FilingOut:
     c = client or await session.get(Client, f.client_id)
     assert c is not None
+    open_notes = await session.scalar(
+        select(func.count())
+        .select_from(FilingNote)
+        .where(FilingNote.filing_id == f.id, FilingNote.status == "open")
+    )
     ids = {i for i in (f.prepared_by, f.approved_by, f.filed_by) if i}
     names: dict[int, str] = {}
     if ids:
@@ -111,6 +118,7 @@ async def _out(session: AsyncSession, f: Filing, client: Client | None = None) -
         filed_by=names.get(f.filed_by or 0),
         updated_at=f.updated_at,
         currency=get_pack(c.country or "IN").currency,
+        open_notes=open_notes or 0,
         disclaimer=vat201.DISCLAIMER if f.form == "VAT201" else DISCLAIMER,
     )
 
@@ -580,6 +588,16 @@ async def approve(filing_id: int, principal: Manager, session: Session) -> Filin
     has only one active member."""
     f = await _filing(session, principal, filing_id)
     _require(f, "prepared")
+    open_notes = await session.scalar(
+        select(func.count())
+        .select_from(FilingNote)
+        .where(FilingNote.filing_id == f.id, FilingNote.status == "open")
+    )
+    if open_notes:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"{open_notes} review point(s) are still open: clear them before approving.",
+        )
     if f.prepared_by == principal.user.id:
         members = await session.scalar(
             select(func.count())
@@ -863,3 +881,181 @@ async def gsp_file(filing_id: int, body: FileIn, principal: Manager, session: Se
     await session.commit()
     await session.refresh(f)
     return await _out(session, f, c)
+
+
+# ---------- Review notes and the working paper (ADR 0042) ----------
+
+
+class NoteIn(BaseModel):
+    text: str = Field(min_length=3, max_length=2000)
+
+
+class ClearIn(BaseModel):
+    response: str = Field(default="", max_length=2000)
+
+
+class NoteOut(BaseModel):
+    id: int
+    text: str
+    status: str
+    author: str | None
+    response: str | None
+    cleared_by: str | None
+    created_at: datetime | None
+    cleared_at: datetime | None
+
+
+async def _notes(session: AsyncSession, filing_id: int) -> list[NoteOut]:
+    rows = (
+        await session.execute(
+            select(FilingNote).where(FilingNote.filing_id == filing_id).order_by(FilingNote.id)
+        )
+    ).scalars()
+    notes = list(rows)
+    ids = {i for n in notes for i in (n.author_id, n.cleared_by) if i}
+    names: dict[int, str] = {}
+    if ids:
+        res = await session.execute(select(User.id, User.full_name).where(User.id.in_(ids)))
+        names = {i: nm for i, nm in res.all()}
+    return [
+        NoteOut(
+            id=n.id,
+            text=n.text,
+            status=n.status,
+            author=names.get(n.author_id or 0),
+            response=n.response,
+            cleared_by=names.get(n.cleared_by or 0),
+            created_at=n.created_at,
+            cleared_at=n.cleared_at,
+        )
+        for n in notes
+    ]
+
+
+@router.get("/{filing_id}/notes", response_model=list[NoteOut])
+async def list_notes(filing_id: int, principal: CurrentUser, session: Session) -> list[NoteOut]:
+    f = await _filing(session, principal, filing_id)
+    return await _notes(session, f.id)
+
+
+@router.post("/{filing_id}/notes", response_model=NoteOut, status_code=status.HTTP_201_CREATED)
+async def add_note(
+    filing_id: int, body: NoteIn, principal: CurrentUser, session: Session
+) -> NoteOut:
+    """Raise a review point. While any is open the return cannot be approved."""
+    f = await _filing(session, principal, filing_id)
+    _require(f, "prepared")
+    n = FilingNote(
+        org_id=principal.org.id, filing_id=f.id, author_id=principal.user.id, text=body.text
+    )
+    session.add(n)
+    await session.flush()
+    c = await get_client(session, principal, f.client_id)
+    add_activity(
+        session,
+        org_id=principal.org.id,
+        user_id=principal.user.id,
+        client_id=c.id,
+        kind="filing.note",
+        summary=f"Raised a review point on {_label(f, c)}",
+        details={"filing_id": f.id, "note_id": n.id},
+    )
+    await session.commit()
+    return next(x for x in await _notes(session, f.id) if x.id == n.id)
+
+
+@router.post("/{filing_id}/notes/{note_id}/clear", response_model=NoteOut)
+async def clear_note(
+    filing_id: int, note_id: int, body: ClearIn, principal: CurrentUser, session: Session
+) -> NoteOut:
+    """Answer and clear a review point: the preparer, the note's author or a manager."""
+    f = await _filing(session, principal, filing_id)
+    n = await session.get(FilingNote, note_id)
+    if n is None or n.filing_id != f.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such review point.")
+    if n.status == "cleared":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Already cleared.")
+    allowed = principal.user.id in (f.prepared_by, n.author_id) or principal.at_least("manager")
+    if not allowed:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Only the preparer, the reviewer who raised it or a manager can clear it.",
+        )
+    n.status, n.response = "cleared", body.response.strip() or None
+    n.cleared_by, n.cleared_at = principal.user.id, datetime.now(UTC)
+    c = await get_client(session, principal, f.client_id)
+    add_activity(
+        session,
+        org_id=principal.org.id,
+        user_id=principal.user.id,
+        client_id=c.id,
+        kind="filing.note_cleared",
+        summary=f"Cleared a review point on {_label(f, c)}",
+        details={"filing_id": f.id, "note_id": n.id},
+    )
+    await session.commit()
+    return next(x for x in await _notes(session, f.id) if x.id == n.id)
+
+
+def _ts(v: datetime | date | None) -> str | None:
+    if v is None:
+        return None
+    return v.strftime("%d %b %Y %H:%M") if isinstance(v, datetime) else v.strftime("%d %b %Y")
+
+
+@router.get("/{filing_id}/workpaper", response_class=HTMLResponse)
+async def working_paper(filing_id: int, principal: CurrentUser, session: Session) -> HTMLResponse:
+    """A printable working paper: figures, checks, review points, sign-off, audit trail
+    and the SHA-256 of the return JSON. Print it, or save it as PDF from the browser."""
+    f = await _filing(session, principal, filing_id)
+    c = await get_client(session, principal, f.client_id)
+    out = await _out(session, f, c)
+    acts = (
+        await session.execute(
+            select(Activity, User.full_name)
+            .outerjoin(User, User.id == Activity.user_id)
+            .where(Activity.client_id == c.id, Activity.kind.like("filing.%"))
+            .order_by(Activity.id)
+        )
+    ).all()
+    trail = [
+        {"created_at": _ts(a.created_at), "user": name or "-", "summary": a.summary}
+        for a, name in acts
+        if (a.details or {}).get("filing_id") == f.id
+    ]
+    prepared_at = next(
+        (t["created_at"] for t in reversed(trail) if "Prepared" in (t["summary"] or "")), None
+    )
+    pack = get_pack(c.country or "IN")
+    data = out.model_dump()
+    data.update(
+        approved_at=_ts(out.approved_at),
+        filed_on=_ts(out.filed_on),
+        prepared_at=prepared_at,
+        tax_id_label=pack.tax_id,
+        reference_label="Reference" if f.form == "VAT201" else "ARN",
+        payload_sha256=workpaper.payload_hash(f.payload or {}),
+    )
+    notes = [
+        {**n.model_dump(), "created_at": _ts(n.created_at), "cleared_at": _ts(n.cleared_at)}
+        for n in await _notes(session, f.id)
+    ]
+    html = workpaper.render(
+        firm=principal.org.name,
+        filing=data,
+        notes=notes,
+        trail=trail,
+        generated_by=principal.user.full_name,
+        generated_at=datetime.now(UTC),
+    )
+    add_activity(
+        session,
+        org_id=principal.org.id,
+        user_id=principal.user.id,
+        client_id=c.id,
+        kind="filing.workpaper",
+        summary=f"Opened the working paper for {_label(f, c)}",
+        details={"filing_id": f.id},
+    )
+    await session.commit()
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
