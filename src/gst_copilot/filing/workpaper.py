@@ -16,6 +16,7 @@ FORM_TITLES = {
     "GSTR1": "GSTR-1: details of outward supplies",
     "GSTR3B": "GSTR-3B: summary return and payment of tax",
     "VAT201": "VAT 201: UAE VAT return",
+    "TDS140": "Form 140: quarterly TDS statement, payments to residents other than salary",
 }
 HEADS = ("igst", "cgst", "sgst", "cess")
 
@@ -103,6 +104,27 @@ def _figures(form: str, s: dict[str, Any]) -> str:
              ["Late return penalty (estimate)", s.get("late_return_penalty")],
              ["Late payment penalty (estimate)", s.get("late_payment_penalty")],
              ["Total to pay", s.get("total_payable")]],
+        )  # fmt: skip
+    if form == "TDS140":
+        nat = s.get("by_nature", {})
+        exc = s.get("exceptions", [])
+        return (
+            f"<p>Financial year {_e(s.get('financial_year'))}, {_e(s.get('quarter'))}: "
+            f"{_e(s.get('rows'))} payments to {_e(s.get('deductees'))} deductees.</p>"
+            + _table(["Nature of payment (old section)", "Rows", "Amount paid", "TDS deducted", "TDS expected"],
+                     [[f"{v['label']} ({v['old_section']})", v["rows"], v["amount"], v["tds"], v["expected"]]
+                      for v in nat.values()])
+            + "<h3>Exceptions</h3>"
+            + (_table(["Line", "Deductee", "Issue", "Amount", "Interest"],
+                      [[e["line"], e["deductee"], e["issue"], e["amount"], e["interest"]] for e in exc],
+                      numeric_from=3) if exc else "<p>None.</p>")
+            + _table(["Liability", "Rs"],
+                     [["Short deduction", s.get("short_deduction")],
+                      ["Interest on short deduction (1% a month)", s.get("interest_short_deduction")],
+                      ["Deducted but not deposited", s.get("not_deposited")],
+                      ["Interest on late deposit (1.5% a month)", s.get("interest_late_deposit")],
+                      ["Late statement fee", s.get("late_fee")],
+                      ["Total to pay", s.get("total_payable")]])
         )  # fmt: skip
     return f"<pre>{_e(json.dumps(s, indent=2))}</pre>"
 

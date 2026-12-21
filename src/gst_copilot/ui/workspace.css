@@ -235,3 +235,4 @@
 .ws-note-open { background: #fff7ed; border-color: #fdba74 !important; }
 .ws-note-cleared { background: #f6faf4; }
 .ws-note-reply { margin-top: 4px; padding-left: 10px; border-left: 3px solid #9cc48f; }
+#cf-tan-group[hidden] { display: none; }

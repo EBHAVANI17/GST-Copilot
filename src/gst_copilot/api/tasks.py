@@ -262,7 +262,9 @@ async def generate_tasks(
     created = skipped = 0
     for c in clients:
         country = c.country or "IN"
-        items = due_items(country, body.year, body.month, c.filing_frequency, c.state_code)
+        items = due_items(
+            country, body.year, body.month, c.filing_frequency, c.state_code, tds=bool(c.tan)
+        )
         if body.include_annual and country == "IN":
             items.append(annual_item(body.year - 1 if body.month >= 4 else body.year - 2))
         for item in items:

@@ -43,7 +43,7 @@ class Pack:
 
 PACKS: dict[str, Pack] = {
     "IN": Pack("IN", "India", "GST", "GSTIN", "29ABCCE1234F1ZY", "INR",
-               ("GSTR1", "GSTR3B"), gstin_is_valid),
+               ("GSTR1", "GSTR3B", "TDS140"), gstin_is_valid),
     "AE": Pack("AE", "United Arab Emirates", "VAT", "TRN", "100123456700003", "AED",
                ("VAT201",), lambda v: bool(TRN_RE.match(v))),
 }  # fmt: skip
@@ -91,10 +91,37 @@ def uae_vat_item(year: int, month: int, frequency: str) -> DueItem | None:
     )
 
 
+def tds_items(year: int, month: int) -> list[DueItem]:
+    """TDS deposit by the 7th of the next month (30 April for March), and the quarterly
+    statement (Form 140) after a quarter's last month: 31 Jul, 31 Oct, 31 Jan, 31 May."""
+    label = date(year, month, 1).strftime("%b %Y")
+    period = f"{year}-{month:02d}"
+    if month == 3:
+        deposit = date(year, 4, 30)
+    else:
+        deposit = date(year + 1, 1, 7) if month == 12 else date(year, month + 1, 7)
+    items = [DueItem("tds_deposit", period, f"TDS deposit for {label}", deposit)]
+    stmt_due = {6: date(year, 7, 31), 9: date(year, 10, 31), 12: date(year + 1, 1, 31),
+                3: date(year, 5, 31)}.get(month)  # fmt: skip
+    if stmt_due:
+        q = ((month - 4) % 12) // 3 + 1
+        fy = year if month >= 4 else year - 1
+        items.append(
+            DueItem("tds", period, f"TDS statement (Form 140) Q{q} FY{fy}-{(fy + 1) % 100:02d}",
+                    stmt_due)
+        )  # fmt: skip
+    return items
+
+
 def due_items(
-    country: str, year: int, month: int, frequency: str, region: str | None
+    country: str,
+    year: int,
+    month: int,
+    frequency: str,
+    region: str | None,
+    tds: bool = False,
 ) -> list[DueItem]:
     if country == "AE":
         item = uae_vat_item(year, month, frequency)
         return [item] if item else []
-    return monthly_items(year, month, frequency, region)
+    return monthly_items(year, month, frequency, region) + (tds_items(year, month) if tds else [])

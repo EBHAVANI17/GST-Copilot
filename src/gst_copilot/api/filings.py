@@ -35,6 +35,7 @@ from gst_copilot.returns import gstr3b as g3b
 from gst_copilot.returns.outward import compile_outward
 from gst_copilot.returns.portal_json import ASSUMPTIONS, build_gstr1, gstr1_totals
 from gst_copilot.returns.sales import SalesLine, parse_sales
+from gst_copilot.tds import statement as tds_statement
 from gst_copilot.workspace.access import visible_clients
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CurrentUser, Manager, Principal
@@ -99,7 +100,7 @@ async def _out(session: AsyncSession, f: Filing, client: Client | None = None) -
         id=f.id,
         client_id=c.id,
         client_name=c.name,
-        gstin=c.gstin,
+        gstin=(c.tan or c.gstin) if f.form == "TDS140" else c.gstin,
         form=f.form,
         period=f.period,
         status=f.status,
@@ -119,7 +120,7 @@ async def _out(session: AsyncSession, f: Filing, client: Client | None = None) -
         updated_at=f.updated_at,
         currency=get_pack(c.country or "IN").currency,
         open_notes=open_notes or 0,
-        disclaimer=vat201.DISCLAIMER if f.form == "VAT201" else DISCLAIMER,
+        disclaimer=FORM_DISCLAIMERS.get(f.form, DISCLAIMER),
     )
 
 
@@ -139,9 +140,19 @@ def _require(f: Filing, *states: str) -> None:
         )
 
 
-FORM_NAMES = {"GSTR1": "GSTR-1", "GSTR3B": "GSTR-3B", "VAT201": "VAT 201"}
-TASK_KINDS = {"GSTR1": "gstr1", "GSTR3B": "gstr3b", "VAT201": "vat201"}
-FORM_ASSUMPTIONS = {"GSTR3B": g3b.ASSUMPTIONS, "VAT201": vat201.ASSUMPTIONS}
+FORM_NAMES = {
+    "GSTR1": "GSTR-1",
+    "GSTR3B": "GSTR-3B",
+    "VAT201": "VAT 201",
+    "TDS140": "TDS Form 140",
+}
+TASK_KINDS = {"GSTR1": "gstr1", "GSTR3B": "gstr3b", "VAT201": "vat201", "TDS140": "tds"}
+FORM_ASSUMPTIONS = {
+    "GSTR3B": g3b.ASSUMPTIONS,
+    "VAT201": vat201.ASSUMPTIONS,
+    "TDS140": tds_statement.ASSUMPTIONS,
+}
+FORM_DISCLAIMERS = {"VAT201": vat201.DISCLAIMER, "TDS140": tds_statement.DISCLAIMER}
 
 
 def _needs(c: Client, form: str) -> None:
@@ -538,6 +549,55 @@ async def prepare_vat201(
     )
 
 
+@router.post("/tds140", response_model=FilingOut, status_code=status.HTTP_201_CREATED)
+async def prepare_tds140(
+    principal: CurrentUser,
+    session: Session,
+    deductee_register: Annotated[UploadFile, File(description="Payments and TDS, CSV")],
+    client_id: Annotated[int, Form()],
+    period: Annotated[
+        str, Form(pattern=r"^\d{4}-(03|06|09|12)$", description="Quarter's last month, YYYY-MM")
+    ],
+    file_on: Annotated[date | None, Form(description="Planned filing date")] = None,
+) -> FilingOut:
+    """Quarterly TDS statement on non-salary payments to residents (Form 140, formerly
+    26Q): checks every payment's rate and PAN, interest on short deduction and late
+    deposit, and the late statement fee."""
+    c = await get_client(session, principal, client_id)
+    _needs(c, "TDS140")
+    if not c.tan:
+        raise HTTPException(422, f"Add {c.name}'s TAN first (Clients, edit the client).")
+    if int(period[:4]) * 100 + int(period[5:]) < 202606:
+        raise HTTPException(
+            422, "Form 140 starts with the April-June 2026 quarter; earlier quarters use Form 26Q."
+        )
+    text, name = await _read_text(deductee_register)
+    try:
+        rows = tds_statement.parse_register(text, name)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    if not rows:
+        raise HTTPException(422, f"{name}: no rows.")
+    if len(rows) > MAX_ROWS:
+        raise HTTPException(413, f"{name}: over {MAX_ROWS} rows.")
+    st = tds_statement.compute(period, rows, file_on or date.today())
+    summary = {**st.summary(), "task_period": period, "currency": "INR"}
+    existing = await _existing(session, c, "TDS140", period)
+    return await _save_draft(
+        session,
+        principal,
+        c,
+        existing,
+        form="TDS140",
+        period=period,
+        payload=tds_statement.build_json(st, c.tan, c.name, rows),
+        summary=summary,
+        warnings=st.warnings,
+        note=f"from {len(rows)} payments, TDS Rs {summary['total_tds']}, "
+        f"{len(st.exceptions)} exception(s)",
+    )
+
+
 @router.get("", response_model=list[FilingOut])
 async def list_filings(
     principal: CurrentUser,
@@ -574,7 +634,7 @@ async def download_json(filing_id: int, principal: CurrentUser, session: Session
 
     f = await _filing(session, principal, filing_id)
     p = f.payload
-    tax_id = p.get("gstin") or p.get("trn")
+    tax_id = p.get("gstin") or p.get("trn") or p.get("tan")
     return Response(
         json.dumps(p, separators=(",", ":")),
         media_type="application/json",
@@ -732,7 +792,8 @@ def _gsp(f: Filing) -> Gsp:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             f"{FORM_NAMES.get(f.form, f.form)} is submitted on the tax authority's portal "
-            "(EmaraTax for UAE VAT). Submit it there and record the reference here.",
+            "(EmaraTax for UAE VAT; the TIN facilitation centre or e-filing portal for TDS). "
+            "Submit it there and record the reference here.",
         )
     try:
         gsp = get_gsp()
@@ -1032,8 +1093,8 @@ async def working_paper(filing_id: int, principal: CurrentUser, session: Session
         approved_at=_ts(out.approved_at),
         filed_on=_ts(out.filed_on),
         prepared_at=prepared_at,
-        tax_id_label=pack.tax_id,
-        reference_label="Reference" if f.form == "VAT201" else "ARN",
+        tax_id_label="TAN" if f.form == "TDS140" else pack.tax_id,
+        reference_label={"VAT201": "Reference", "TDS140": "Token no."}.get(f.form, "ARN"),
         payload_sha256=workpaper.payload_hash(f.payload or {}),
     )
     notes = [

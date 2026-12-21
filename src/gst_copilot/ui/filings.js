@@ -6,12 +6,13 @@
   const W = () => window.gstcWs;
   const STATUS = { prepared: 'Awaiting approval', approved: 'Approved', uploaded: 'Uploaded to GSTN', filed: 'Filed' };
   const BADGE = { prepared: 'badge-amber', approved: 'badge-indigo', uploaded: 'badge-indigo', filed: 'badge-green' };
-  const FORMS = { GSTR1: 'GSTR-1', GSTR3B: 'GSTR-3B', VAT201: 'VAT 201' };
+  const FORMS = { GSTR1: 'GSTR-1', GSTR3B: 'GSTR-3B', VAT201: 'VAT 201', TDS140: 'TDS Form 140' };
   const HEADS = ['igst', 'cgst', 'sgst', 'cess'];
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   let gsp = null;
 
   const monthLabel = (p) => { const [y, m] = p.split('-'); return `${MONTHS[Number(m) - 1]} ${y}`; };
+  const periodLabel = (f) => (f.form === 'TDS140' && f.summary && f.summary.quarter ? `${f.summary.quarter} FY${f.summary.financial_year}` : monthLabel(f.period));
   const rupees = (v) => 'Rs ' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const aed = (v) => 'AED ' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const money = (v, cur) => (cur === 'AED' ? aed(v) : rupees(v));
@@ -41,7 +42,7 @@
         <tr data-filing="${f.id}" class="ws-clickable">
           <td class="font-bold" style="white-space:nowrap">${FORMS[f.form] || h(f.form)}</td>
           <td>${h(f.client_name)}<div class="muted">${h(f.gstin)}</div></td>
-          <td>${monthLabel(f.period)}</td>
+          <td>${periodLabel(f)}</td>
           <td class="num">${money(f.summary.total_tax, f.currency)}</td>
           <td>${h(f.prepared_by || '-')}</td>
           <td>${statusBadge(f)}</td>
@@ -137,6 +138,101 @@
         openFiling(f.id);
       } catch (err) { W().toast(err.message, 'error'); } finally { btn.disabled = false; }
     });
+  }
+
+  // ------------------------------------------------------------ TDS Form 140
+
+  function quarterOptions() {
+    const out = [];
+    const now = new Date();
+    for (let y = 2026; y <= now.getFullYear() + 1; y += 1) {
+      for (const m of [3, 6, 9, 12]) {
+        const end = new Date(y, m, 0);
+        if (y * 100 + m < 202606 || end > new Date(now.getFullYear(), now.getMonth() + 3, 0)) continue;
+        const fy = m >= 4 ? y : y - 1;
+        const q = ((m - 4 + 12) % 12) / 3 + 1;
+        out.push({ value: `${y}-${String(m).padStart(2, '0')}`, label: `Q${q} FY${fy}-${String((fy + 1) % 100).padStart(2, '0')} (${MONTHS[m - 3]}-${MONTHS[m - 1]} ${y})`, end });
+      }
+    }
+    const done = out.filter((o) => o.end < now);
+    const pick = (done.length ? done[done.length - 1] : out[0] || {}).value;
+    return out.reverse().map((o) => `<option value="${o.value}" ${o.value === pick ? 'selected' : ''}>${o.label}</option>`).join('');
+  }
+
+  function openNewTds() {
+    const { h } = W();
+    const list = clientsIn('IN').filter((c) => c.tan);
+    if (!list.length) { W().toast('Add the client\'s TAN first: Clients, open the client, TAN.', 'error'); return; }
+    openDrawer('Prepare TDS statement (Form 140)', 'FILING', `
+      <form id="ft-form" class="ws-form">
+        <div class="form-group"><label for="ft-client">Deductor</label>
+          <select id="ft-client" class="select-input" required>${list.map((c) => `<option value="${c.id}">${h(c.name)} (TAN ${h(c.tan)})</option>`).join('')}</select></div>
+        <div class="ws-grid-2">
+          <div class="form-group"><label for="ft-period">Quarter</label>
+            <select id="ft-period" class="select-input" required>${quarterOptions()}</select></div>
+          <div class="form-group"><label for="ft-file-on">Filing date</label>
+            <input type="date" id="ft-file-on" class="text-input" required value="${new Date().toISOString().slice(0, 10)}"></div>
+        </div>
+        <div class="form-group"><label for="ft-file">Deductee register (CSV)</label>
+          <input type="file" id="ft-file" accept=".csv,text/csv" required>
+          <div class="muted">Columns: deductee_pan, deductee_name, nature (CONTRACT, PROF_FEES, TECH_FEES, RENT_BUILDING, RENT_PLANT, COMMISSION, INTEREST, PURCHASE_GOODS), payment_date, amount, tds_deducted, deduction_date, deposit_date, challan_no. Salary TDS (Form 138) is not covered.</div></div>
+        <div class="ws-actions">
+          <button type="submit" class="btn btn-primary" id="ft-submit">Check and prepare</button>
+          <button type="button" class="btn btn-outline" id="ft-sample">Use the sample register</button>
+        </div>
+      </form>`);
+    document.getElementById('ft-sample').addEventListener('click', async () => {
+      try {
+        await attachSample('ft-file', '/ui/samples/tds_deductee_register.csv', 'tds_deductee_register.csv');
+        const sel = document.getElementById('ft-period');
+        if (![...sel.options].some((o) => o.value === '2026-12')) sel.add(new Option('Q3 FY2026-27 (Oct-Dec 2026)', '2026-12'));
+        sel.value = '2026-12';
+        document.getElementById('ft-file-on').value = '2027-01-20';
+        W().toast('Sample deductee register attached (Q3 FY2026-27).');
+      } catch (err) { W().toast(err.message, 'error'); }
+    });
+    document.getElementById('ft-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = (id) => document.getElementById(id).value;
+      const fd = new FormData();
+      fd.append('client_id', v('ft-client'));
+      fd.append('period', v('ft-period'));
+      fd.append('file_on', v('ft-file-on'));
+      fd.append('deductee_register', document.getElementById('ft-file').files[0]);
+      const btn = document.getElementById('ft-submit');
+      btn.disabled = true;
+      try {
+        const f = await W().api('/filings/tds140', { method: 'POST', body: fd });
+        W().toast('TDS statement prepared. A manager can now review and approve it.');
+        await render();
+        openFiling(f.id);
+      } catch (err) { W().toast(err.message, 'error'); } finally { btn.disabled = false; }
+    });
+  }
+
+  function totalsTds(f) {
+    const { h } = W();
+    const s = f.summary;
+    const nat = Object.values(s.by_nature);
+    const ex = s.exceptions;
+    return `
+      <p class="muted">FY ${h(s.financial_year)} ${h(s.quarter)}: ${s.rows} payments to ${s.deductees} deductees. Due ${W().fmtDate(s.due_date)}; filing on ${W().fmtDate(s.filed_on)}.</p>
+      <h4 class="panel-subtitle ws-mt">By nature of payment</h4>
+      <div class="table-wrapper"><table class="data-table ws-tax" id="tds-nature"><thead><tr><th>Nature (old section)</th><th class="num">Rows</th><th class="num">Paid (Rs)</th><th class="num">TDS (Rs)</th><th class="num">Expected (Rs)</th></tr></thead><tbody>
+        ${nat.map((n) => `<tr><td>${h(n.label)} <span class="muted">${h(n.old_section)}</span></td><td class="num">${n.rows}</td><td class="num">${rupees(n.amount).slice(3)}</td><td class="num">${rupees(n.tds).slice(3)}</td><td class="num">${rupees(n.expected).slice(3)}</td></tr>`).join('')}
+      </tbody></table></div>
+      <h4 class="panel-subtitle ws-mt">Exceptions (${ex.length})</h4>
+      ${ex.length ? `<div class="table-wrapper"><table class="data-table ws-tax" id="tds-exceptions"><thead><tr><th>Line</th><th>Deductee</th><th>Issue</th><th class="num">Amount</th><th class="num">Interest</th></tr></thead><tbody>
+        ${ex.map((e) => `<tr><td>${e.line}</td><td>${h(e.deductee)}</td><td>${h(e.issue)}</td><td class="num">${rupees(e.amount).slice(3)}</td><td class="num">${rupees(e.interest).slice(3)}</td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="ws-note">No exceptions: rates, PANs and deposit dates check out.</div>'}
+      <table class="data-table ws-tax ws-mt" id="tds-payable"><tbody>
+        <tr><td>Short deduction</td><td class="num">${rupees(s.short_deduction)}</td></tr>
+        <tr><td>Interest on short deduction (1% a month)</td><td class="num">${rupees(s.interest_short_deduction)}</td></tr>
+        <tr><td>Deducted but not deposited</td><td class="num">${rupees(s.not_deposited)}</td></tr>
+        <tr><td>Interest on late deposit (1.5% a month)</td><td class="num">${rupees(s.interest_late_deposit)}</td></tr>
+        <tr><td>Late statement fee (Rs 200 a day)</td><td class="num">${rupees(s.late_fee)}</td></tr>
+      </tbody></table>
+      <div class="ws-note" id="tds-total"><strong>To pay before filing: ${rupees(s.total_payable)}</strong> (TDS in the statement: ${rupees(s.total_tds)})</div>`;
   }
 
   // ------------------------------------------------------------ UAE VAT 201
@@ -354,7 +450,7 @@
       return f.practice
         ? `<div class="ws-note">Practice run in the GSP sandbox: nothing was sent to GSTN. Reopen to prepare it for real filing.</div>
            ${can('assign_tasks') ? '<button type="button" class="btn btn-outline ws-mt" id="fd-reopen">Reopen</button>' : ''}`
-        : `<div class="ws-note"><strong>Filed.</strong> ${f.form === 'VAT201' ? 'Reference' : 'ARN'} ${h(f.arn)} on ${W().fmtDate(f.filed_on)}${f.filed_by ? ` by ${h(f.filed_by)}` : ''}. The ${FORMS[f.form] || f.form} task for the period is marked done.</div>`;
+        : `<div class="ws-note"><strong>Filed.</strong> ${f.form === 'VAT201' ? 'Reference' : f.form === 'TDS140' ? 'Token' : 'ARN'} ${h(f.arn)} on ${W().fmtDate(f.filed_on)}${f.filed_by ? ` by ${h(f.filed_by)}` : ''}. The ${FORMS[f.form] || f.form} task for the period is marked done.</div>`;
     }
     if (f.status === 'prepared') {
       if (can('assign_tasks') && f.open_notes) {
@@ -381,7 +477,15 @@
         <li>Enter boxes 1 to 11 from the figures above; the portal works out 12 to 14. Compare them.</li>
         <li>Submit, pay the amount due by the due date (GIBAN or e-Dirham), and record the submission reference here.</li>
       </ol>`;
-    const portal = (f.form === 'GSTR3B' ? portal3b : f.form === 'VAT201' ? portalVat : `
+    const portalTds = `
+      <h4 class="panel-subtitle ws-mt">File the statement</h4>
+      <ol class="ws-steps">
+        <li>Pay any short deduction, interest and fee shown above by challan first.</li>
+        <li>Prepare Form 140 in the return preparation utility from the deductee rows (Download JSON above lists them with challans), validate it with the file validation utility.</li>
+        <li>Upload it on the e-filing portal or at a TIN facilitation centre, and record the token number here.</li>
+        <li>Issue TDS certificates to deductees once the statement is processed.</li>
+      </ol>`;
+    const portal = (f.form === 'GSTR3B' ? portal3b : f.form === 'VAT201' ? portalVat : f.form === 'TDS140' ? portalTds : `
       <h4 class="panel-subtitle ws-mt">File on the GST portal</h4>
       <ol class="ws-steps">
         <li>Download the JSON (button above).</li>
@@ -391,13 +495,13 @@
       </ol>`) + `
       <form id="fd-record" class="ws-form">
         <div class="ws-grid-2">
-          <div class="form-group"><label for="fd-arn">${f.form === 'VAT201' ? 'Submission reference' : 'ARN'}</label><input id="fd-arn" class="text-input ws-mono" maxlength="40" required placeholder="AA291226012345X"></div>
+          <div class="form-group"><label for="fd-arn">${f.form === 'VAT201' ? 'Submission reference' : f.form === 'TDS140' ? 'Token number' : 'ARN'}</label><input id="fd-arn" class="text-input ws-mono" maxlength="40" required placeholder="AA291226012345X"></div>
           <div class="form-group"><label for="fd-filed-on">Filed on</label><input type="date" id="fd-filed-on" class="text-input" required value="${new Date().toISOString().slice(0, 10)}"></div>
         </div>
         <button type="submit" class="btn btn-secondary">Record as filed</button>
       </form>`;
     let viaGsp = '';
-    if (gsp && gsp.available && f.form !== 'VAT201') {
+    if (gsp && gsp.available && (f.form === 'GSTR1' || f.form === 'GSTR3B')) {
       const tag = gsp.live ? '' : ' <span class="badge badge-gray">Sandbox</span>';
       const errs = f.gsp_errors.length
         ? `<div class="ws-warn"><strong>GSTN reported errors; fix the register and prepare again:</strong>${f.gsp_errors.map((e) => `<div>${h(e)}</div>`).join('')}</div>` : '';
@@ -433,16 +537,16 @@
   async function openFiling(id) {
     const { api, h, fmtDate, can } = W();
     const f = await api(`/filings/${id}`);
-    openDrawer(`${FORMS[f.form] || f.form} ${monthLabel(f.period)}`, 'FILING', `
+    openDrawer(`${FORMS[f.form] || f.form} ${periodLabel(f)}`, 'FILING', `
       <dl class="ws-dl">
         <dt>Client</dt><dd>${h(f.client_name)}</dd>
-        <dt>${f.currency === 'AED' ? 'TRN' : 'GSTIN'}</dt><dd class="ws-mono">${h(f.gstin)}</dd>
+        <dt>${f.form === 'TDS140' ? 'TAN' : f.currency === 'AED' ? 'TRN' : 'GSTIN'}</dt><dd class="ws-mono">${h(f.gstin)}</dd>
         <dt>Status</dt><dd>${statusBadge(f)}</dd>
         <dt>Prepared by</dt><dd>${h(f.prepared_by || '-')}</dd>
         <dt>Approved by</dt><dd>${f.approved_by ? `${h(f.approved_by)} <span class="muted">${fmtDate(f.approved_at)}</span>` : '-'}</dd>
         ${f.arn ? `<dt>ARN</dt><dd class="ws-mono">${h(f.arn)}</dd>` : ''}
       </dl>
-      ${f.form === 'GSTR3B' ? totals3b(f) : f.form === 'VAT201' ? totalsVat(f) : totals(f)}
+      ${f.form === 'GSTR3B' ? totals3b(f) : f.form === 'VAT201' ? totalsVat(f) : f.form === 'TDS140' ? totalsTds(f) : totals(f)}
       ${f.warnings.length ? `<div class="ws-warn"><strong>${f.status === 'prepared' ? 'Check before approving' : 'Warnings from the register checks'}:</strong>${f.warnings.map((w) => `<div>${h(w)}</div>`).join('')}</div>` : '<div class="ws-note">No warnings from the register checks.</div>'}
       <div class="ws-actions ws-mt">
         <a class="btn btn-secondary" id="fd-json" href="/filings/${f.id}/json" download>Download ${FORMS[f.form] || f.form} JSON</a>
@@ -521,6 +625,8 @@
     const btn = document.getElementById('btn-new-filing');
     if (!btn) return;
     btn.addEventListener('click', openNew);
+    const btnTds = document.getElementById('btn-new-tds');
+    if (btnTds) btnTds.addEventListener('click', openNewTds);
     const btnVat = document.getElementById('btn-new-vat');
     if (btnVat) btnVat.addEventListener('click', openNewVat);
     const btn3b = document.getElementById('btn-new-3b');

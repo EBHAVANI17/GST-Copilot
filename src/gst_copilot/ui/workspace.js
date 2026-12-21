@@ -584,6 +584,7 @@
     }
     await Promise.all([loadUsers(), loadClientOptions()]);
     goto('tab-dashboard');
+    document.body.dataset.wsReady = '1'; // the workspace has loaded: browser tests wait for this
     if (user.must_change_password) openPasswordDrawer(true);
   }
 
@@ -894,6 +895,8 @@
             <option value="IN" ${c && c.country === 'AE' ? '' : 'selected'}>India (GST)</option>
             <option value="AE" ${c && c.country === 'AE' ? 'selected' : ''}>United Arab Emirates (VAT)</option></select></div>
           <div class="form-group"><label for="cf-gstin" id="cf-gstin-label">${c && c.country === 'AE' ? 'TRN' : 'GSTIN'}</label><input id="cf-gstin" class="text-input" required maxlength="20" value="${h(c ? c.gstin : '')}" ${c ? 'disabled' : ''} placeholder="${c && c.country === 'AE' ? '100123456700003' : '29ABCCE1234F1ZY'}"></div>
+          <div class="form-group" id="cf-tan-group" ${c && c.country === 'AE' ? 'hidden' : ''}><label for="cf-tan">TAN (if the client deducts TDS)</label><input id="cf-tan" class="text-input" maxlength="12" placeholder="BLRA12345B" value="${h(c ? c.tan || '' : '')}" ${dis}></div>
+          ${c && c.pan ? `<div class="form-group"><label>PAN (from the GSTIN)</label><input class="text-input" value="${h(c.pan)}" disabled></div>` : ''}
           <div class="form-group"><label for="cf-freq">Filing frequency</label><select id="cf-freq" class="select-input" ${dis}>
             <option value="monthly" ${c && c.filing_frequency === 'quarterly' ? '' : 'selected'}>Monthly</option>
             <option value="quarterly" ${c && c.filing_frequency === 'quarterly' ? 'selected' : ''}>Quarterly (QRMP)</option></select></div>
@@ -920,6 +923,7 @@
         name: val('cf-name'),
         trade_name: val('cf-trade') || null,
         filing_frequency: val('cf-freq'),
+        tan: val('cf-tan') || (isNew ? null : ''),
         assigned_to: val('cf-assigned') ? Number(val('cf-assigned')) : null,
       });
     }
@@ -933,6 +937,8 @@
       const ae = e.target.value === 'AE';
       document.getElementById('cf-gstin-label').textContent = ae ? 'TRN' : 'GSTIN';
       document.getElementById('cf-gstin').placeholder = ae ? '100123456700003' : '29ABCCE1234F1ZY';
+      document.getElementById('cf-tan-group').hidden = ae;
+      if (ae) document.getElementById('cf-tan').value = '';
     });
     document.getElementById('client-form').addEventListener('submit', async (e) => {
       e.preventDefault();

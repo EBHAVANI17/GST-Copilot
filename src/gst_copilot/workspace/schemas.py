@@ -70,6 +70,8 @@ class ClientOut(BaseModel):
     gstin: str  # the tax registration number: GSTIN in India, TRN in the UAE
     state_code: str
     country: str
+    pan: str | None = None
+    tan: str | None = None
     filing_frequency: str
     contact_name: str | None
     contact_email: str | None
@@ -88,6 +90,8 @@ class ClientOut(BaseModel):
             trade_name=c.trade_name,
             gstin=c.gstin,
             country=c.country or "IN",
+            pan=c.pan,
+            tan=c.tan,
             state_code=c.state_code,
             filing_frequency=c.filing_frequency,
             contact_name=c.contact_name,
