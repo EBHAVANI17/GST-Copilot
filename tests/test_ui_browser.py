@@ -286,6 +286,23 @@ def test_tds_statement(page: Any) -> None:
     page.wait_for_function("document.getElementById('ft-file').files.length === 1")
     page.click("#ft-submit")
     page.wait_for_selector("#tds-total")
-    assert "25,080.00" in page.inner_text("#tds-total")
+    assert "25,595.00" in page.inner_text("#tds-total")
     assert page.locator("#tds-exceptions tbody tr").count() >= 4
     assert "TAN" in page.inner_text("#drawer-body")
+    # The same drawer prepares a TCS statement (Form 143).
+    page.click("#drawer-close")
+    page.click("#btn-new-tds")
+    page.select_option("#ft-form-kind", "TCS143")
+    page.wait_for_selector("text=Collectee register")
+    page.click("#ft-sample")
+    page.wait_for_function("document.getElementById('ft-file').files.length === 1")
+    page.click("#ft-submit")
+    page.wait_for_selector("#tds-total >> text=22,990.00")
+    assert "5% applies" in page.inner_text("#tds-exceptions")
+    # An admin changes a rate for the firm; the built-in value stays visible.
+    page.click("#drawer-close")
+    page.click("[data-tds-edit=PROF_FEES]")
+    page.fill("#tr-rate", "7.5")
+    page.click("#tr-save")
+    page.wait_for_selector("#tds-rates-table >> text=7.5%")
+    assert page.locator("#tds-rates-table .badge").count() == 1

@@ -236,3 +236,7 @@
 .ws-note-cleared { background: #f6faf4; }
 .ws-note-reply { margin-top: 4px; padding-left: 10px; border-left: 3px solid #9cc48f; }
 #cf-tan-group[hidden] { display: none; }
+/* TDS: the exceptions' first column is a line number; deductee and issue text wrap. */
+#tds-exceptions td:first-child { min-width: 0; width: 36px; }
+#tds-exceptions td:nth-child(2), #tds-exceptions td:nth-child(3) { white-space: normal; min-width: 140px; }
+#tds-rates-table th.num, #tds-rates-table td.num { text-align: right; }

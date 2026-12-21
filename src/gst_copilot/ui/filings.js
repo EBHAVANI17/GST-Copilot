@@ -6,13 +6,31 @@
   const W = () => window.gstcWs;
   const STATUS = { prepared: 'Awaiting approval', approved: 'Approved', uploaded: 'Uploaded to GSTN', filed: 'Filed' };
   const BADGE = { prepared: 'badge-amber', approved: 'badge-indigo', uploaded: 'badge-indigo', filed: 'badge-green' };
-  const FORMS = { GSTR1: 'GSTR-1', GSTR3B: 'GSTR-3B', VAT201: 'VAT 201', TDS140: 'TDS Form 140' };
+  const FORMS = { GSTR1: 'GSTR-1', GSTR3B: 'GSTR-3B', VAT201: 'VAT 201', TDS140: 'TDS Form 140', TDS144: 'TDS Form 144', TCS143: 'TCS Form 143' };
+  const TDS = {
+    TDS140: {
+      title: 'Form 140: TDS, payments to residents (was 26Q)', path: '/filings/tds140', field: 'deductee_register',
+      sample: 'tds_deductee_register.csv', fileOn: '2027-01-20',
+      help: 'Columns: deductee_pan, deductee_name, nature (CONTRACT, PROF_FEES, TECH_FEES, RENT_BUILDING, RENT_PLANT, COMMISSION, INTEREST, PURCHASE_GOODS), payment_date, amount, tds_deducted, deduction_date, deposit_date, challan_no; optional paid_earlier_in_year. Salary TDS (Form 138) is not covered.',
+    },
+    TDS144: {
+      title: 'Form 144: TDS, payments to non-residents (was 27Q)', path: '/filings/tds144', field: 'deductee_register',
+      sample: 'tds144_nonresident_register.csv', fileOn: '2027-01-20',
+      help: 'Columns as for Form 140 with nature NR_INTEREST, NR_ROYALTY, NR_FTS, NR_DIVIDEND, NR_LTCG, NR_STCG_EQUITY or NR_OTHER, plus country, dtaa_rate (treaty %), trc (Y if a tax residency certificate and Form 10F are on file) and foreign_tin.',
+    },
+    TCS143: {
+      title: 'Form 143: TCS, tax collected by a seller (was 27EQ)', path: '/filings/tcs143', field: 'collectee_register',
+      sample: 'tcs_collectee_register.csv', fileOn: '2027-01-14',
+      help: 'Columns: collectee_pan, collectee_name, nature (SCRAP, TIMBER, TENDU, MINERALS, LIQUOR, LEASE_TOLL, MOTOR_VEHICLE, LUXURY_GOODS), receipt_date, amount, tcs_collected, collection_date, deposit_date, challan_no.',
+    },
+  };
+  const isTds = (f) => Object.prototype.hasOwnProperty.call(TDS, f.form);
   const HEADS = ['igst', 'cgst', 'sgst', 'cess'];
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   let gsp = null;
 
   const monthLabel = (p) => { const [y, m] = p.split('-'); return `${MONTHS[Number(m) - 1]} ${y}`; };
-  const periodLabel = (f) => (f.form === 'TDS140' && f.summary && f.summary.quarter ? `${f.summary.quarter} FY${f.summary.financial_year}` : monthLabel(f.period));
+  const periodLabel = (f) => (isTds(f) && f.summary && f.summary.quarter ? `${f.summary.quarter} FY${f.summary.financial_year}` : monthLabel(f.period));
   const rupees = (v) => 'Rs ' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const aed = (v) => 'AED ' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const money = (v, cur) => (cur === 'AED' ? aed(v) : rupees(v));
@@ -47,10 +65,11 @@
           <td>${h(f.prepared_by || '-')}</td>
           <td>${statusBadge(f)}</td>
           <td class="ws-mono">${h(f.arn || '-')}</td>
-        </tr>`).join('') : '<tr><td colspan="7" class="ws-empty">No returns prepared yet. Use "Prepare GSTR-1", "Prepare GSTR-3B" or "Prepare VAT 201" to start one.</td></tr>'}
+        </tr>`).join('') : '<tr><td colspan="7" class="ws-empty">No returns prepared yet. Use the Prepare buttons above to start one.</td></tr>'}
       </tbody>`;
     table.querySelectorAll('[data-filing]').forEach((tr) =>
       tr.addEventListener('click', () => openFiling(Number(tr.dataset.filing)).catch((e) => W().toast(e.message, 'error'))));
+    renderTdsRates().catch((e) => W().toast(e.message, 'error'));
   }
 
   // ------------------------------------------------------------ prepare
@@ -159,13 +178,16 @@
     return out.reverse().map((o) => `<option value="${o.value}" ${o.value === pick ? 'selected' : ''}>${o.label}</option>`).join('');
   }
 
-  function openNewTds() {
+  function openNewTds(form) {
     const { h } = W();
+    const cfg = TDS[form];
     const list = clientsIn('IN').filter((c) => c.tan);
     if (!list.length) { W().toast('Add the client\'s TAN first: Clients, open the client, TAN.', 'error'); return; }
-    openDrawer('Prepare TDS statement (Form 140)', 'FILING', `
+    openDrawer('Prepare TDS / TCS statement', 'FILING', `
       <form id="ft-form" class="ws-form">
-        <div class="form-group"><label for="ft-client">Deductor</label>
+        <div class="form-group"><label for="ft-form-kind">Statement</label>
+          <select id="ft-form-kind" class="select-input">${Object.entries(TDS).map(([k, v]) => `<option value="${k}" ${k === form ? 'selected' : ''}>${h(v.title)}</option>`).join('')}</select></div>
+        <div class="form-group"><label for="ft-client">${form === 'TCS143' ? 'Collector' : 'Deductor'}</label>
           <select id="ft-client" class="select-input" required>${list.map((c) => `<option value="${c.id}">${h(c.name)} (TAN ${h(c.tan)})</option>`).join('')}</select></div>
         <div class="ws-grid-2">
           <div class="form-group"><label for="ft-period">Quarter</label>
@@ -173,22 +195,23 @@
           <div class="form-group"><label for="ft-file-on">Filing date</label>
             <input type="date" id="ft-file-on" class="text-input" required value="${new Date().toISOString().slice(0, 10)}"></div>
         </div>
-        <div class="form-group"><label for="ft-file">Deductee register (CSV)</label>
+        <div class="form-group"><label for="ft-file">${form === 'TCS143' ? 'Collectee' : 'Deductee'} register (CSV)</label>
           <input type="file" id="ft-file" accept=".csv,text/csv" required>
-          <div class="muted">Columns: deductee_pan, deductee_name, nature (CONTRACT, PROF_FEES, TECH_FEES, RENT_BUILDING, RENT_PLANT, COMMISSION, INTEREST, PURCHASE_GOODS), payment_date, amount, tds_deducted, deduction_date, deposit_date, challan_no. Salary TDS (Form 138) is not covered.</div></div>
+          <div class="muted">${h(cfg.help)} Rates and thresholds: the firm's TDS rate table below the returns list.</div></div>
         <div class="ws-actions">
           <button type="submit" class="btn btn-primary" id="ft-submit">Check and prepare</button>
           <button type="button" class="btn btn-outline" id="ft-sample">Use the sample register</button>
         </div>
       </form>`);
+    document.getElementById('ft-form-kind').addEventListener('change', (e) => openNewTds(e.target.value));
     document.getElementById('ft-sample').addEventListener('click', async () => {
       try {
-        await attachSample('ft-file', '/ui/samples/tds_deductee_register.csv', 'tds_deductee_register.csv');
+        await attachSample('ft-file', `/ui/samples/${cfg.sample}`, cfg.sample);
         const sel = document.getElementById('ft-period');
         if (![...sel.options].some((o) => o.value === '2026-12')) sel.add(new Option('Q3 FY2026-27 (Oct-Dec 2026)', '2026-12'));
         sel.value = '2026-12';
-        document.getElementById('ft-file-on').value = '2027-01-20';
-        W().toast('Sample deductee register attached (Q3 FY2026-27).');
+        document.getElementById('ft-file-on').value = cfg.fileOn;
+        W().toast('Sample register attached (Q3 FY2026-27).');
       } catch (err) { W().toast(err.message, 'error'); }
     });
     document.getElementById('ft-form').addEventListener('submit', async (e) => {
@@ -198,12 +221,12 @@
       fd.append('client_id', v('ft-client'));
       fd.append('period', v('ft-period'));
       fd.append('file_on', v('ft-file-on'));
-      fd.append('deductee_register', document.getElementById('ft-file').files[0]);
+      fd.append(cfg.field, document.getElementById('ft-file').files[0]);
       const btn = document.getElementById('ft-submit');
       btn.disabled = true;
       try {
-        const f = await W().api('/filings/tds140', { method: 'POST', body: fd });
-        W().toast('TDS statement prepared. A manager can now review and approve it.');
+        const f = await W().api(cfg.path, { method: 'POST', body: fd });
+        W().toast('Statement prepared. A manager can now review and approve it.');
         await render();
         openFiling(f.id);
       } catch (err) { W().toast(err.message, 'error'); } finally { btn.disabled = false; }
@@ -213,26 +236,84 @@
   function totalsTds(f) {
     const { h } = W();
     const s = f.summary;
+    const tax = s.tax || 'TDS';
+    const party = s.party || 'deductee';
     const nat = Object.values(s.by_nature);
     const ex = s.exceptions;
     return `
-      <p class="muted">FY ${h(s.financial_year)} ${h(s.quarter)}: ${s.rows} payments to ${s.deductees} deductees. Due ${W().fmtDate(s.due_date)}; filing on ${W().fmtDate(s.filed_on)}.</p>
-      <h4 class="panel-subtitle ws-mt">By nature of payment</h4>
-      <div class="table-wrapper"><table class="data-table ws-tax" id="tds-nature"><thead><tr><th>Nature (old section)</th><th class="num">Rows</th><th class="num">Paid (Rs)</th><th class="num">TDS (Rs)</th><th class="num">Expected (Rs)</th></tr></thead><tbody>
-        ${nat.map((n) => `<tr><td>${h(n.label)} <span class="muted">${h(n.old_section)}</span></td><td class="num">${n.rows}</td><td class="num">${rupees(n.amount).slice(3)}</td><td class="num">${rupees(n.tds).slice(3)}</td><td class="num">${rupees(n.expected).slice(3)}</td></tr>`).join('')}
+      <p class="muted">FY ${h(s.financial_year)} ${h(s.quarter)}: ${s.rows} rows for ${s.deductees} ${h(party)}s${s.below_threshold ? `, ${s.below_threshold} below the threshold` : ''}. Due ${W().fmtDate(s.due_date)}; filing on ${W().fmtDate(s.filed_on)}.</p>
+      ${s.rates_overridden && s.rates_overridden.length ? `<div class="ws-note">The firm's own rates or thresholds were used for ${h(s.rates_overridden.join(', '))}.</div>` : ''}
+      <h4 class="panel-subtitle ws-mt">By nature</h4>
+      <div class="table-wrapper"><table class="data-table ws-tax" id="tds-nature"><thead><tr><th>Nature (old section)</th><th class="num">Rate</th><th class="num">Rows</th><th class="num">Amount (Rs)</th><th class="num">${tax} (Rs)</th><th class="num">Expected (Rs)</th></tr></thead><tbody>
+        ${nat.map((n) => `<tr><td>${h(n.label)} <span class="muted">${h(n.old_section)}</span></td><td class="num">${h(n.rate || '')}%</td><td class="num">${n.rows}</td><td class="num">${rupees(n.amount).slice(3)}</td><td class="num">${rupees(n.tds).slice(3)}</td><td class="num">${rupees(n.expected).slice(3)}</td></tr>`).join('')}
       </tbody></table></div>
       <h4 class="panel-subtitle ws-mt">Exceptions (${ex.length})</h4>
-      ${ex.length ? `<div class="table-wrapper"><table class="data-table ws-tax" id="tds-exceptions"><thead><tr><th>Line</th><th>Deductee</th><th>Issue</th><th class="num">Amount</th><th class="num">Interest</th></tr></thead><tbody>
+      ${ex.length ? `<div class="table-wrapper"><table class="data-table ws-tax" id="tds-exceptions"><thead><tr><th>Line</th><th>${party === 'collectee' ? 'Collectee' : 'Deductee'}</th><th>Issue</th><th class="num">Amount</th><th class="num">Interest</th></tr></thead><tbody>
         ${ex.map((e) => `<tr><td>${e.line}</td><td>${h(e.deductee)}</td><td>${h(e.issue)}</td><td class="num">${rupees(e.amount).slice(3)}</td><td class="num">${rupees(e.interest).slice(3)}</td></tr>`).join('')}
-      </tbody></table></div>` : '<div class="ws-note">No exceptions: rates, PANs and deposit dates check out.</div>'}
+      </tbody></table></div>` : '<div class="ws-note">No exceptions: thresholds, rates, PANs and deposit dates check out.</div>'}
       <table class="data-table ws-tax ws-mt" id="tds-payable"><tbody>
-        <tr><td>Short deduction</td><td class="num">${rupees(s.short_deduction)}</td></tr>
-        <tr><td>Interest on short deduction (1% a month)</td><td class="num">${rupees(s.interest_short_deduction)}</td></tr>
-        <tr><td>Deducted but not deposited</td><td class="num">${rupees(s.not_deposited)}</td></tr>
-        <tr><td>Interest on late deposit (1.5% a month)</td><td class="num">${rupees(s.interest_late_deposit)}</td></tr>
+        <tr><td>${tax} short ${party === 'collectee' ? 'collected' : 'deducted'}</td><td class="num">${rupees(s.short_deduction)}</td></tr>
+        <tr><td>Interest on it (${h(s.short_rate || '1')}% a month)</td><td class="num">${rupees(s.interest_short_deduction)}</td></tr>
+        <tr><td>${tax} not deposited</td><td class="num">${rupees(s.not_deposited)}</td></tr>
+        <tr><td>Interest on late deposit (${h(s.late_rate || '1.5')}% a month)</td><td class="num">${rupees(s.interest_late_deposit)}</td></tr>
         <tr><td>Late statement fee (Rs 200 a day)</td><td class="num">${rupees(s.late_fee)}</td></tr>
       </tbody></table>
-      <div class="ws-note" id="tds-total"><strong>To pay before filing: ${rupees(s.total_payable)}</strong> (TDS in the statement: ${rupees(s.total_tds)})</div>`;
+      <div class="ws-note" id="tds-total"><strong>To pay before filing: ${rupees(s.total_payable)}</strong> (${tax} in the statement: ${rupees(s.total_tds)})</div>`;
+  }
+
+  // ------------------------------------------------------------ TDS rate table
+
+  async function renderTdsRates() {
+    const { api, h, can } = W();
+    const box = document.getElementById('tds-rates');
+    if (!box) return;
+    const tables = await api('/tds-rates');
+    const admin = can('manage_team');
+    const kind = document.getElementById('tds-rates-form');
+    const pick = kind.value || 'TDS140';
+    kind.innerHTML = tables.map((t) => `<option value="${t.form}" ${t.form === pick ? 'selected' : ''}>${h(FORMS[t.form] || t.form)} (was ${h(t.replaces)})</option>`).join('');
+    const t = tables.find((x) => x.form === pick) || tables[0];
+    const money0 = (v) => (v == null ? '-' : rupees(v).replace('.00', ''));
+    box.innerHTML = `<table class="data-table" id="tds-rates-table"><thead><tr><th>Nature (old section)</th><th class="num">Rate</th><th class="num">Companies, firms</th><th class="num">Per payment above</th><th class="num">Per year above</th>${admin ? '<th></th>' : ''}</tr></thead><tbody>
+      ${t.natures.map((n) => {
+        const mark = (k) => (n.overridden.includes(k) ? ` <span class="badge badge-amber" title="Built-in: ${h(n.built_in[k] ?? 'none')}">firm</span>` : '');
+        return `<tr><td>${h(n.label)} <span class="muted">${h(n.old_section)}</span></td>
+          <td class="num">${h(n.rate)}%${mark('rate')}</td>
+          <td class="num">${n.rate_company != null ? `${h(n.rate_company)}%` : '-'}${mark('rate_company')}</td>
+          <td class="num">${money0(n.single)}${mark('single')}</td>
+          <td class="num">${money0(n.aggregate)}${n.above_only ? ' (on the excess)' : ''}${mark('aggregate')}</td>
+          ${admin ? `<td><button type="button" class="text-link" data-tds-edit="${n.code}">Change</button>${n.overridden.length ? ` <button type="button" class="text-link" data-tds-reset="${n.code}">Reset</button>` : ''}</td>` : ''}</tr>`;
+      }).join('')}
+    </tbody></table>`;
+    box.querySelectorAll('[data-tds-reset]').forEach((b) => b.addEventListener('click', async () => {
+      try { await api(`/tds-rates/${t.form}/${b.dataset.tdsReset}`, { method: 'DELETE' }); W().toast('Back to the built-in rate.'); renderTdsRates(); } catch (err) { W().toast(err.message, 'error'); }
+    }));
+    box.querySelectorAll('[data-tds-edit]').forEach((b) => b.addEventListener('click', () => {
+      const n = t.natures.find((x) => x.code === b.dataset.tdsEdit);
+      openDrawer(`${n.label} (${FORMS[t.form]})`, 'TDS RATE', `
+        <form id="tr-form" class="ws-form">
+          <p class="muted">Built-in: ${h(n.built_in.rate)}%${n.built_in.rate_company ? `, companies and firms ${h(n.built_in.rate_company)}%` : ''}; per payment ${h(n.built_in.single || 'none')}; per year ${h(n.built_in.aggregate || 'none')}. Your change applies to statements prepared from now on and is kept in the activity log.</p>
+          <div class="ws-grid-2">
+            <div class="form-group"><label for="tr-rate">Rate %</label><input id="tr-rate" class="text-input" required inputmode="decimal" value="${h(n.rate)}"></div>
+            <div class="form-group"><label for="tr-rate-company">Companies and firms %</label><input id="tr-rate-company" class="text-input" inputmode="decimal" value="${h(n.rate_company ?? '')}" ${n.built_in.rate_company == null ? 'disabled' : ''}></div>
+            <div class="form-group"><label for="tr-single">Liable when one payment is above (Rs)</label><input id="tr-single" class="text-input" inputmode="decimal" value="${h(n.single ?? '')}" placeholder="No threshold"></div>
+            <div class="form-group"><label for="tr-aggregate">Liable when the year's total is above (Rs)</label><input id="tr-aggregate" class="text-input" inputmode="decimal" value="${h(n.aggregate ?? '')}" placeholder="No threshold"></div>
+          </div>
+          <div class="ws-actions"><button type="submit" class="btn btn-primary" id="tr-save">Save for the firm</button></div>
+        </form>`);
+      document.getElementById('tr-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const v = (id) => document.getElementById(id).value.trim() || null;
+        try {
+          await api(`/tds-rates/${t.form}/${n.code}`, { method: 'PUT', json: {
+            rate: v('tr-rate'), rate_company: n.built_in.rate_company == null ? null : v('tr-rate-company'),
+            single: v('tr-single'), aggregate: v('tr-aggregate') } });
+          W().toast('Rate saved for the firm.');
+          closeDrawer();
+          renderTdsRates();
+        } catch (err) { W().toast(err.message, 'error'); }
+      });
+    }));
   }
 
   // ------------------------------------------------------------ UAE VAT 201
@@ -450,7 +531,7 @@
       return f.practice
         ? `<div class="ws-note">Practice run in the GSP sandbox: nothing was sent to GSTN. Reopen to prepare it for real filing.</div>
            ${can('assign_tasks') ? '<button type="button" class="btn btn-outline ws-mt" id="fd-reopen">Reopen</button>' : ''}`
-        : `<div class="ws-note"><strong>Filed.</strong> ${f.form === 'VAT201' ? 'Reference' : f.form === 'TDS140' ? 'Token' : 'ARN'} ${h(f.arn)} on ${W().fmtDate(f.filed_on)}${f.filed_by ? ` by ${h(f.filed_by)}` : ''}. The ${FORMS[f.form] || f.form} task for the period is marked done.</div>`;
+        : `<div class="ws-note"><strong>Filed.</strong> ${f.form === 'VAT201' ? 'Reference' : isTds(f) ? 'Token' : 'ARN'} ${h(f.arn)} on ${W().fmtDate(f.filed_on)}${f.filed_by ? ` by ${h(f.filed_by)}` : ''}. The ${FORMS[f.form] || f.form} task for the period is marked done.</div>`;
     }
     if (f.status === 'prepared') {
       if (can('assign_tasks') && f.open_notes) {
@@ -485,7 +566,7 @@
         <li>Upload it on the e-filing portal or at a TIN facilitation centre, and record the token number here.</li>
         <li>Issue TDS certificates to deductees once the statement is processed.</li>
       </ol>`;
-    const portal = (f.form === 'GSTR3B' ? portal3b : f.form === 'VAT201' ? portalVat : f.form === 'TDS140' ? portalTds : `
+    const portal = (f.form === 'GSTR3B' ? portal3b : f.form === 'VAT201' ? portalVat : isTds(f) ? portalTds : `
       <h4 class="panel-subtitle ws-mt">File on the GST portal</h4>
       <ol class="ws-steps">
         <li>Download the JSON (button above).</li>
@@ -495,7 +576,7 @@
       </ol>`) + `
       <form id="fd-record" class="ws-form">
         <div class="ws-grid-2">
-          <div class="form-group"><label for="fd-arn">${f.form === 'VAT201' ? 'Submission reference' : f.form === 'TDS140' ? 'Token number' : 'ARN'}</label><input id="fd-arn" class="text-input ws-mono" maxlength="40" required placeholder="AA291226012345X"></div>
+          <div class="form-group"><label for="fd-arn">${f.form === 'VAT201' ? 'Submission reference' : isTds(f) ? 'Token number' : 'ARN'}</label><input id="fd-arn" class="text-input ws-mono" maxlength="40" required placeholder="AA291226012345X"></div>
           <div class="form-group"><label for="fd-filed-on">Filed on</label><input type="date" id="fd-filed-on" class="text-input" required value="${new Date().toISOString().slice(0, 10)}"></div>
         </div>
         <button type="submit" class="btn btn-secondary">Record as filed</button>
@@ -540,13 +621,13 @@
     openDrawer(`${FORMS[f.form] || f.form} ${periodLabel(f)}`, 'FILING', `
       <dl class="ws-dl">
         <dt>Client</dt><dd>${h(f.client_name)}</dd>
-        <dt>${f.form === 'TDS140' ? 'TAN' : f.currency === 'AED' ? 'TRN' : 'GSTIN'}</dt><dd class="ws-mono">${h(f.gstin)}</dd>
+        <dt>${isTds(f) ? 'TAN' : f.currency === 'AED' ? 'TRN' : 'GSTIN'}</dt><dd class="ws-mono">${h(f.gstin)}</dd>
         <dt>Status</dt><dd>${statusBadge(f)}</dd>
         <dt>Prepared by</dt><dd>${h(f.prepared_by || '-')}</dd>
         <dt>Approved by</dt><dd>${f.approved_by ? `${h(f.approved_by)} <span class="muted">${fmtDate(f.approved_at)}</span>` : '-'}</dd>
         ${f.arn ? `<dt>ARN</dt><dd class="ws-mono">${h(f.arn)}</dd>` : ''}
       </dl>
-      ${f.form === 'GSTR3B' ? totals3b(f) : f.form === 'VAT201' ? totalsVat(f) : f.form === 'TDS140' ? totalsTds(f) : totals(f)}
+      ${f.form === 'GSTR3B' ? totals3b(f) : f.form === 'VAT201' ? totalsVat(f) : isTds(f) ? totalsTds(f) : totals(f)}
       ${f.warnings.length ? `<div class="ws-warn"><strong>${f.status === 'prepared' ? 'Check before approving' : 'Warnings from the register checks'}:</strong>${f.warnings.map((w) => `<div>${h(w)}</div>`).join('')}</div>` : '<div class="ws-note">No warnings from the register checks.</div>'}
       <div class="ws-actions ws-mt">
         <a class="btn btn-secondary" id="fd-json" href="/filings/${f.id}/json" download>Download ${FORMS[f.form] || f.form} JSON</a>
@@ -626,7 +707,9 @@
     if (!btn) return;
     btn.addEventListener('click', openNew);
     const btnTds = document.getElementById('btn-new-tds');
-    if (btnTds) btnTds.addEventListener('click', openNewTds);
+    if (btnTds) btnTds.addEventListener('click', () => openNewTds('TDS140'));
+    const tdsKind = document.getElementById('tds-rates-form');
+    if (tdsKind) tdsKind.addEventListener('change', () => renderTdsRates().catch((e) => W().toast(e.message, 'error')));
     const btnVat = document.getElementById('btn-new-vat');
     if (btnVat) btnVat.addEventListener('click', openNewVat);
     const btn3b = document.getElementById('btn-new-3b');

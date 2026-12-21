@@ -43,7 +43,7 @@ class Pack:
 
 PACKS: dict[str, Pack] = {
     "IN": Pack("IN", "India", "GST", "GSTIN", "29ABCCE1234F1ZY", "INR",
-               ("GSTR1", "GSTR3B", "TDS140"), gstin_is_valid),
+               ("GSTR1", "GSTR3B", "TDS140", "TDS144", "TCS143"), gstin_is_valid),
     "AE": Pack("AE", "United Arab Emirates", "VAT", "TRN", "100123456700003", "AED",
                ("VAT201",), lambda v: bool(TRN_RE.match(v))),
 }  # fmt: skip
