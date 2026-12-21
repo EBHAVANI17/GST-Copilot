@@ -100,7 +100,7 @@ async def _out(session: AsyncSession, f: Filing, client: Client | None = None) -
         id=f.id,
         client_id=c.id,
         client_name=c.name,
-        gstin=(c.tan or c.gstin) if f.form == "TDS140" else c.gstin,
+        gstin=(c.tan or c.gstin) if f.form in tds_statement.SCHEDULES else c.gstin,
         form=f.form,
         period=f.period,
         status=f.status,
@@ -145,14 +145,22 @@ FORM_NAMES = {
     "GSTR3B": "GSTR-3B",
     "VAT201": "VAT 201",
     "TDS140": "TDS Form 140",
+    "TDS144": "TDS Form 144",
+    "TCS143": "TCS Form 143",
 }
-TASK_KINDS = {"GSTR1": "gstr1", "GSTR3B": "gstr3b", "VAT201": "vat201", "TDS140": "tds"}
+TASK_KINDS = {"GSTR1": "gstr1", "GSTR3B": "gstr3b", "VAT201": "vat201", "TDS140": "tds",
+              "TDS144": "tds144", "TCS143": "tcs"}  # fmt: skip
 FORM_ASSUMPTIONS = {
     "GSTR3B": g3b.ASSUMPTIONS,
     "VAT201": vat201.ASSUMPTIONS,
     "TDS140": tds_statement.ASSUMPTIONS,
+    "TDS144": list(tds_statement.FORM144.assumptions),
+    "TCS143": list(tds_statement.FORM143.assumptions),
 }
-FORM_DISCLAIMERS = {"VAT201": vat201.DISCLAIMER, "TDS140": tds_statement.DISCLAIMER}
+FORM_DISCLAIMERS = {
+    "VAT201": vat201.DISCLAIMER,
+    **{f: tds_statement.DISCLAIMER for f in tds_statement.SCHEDULES},
+}
 
 
 def _needs(c: Client, form: str) -> None:
@@ -549,52 +557,107 @@ async def prepare_vat201(
     )
 
 
-@router.post("/tds140", response_model=FilingOut, status_code=status.HTTP_201_CREATED)
-async def prepare_tds140(
+async def _prepare_tds(
     principal: CurrentUser,
-    session: Session,
-    deductee_register: Annotated[UploadFile, File(description="Payments and TDS, CSV")],
-    client_id: Annotated[int, Form()],
-    period: Annotated[
-        str, Form(pattern=r"^\d{4}-(03|06|09|12)$", description="Quarter's last month, YYYY-MM")
-    ],
-    file_on: Annotated[date | None, Form(description="Planned filing date")] = None,
+    session: AsyncSession,
+    form: str,
+    upload: UploadFile,
+    client_id: int,
+    period: str,
+    file_on: date | None,
 ) -> FilingOut:
-    """Quarterly TDS statement on non-salary payments to residents (Form 140, formerly
-    26Q): checks every payment's rate and PAN, interest on short deduction and late
-    deposit, and the late statement fee."""
+    sched = tds_statement.SCHEDULES[form]
     c = await get_client(session, principal, client_id)
-    _needs(c, "TDS140")
+    _needs(c, form)
     if not c.tan:
         raise HTTPException(422, f"Add {c.name}'s TAN first (Clients, edit the client).")
-    if int(period[:4]) * 100 + int(period[5:]) < 202606:
+    if period < sched.first_period:
         raise HTTPException(
-            422, "Form 140 starts with the April-June 2026 quarter; earlier quarters use Form 26Q."
+            422,
+            f"Form {form[3:]} starts with the April-June 2026 quarter; earlier quarters use "
+            f"Form {sched.replaces}.",
         )
-    text, name = await _read_text(deductee_register)
+    text, name = await _read_text(upload)
     try:
-        rows = tds_statement.parse_register(text, name)
+        rows = tds_statement.parse_register(text, name, sched)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
     if not rows:
         raise HTTPException(422, f"{name}: no rows.")
     if len(rows) > MAX_ROWS:
         raise HTTPException(413, f"{name}: over {MAX_ROWS} rows.")
-    st = tds_statement.compute(period, rows, file_on or date.today())
+    overrides = (principal.org.tds_rates or {}).get(form)
+    st = tds_statement.compute(period, rows, file_on or date.today(), sched, overrides)
     summary = {**st.summary(), "task_period": period, "currency": "INR"}
-    existing = await _existing(session, c, "TDS140", period)
+    existing = await _existing(session, c, form, period)
     return await _save_draft(
         session,
         principal,
         c,
         existing,
-        form="TDS140",
+        form=form,
         period=period,
         payload=tds_statement.build_json(st, c.tan, c.name, rows),
         summary=summary,
         warnings=st.warnings,
-        note=f"from {len(rows)} payments, TDS Rs {summary['total_tds']}, "
+        note=f"from {len(rows)} rows, {sched.tax} Rs {summary['total_tds']}, "
         f"{len(st.exceptions)} exception(s)",
+    )
+
+
+QuarterField = Annotated[
+    str, Form(pattern=r"^\d{4}-(03|06|09|12)$", description="Quarter's last month, YYYY-MM")
+]
+FileOn = Annotated[date | None, Form(description="Planned filing date")]
+
+
+@router.post("/tds140", response_model=FilingOut, status_code=status.HTTP_201_CREATED)
+async def prepare_tds140(
+    principal: CurrentUser,
+    session: Session,
+    deductee_register: Annotated[UploadFile, File(description="Payments and TDS, CSV")],
+    client_id: Annotated[int, Form()],
+    period: QuarterField,
+    file_on: FileOn = None,
+) -> FilingOut:
+    """Quarterly TDS statement on non-salary payments to residents (Form 140, formerly
+    26Q): checks every payment's threshold, rate and PAN, interest on short deduction and
+    late deposit, and the late statement fee."""
+    return await _prepare_tds(
+        principal, session, "TDS140", deductee_register, client_id, period, file_on
+    )
+
+
+@router.post("/tds144", response_model=FilingOut, status_code=status.HTTP_201_CREATED)
+async def prepare_tds144(
+    principal: CurrentUser,
+    session: Session,
+    deductee_register: Annotated[UploadFile, File(description="Payments to non-residents, CSV")],
+    client_id: Annotated[int, Form()],
+    period: QuarterField,
+    file_on: FileOn = None,
+) -> FilingOut:
+    """Quarterly TDS statement on payments to non-residents (Form 144, formerly 27Q):
+    rates in force plus cess, or the treaty rate where the payee has a tax residency
+    certificate."""
+    return await _prepare_tds(
+        principal, session, "TDS144", deductee_register, client_id, period, file_on
+    )
+
+
+@router.post("/tcs143", response_model=FilingOut, status_code=status.HTTP_201_CREATED)
+async def prepare_tcs143(
+    principal: CurrentUser,
+    session: Session,
+    collectee_register: Annotated[UploadFile, File(description="Receipts and TCS, CSV")],
+    client_id: Annotated[int, Form()],
+    period: QuarterField,
+    file_on: FileOn = None,
+) -> FilingOut:
+    """Quarterly TCS statement (Form 143, formerly 27EQ): rates by nature of goods, the
+    higher rate without a PAN, interest on short collection and late payment."""
+    return await _prepare_tds(
+        principal, session, "TCS143", collectee_register, client_id, period, file_on
     )
 
 
@@ -1093,8 +1156,10 @@ async def working_paper(filing_id: int, principal: CurrentUser, session: Session
         approved_at=_ts(out.approved_at),
         filed_on=_ts(out.filed_on),
         prepared_at=prepared_at,
-        tax_id_label="TAN" if f.form == "TDS140" else pack.tax_id,
-        reference_label={"VAT201": "Reference", "TDS140": "Token no."}.get(f.form, "ARN"),
+        tax_id_label="TAN" if f.form in tds_statement.SCHEDULES else pack.tax_id,
+        reference_label="Token no."
+        if f.form in tds_statement.SCHEDULES
+        else {"VAT201": "Reference"}.get(f.form, "ARN"),
         payload_sha256=workpaper.payload_hash(f.payload or {}),
     )
     notes = [

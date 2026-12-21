@@ -160,6 +160,9 @@ class Organization(Base):
     # period in days for activity and Ask Law logs; None = the platform default.
     plan: Mapped[str] = mapped_column(String(30), default="standard")
     retention_days: Mapped[int | None] = mapped_column(Integer)
+    # The firm's own TDS/TCS rates and thresholds over the built-in table (ADR 0044):
+    # {"TDS140": {"CONTRACT": {"rate": "1", "single": "30000", ...}}, ...}
+    tds_rates: Mapped[dict[str, dict[str, dict[str, str | None]]] | None] = mapped_column(JSONType)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

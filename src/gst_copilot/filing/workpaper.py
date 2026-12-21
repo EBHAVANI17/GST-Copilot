@@ -17,6 +17,8 @@ FORM_TITLES = {
     "GSTR3B": "GSTR-3B: summary return and payment of tax",
     "VAT201": "VAT 201: UAE VAT return",
     "TDS140": "Form 140: quarterly TDS statement, payments to residents other than salary",
+    "TDS144": "Form 144: quarterly TDS statement, payments to non-residents",
+    "TCS143": "Form 143: quarterly TCS statement, tax collected at source",
 }
 HEADS = ("igst", "cgst", "sgst", "cess")
 
@@ -105,24 +107,31 @@ def _figures(form: str, s: dict[str, Any]) -> str:
              ["Late payment penalty (estimate)", s.get("late_payment_penalty")],
              ["Total to pay", s.get("total_payable")]],
         )  # fmt: skip
-    if form == "TDS140":
+    if form in ("TDS140", "TDS144", "TCS143"):
+        tax = s.get("tax", "TDS")
+        party = s.get("party", "deductee")
         nat = s.get("by_nature", {})
         exc = s.get("exceptions", [])
         return (
             f"<p>Financial year {_e(s.get('financial_year'))}, {_e(s.get('quarter'))}: "
-            f"{_e(s.get('rows'))} payments to {_e(s.get('deductees'))} deductees.</p>"
-            + _table(["Nature of payment (old section)", "Rows", "Amount paid", "TDS deducted", "TDS expected"],
-                     [[f"{v['label']} ({v['old_section']})", v["rows"], v["amount"], v["tds"], v["expected"]]
-                      for v in nat.values()])
+            f"{_e(s.get('rows'))} rows for {_e(s.get('deductees'))} {party}s; "
+            f"{_e(s.get('below_threshold', 0))} below the threshold.</p>"
+            + _table(["Nature (old section)", "Rate %", "Rows", "Amount", f"{tax} actual", f"{tax} expected"],
+                     [[f"{v['label']} ({v['old_section']})", v.get("rate", ""), v["rows"], v["amount"],
+                       v["tds"], v["expected"]] for v in nat.values()], numeric_from=1)
             + "<h3>Exceptions</h3>"
-            + (_table(["Line", "Deductee", "Issue", "Amount", "Interest"],
+            + (_table(["Line", party.capitalize(), "Issue", "Amount", "Interest"],
                       [[e["line"], e["deductee"], e["issue"], e["amount"], e["interest"]] for e in exc],
                       numeric_from=3) if exc else "<p>None.</p>")
+            + (f"<p>The firm's own rates or thresholds were used for: "
+               f"{_e(', '.join(s['rates_overridden']))}.</p>" if s.get("rates_overridden") else "")
             + _table(["Liability", "Rs"],
-                     [["Short deduction", s.get("short_deduction")],
-                      ["Interest on short deduction (1% a month)", s.get("interest_short_deduction")],
-                      ["Deducted but not deposited", s.get("not_deposited")],
-                      ["Interest on late deposit (1.5% a month)", s.get("interest_late_deposit")],
+                     [[f"{tax} short", s.get("short_deduction")],
+                      [f"Interest on {tax} short ({_e(s.get('short_rate', '1'))}% a month)",
+                       s.get("interest_short_deduction")],
+                      [f"{tax} not deposited", s.get("not_deposited")],
+                      [f"Interest on late deposit ({_e(s.get('late_rate', '1.5'))}% a month)",
+                       s.get("interest_late_deposit")],
                       ["Late statement fee", s.get("late_fee")],
                       ["Total to pay", s.get("total_payable")]])
         )  # fmt: skip

@@ -43,14 +43,14 @@ def test_statement_from_sample() -> None:
     rows = st.parse_register(REGISTER)
     s = st.compute("2026-12", rows, date(2027, 1, 20)).summary()
     assert s["financial_year"] == "2026-27" and s["quarter"] == "Q3"
-    assert s["total_tds"] == "51800.00" and s["rows"] == 9
+    assert s["total_tds"] == "52300.00" and s["rows"] == 9
     # Rao & Co, a firm: 10% on 80,000 is 8,000; 4,000 deducted. 3 months (Nov-Jan) at 1%.
     # Ramesh Transport, no PAN: 20% on 1,00,000; 1,000 deducted. 3 months at 1%.
     assert s["short_deduction"] == "23000.00" and s["interest_short_deduction"] == "690.00"
     # Metro rent deposited 20 Dec (due 7 Dec): 2 months at 1.5% on 12,000 = 360.
     # SoftServe not deposited: Dec-Jan, 2 months on 1,000 = 30.
-    assert s["interest_late_deposit"] == "390.00" and s["not_deposited"] == "1000.00"
-    assert s["late_fee"] == "0.00" and s["total_payable"] == "25080.00"
+    assert s["interest_late_deposit"] == "405.00" and s["not_deposited"] == "1500.00"
+    assert s["late_fee"] == "0.00" and s["total_payable"] == "25595.00"
     issues = " | ".join(e["issue"] for e in s["exceptions"])
     assert (
         "PAN missing" in issues and "not deposited" in issues and "Deposited 20 Dec 2026" in issues
@@ -97,7 +97,7 @@ async def test_tds_workflow(client: AsyncClient) -> None:  # noqa: F811
     assert r.status_code == 201, r.text
     f = r.json()
     assert f["form"] == "TDS140" and f["gstin"] == "BLRA12345B"
-    assert f["summary"]["total_payable"] == "25080.00"
+    assert f["summary"]["total_payable"] == "25595.00"
     assert any("Form 140 replaces Form 26Q" in a for a in f["assumptions"])
     j = await client.get(f"/filings/{f['id']}/json", headers=auth(owner))
     assert "TDS140_BLRA12345B_2026-12" in j.headers["content-disposition"]

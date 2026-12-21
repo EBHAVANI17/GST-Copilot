@@ -157,13 +157,21 @@ Open the site's home page and scroll slowly. Point at the moving band of forms a
 1. In **Clients**, open *Acme Traders* and enter TAN `BLRA12345B`. The PAN is filled in
    from the GSTIN. The calendar now shows the 7 Jan TDS deposit and the 31 Jan
    statement.
-2. In **Returns**, click **Prepare TDS (Form 140)**, then **Use the sample register** and
+2. In **Returns**, click **Prepare TDS / TCS** (Form 140 is chosen), then **Use the sample register** and
    **Check and prepare**. **Result:** Q3 FY2026-27 by nature of payment, and the
-   exceptions it caught: Rao & Co deducted at 1% where 2% applies, Ramesh Transport with
+   exceptions it caught: Rao & Co's professional fees deducted at 5% where 10% applies, Ramesh Transport with
    no PAN (20%), Metro's rent TDS deposited late, and SoftServe's TDS never deposited.
-   The total to pay before filing is Rs 25,080.00.
+   The total to pay before filing is Rs 25,595.00.
    Say: *"The checks a reviewer does by hand on every TDS return, done before the
    statement leaves the office."*
+
+   Then open **Prepare TDS / TCS** again and choose **Form 143: TCS**. With the sample, it
+   finds a scrap dealer with no PAN (5%, not 1%), timber collected at 1% instead of
+   2.5%, and a car sale whose TCS was never paid. The total to pay is Rs 22,990.00. A
+   Rs 8 lakh car is below the Rs 10 lakh threshold, so it is correctly not flagged.
+3. Below the returns list, show the **TDS and TCS rate table**. Change one rate as an
+   admin. Say: *"When the Finance Act changes a rate, you change it here the same day.
+   The built-in value stays visible and the change is logged."*
 
 ### Step 7: Close on trust (1 minute)
 Open **Audit Trail** and **Team**. Say:
@@ -230,8 +238,9 @@ Saying these yourself builds more trust than being caught out:
 - The law library needs updating to the latest Act, Rules and circulars.
 - The demo runs on free hosting, so the first load can be slow; a paid plan removes that.
 - Email reminders need an email service connected before going live.
-- TDS covers Form 140 (non-salary payments to residents) only: no salary (Form 138),
-  non-resident or TCS statements yet, and no TDS certificates.
+- TDS and TCS cover Forms 140, 143 and 144. There is no salary TDS (Form 138) yet.
+  TDS certificates (Form 16A) come only from TRACES. Statements are uploaded through the
+  government's utilities, not filed directly.
 
 ---
 

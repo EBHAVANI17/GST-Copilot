@@ -753,13 +753,27 @@
               </select>
               <button type="button" class="btn btn-primary" id="btn-new-filing">Prepare GSTR-1</button>
               <button type="button" class="btn btn-secondary" id="btn-new-3b">Prepare GSTR-3B</button>
-              <button type="button" class="btn btn-secondary" id="btn-new-tds">Prepare TDS (Form 140)</button>
+              <button type="button" class="btn btn-secondary" id="btn-new-tds">Prepare TDS / TCS</button>
               <button type="button" class="btn btn-secondary" id="btn-new-vat">Prepare VAT 201 (UAE)</button>
             </div>
           </div>
           <div class="table-wrapper">
             <table class="data-table" id="filings-table"></table>
           </div>
+        </div>
+
+        <!-- ADR 0044: the TDS and TCS rates and thresholds statements are checked against -->
+        <div class="panel-card ws-section" id="tds-rates-card">
+          <div class="table-header-controls">
+            <div>
+              <h3 class="panel-subtitle">TDS and TCS rate table</h3>
+              <p class="section-desc">The rates and thresholds every TDS and TCS statement is checked against, from the Income-tax Act, 2025 as published. An admin can change one for the firm (for example after a Finance Act); the built-in value stays visible and each change is in the activity log.</p>
+            </div>
+            <div class="table-filters">
+              <select id="tds-rates-form" class="select-input" aria-label="Statement"></select>
+            </div>
+          </div>
+          <div class="table-wrapper" id="tds-rates"></div>
         </div>
       </section>
 
