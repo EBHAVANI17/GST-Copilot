@@ -392,6 +392,24 @@ class Filing(Base):
     )
 
 
+class FilingNote(Base):
+    """A review point on a return: raised by the reviewer, answered and cleared before the
+    return can be approved (ADR 0042)."""
+
+    __tablename__ = "filing_notes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    filing_id: Mapped[int] = mapped_column(ForeignKey("filings.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    text: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open | cleared
+    response: Mapped[str | None] = mapped_column(Text)
+    cleared_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    cleared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 WORKSPACE_TABLES = [
     Organization.__table__,
     User.__table__,
@@ -403,4 +421,5 @@ WORKSPACE_TABLES = [
     RateEntry.__table__,
     Notice.__table__,
     Filing.__table__,
+    FilingNote.__table__,
 ]

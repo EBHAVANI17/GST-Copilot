@@ -131,6 +131,17 @@ Open the site's home page and scroll slowly. Point at the moving band of forms a
    Say: *"This is the monthly 3B working your team does in Excel, with the challan amount
    at the bottom."*
 
+### Step 6a: Review points and the working paper (1 minute)
+1. Open a prepared return. Under **Review points**, raise one, for example *"Why is
+   4(B)(2) Rs 20,400? Confirm the supplier has not filed."* The **Approve** button goes
+   away until the point is cleared.
+2. Answer it and click **Clear**, then **Approve return**.
+3. Click **Working paper**. **Result:** one printable page with the figures, the checks,
+   the review point and its answer, who prepared, reviewed and filed it and when, the
+   audit trail, and the SHA-256 of the JSON file.
+   Say: *"This is the file your auditor or peer reviewer asks for. It is produced by the
+   work itself, not typed up afterwards."*
+
 ### Step 6b: A UAE client, same workspace (1 minute)
 1. In **Clients**, click **Add client**, choose country **United Arab Emirates (VAT)**,
    name *Al Noor Trading LLC*, TRN `100123456700003`.

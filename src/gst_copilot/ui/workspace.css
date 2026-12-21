@@ -228,3 +228,10 @@
 .ws-fieldset legend { font-weight: 600; font-size: 0.86rem; padding: 0 6px; }
 @media (max-width: 640px) { .ws-grid-2, .ws-grid-4 { grid-template-columns: 1fr; } }
 .ws-steps { margin: 8px 0 12px 20px; padding: 0; line-height: 1.7; }
+
+/* Review points (ADR 0042) */
+.ws-notes { margin: 6px 0 10px 18px; padding: 0; }
+.ws-notes li { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border, #E7DCCB); }
+.ws-note-open { background: #fff7ed; border-color: #fdba74 !important; }
+.ws-note-cleared { background: #f6faf4; }
+.ws-note-reply { margin-top: 4px; padding-left: 10px; border-left: 3px solid #9cc48f; }
