@@ -6,13 +6,16 @@
   const W = () => window.gstcWs;
   const STATUS = { prepared: 'Awaiting approval', approved: 'Approved', uploaded: 'Uploaded to GSTN', filed: 'Filed' };
   const BADGE = { prepared: 'badge-amber', approved: 'badge-indigo', uploaded: 'badge-indigo', filed: 'badge-green' };
-  const FORMS = { GSTR1: 'GSTR-1', GSTR3B: 'GSTR-3B' };
+  const FORMS = { GSTR1: 'GSTR-1', GSTR3B: 'GSTR-3B', VAT201: 'VAT 201' };
   const HEADS = ['igst', 'cgst', 'sgst', 'cess'];
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   let gsp = null;
 
   const monthLabel = (p) => { const [y, m] = p.split('-'); return `${MONTHS[Number(m) - 1]} ${y}`; };
   const rupees = (v) => 'Rs ' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const aed = (v) => 'AED ' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const money = (v, cur) => (cur === 'AED' ? aed(v) : rupees(v));
+  const clientsIn = (country) => W().ws.clients.filter((c) => (c.country || 'IN') === country);
   const statusBadge = (f) => f.practice
     ? '<span class="badge badge-gray">Practice run</span>'
     : `<span class="badge ${BADGE[f.status]}">${STATUS[f.status]}</span>`;
@@ -38,11 +41,11 @@
           <td class="font-bold" style="white-space:nowrap">${FORMS[f.form] || h(f.form)}</td>
           <td>${h(f.client_name)}<div class="muted">${h(f.gstin)}</div></td>
           <td>${monthLabel(f.period)}</td>
-          <td class="num">${rupees(f.summary.total_tax)}</td>
+          <td class="num">${money(f.summary.total_tax, f.currency)}</td>
           <td>${h(f.prepared_by || '-')}</td>
           <td>${statusBadge(f)}</td>
           <td class="ws-mono">${h(f.arn || '-')}</td>
-        </tr>`).join('') : '<tr><td colspan="7" class="ws-empty">No returns prepared yet. Use "Prepare GSTR-1" or "Prepare GSTR-3B" to start one.</td></tr>'}
+        </tr>`).join('') : '<tr><td colspan="7" class="ws-empty">No returns prepared yet. Use "Prepare GSTR-1", "Prepare GSTR-3B" or "Prepare VAT 201" to start one.</td></tr>'}
       </tbody>`;
     table.querySelectorAll('[data-filing]').forEach((tr) =>
       tr.addEventListener('click', () => openFiling(Number(tr.dataset.filing)).catch((e) => W().toast(e.message, 'error'))));
@@ -64,12 +67,12 @@
     </div></fieldset>`;
 
   function openNew3b() {
-    const { ws, h } = W();
-    if (!ws.clients.length) { W().toast('Add a client first, from the Clients tab.', 'error'); return; }
+    const { h } = W();
+    if (!clientsIn('IN').length) { W().toast('Add an Indian GST client first, from the Clients tab.', 'error'); return; }
     openDrawer('Prepare GSTR-3B', 'FILING', `
       <form id="f3-form" class="ws-form">
         <div class="form-group"><label for="f3-client">Client</label>
-          <select id="f3-client" class="select-input" required>${ws.clients.map((c) => `<option value="${c.id}">${h(c.name)} (${h(c.gstin)})</option>`).join('')}</select></div>
+          <select id="f3-client" class="select-input" required>${clientsIn('IN').map((c) => `<option value="${c.id}">${h(c.name)} (${h(c.gstin)})</option>`).join('')}</select></div>
         <div class="ws-grid-2">
           <div class="form-group"><label for="f3-period">Return period</label>
             <input type="month" id="f3-period" class="text-input" required value="${lastMonth()}"></div>
@@ -135,13 +138,107 @@
     });
   }
 
+  // ------------------------------------------------------------ UAE VAT 201
+
+  function openNewVat() {
+    const { h } = W();
+    const list = clientsIn('AE');
+    if (!list.length) { W().toast('Add a UAE VAT client first: Clients, Add client, country United Arab Emirates.', 'error'); return; }
+    openDrawer('Prepare VAT 201 (UAE)', 'FILING', `
+      <form id="fv-form" class="ws-form">
+        <div class="form-group"><label for="fv-client">Client</label>
+          <select id="fv-client" class="select-input" required>${list.map((c) => `<option value="${c.id}">${h(c.name)} (TRN ${h(c.gstin)})</option>`).join('')}</select></div>
+        <div class="ws-grid-2">
+          <div class="form-group"><label for="fv-period">Tax period (last month)</label>
+            <input type="month" id="fv-period" class="text-input" required value="${lastMonth()}"></div>
+          <div class="form-group"><label for="fv-file-on">Filing and payment date</label>
+            <input type="date" id="fv-file-on" class="text-input" required value="${new Date().toISOString().slice(0, 10)}"></div>
+        </div>
+        <div class="form-group"><label for="fv-sales">Sales register (CSV): boxes 1 to 5</label>
+          <input type="file" id="fv-sales" accept=".csv,text/csv" required>
+          <div class="muted">Columns: doc_no, doc_date, customer_trn, customer_name, emirate (AD, DU, SH, AJ, UQ, RK, FU), supply_type (standard, zero_rated, exempt, out_of_scope), amount, vat.</div></div>
+        <div class="form-group"><label for="fv-purchases">Purchase register (CSV): boxes 3, 6, 9 and 10</label>
+          <input type="file" id="fv-purchases" accept=".csv,text/csv">
+          <div class="muted">Columns: doc_no, doc_date, supplier_trn, supplier_name, purchase_type (standard, reverse_charge, import), amount, vat, recoverable (Y or N).</div></div>
+        <label class="ws-check"><input type="checkbox" id="fv-repeat"> The client filed a VAT return late in the last 24 months</label>
+        <div class="ws-actions">
+          <button type="submit" class="btn btn-primary" id="fv-submit">Prepare VAT 201</button>
+          <button type="button" class="btn btn-outline" id="fv-sample">Use the sample registers</button>
+        </div>
+      </form>`);
+    document.getElementById('fv-sample').addEventListener('click', async () => {
+      try {
+        await attachSample('fv-sales', '/ui/samples/uae_sales_register.csv', 'uae_sales_register.csv');
+        await attachSample('fv-purchases', '/ui/samples/uae_purchase_register.csv', 'uae_purchase_register.csv');
+        document.getElementById('fv-period').value = '2026-12';
+        W().toast('Sample UAE sales and purchase registers attached (December 2026).');
+      } catch (err) { W().toast(err.message, 'error'); }
+    });
+    document.getElementById('fv-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = (id) => document.getElementById(id).value;
+      const fd = new FormData();
+      fd.append('client_id', v('fv-client'));
+      fd.append('period', v('fv-period'));
+      fd.append('file_on', v('fv-file-on'));
+      fd.append('repeat_late', document.getElementById('fv-repeat').checked ? 'true' : 'false');
+      fd.append('sales_register', document.getElementById('fv-sales').files[0]);
+      const p = document.getElementById('fv-purchases').files[0];
+      if (p) fd.append('purchase_register', p);
+      const btn = document.getElementById('fv-submit');
+      btn.disabled = true;
+      try {
+        const f = await W().api('/filings/vat201', { method: 'POST', body: fd });
+        W().toast('VAT 201 prepared. A manager can now review and approve it.');
+        await render();
+        openFiling(f.id);
+      } catch (err) { W().toast(err.message, 'error'); } finally { btn.disabled = false; }
+    });
+  }
+
+  const VAT_ROWS = [
+    ['1a', 'Standard rated supplies in Abu Dhabi'], ['1b', 'Standard rated supplies in Dubai'],
+    ['1c', 'Standard rated supplies in Sharjah'], ['1d', 'Standard rated supplies in Ajman'],
+    ['1e', 'Standard rated supplies in Umm Al Quwain'], ['1f', 'Standard rated supplies in Ras Al Khaimah'],
+    ['1g', 'Standard rated supplies in Fujairah'], ['2', 'Tax refunds to tourists'],
+    ['3', 'Supplies subject to the reverse charge'], ['4', 'Zero rated supplies'], ['5', 'Exempt supplies'],
+    ['6', 'Goods imported into the UAE'], ['7', 'Adjustments to goods imported'], ['8', 'Totals'],
+  ];
+  const VAT_IN = [['9', 'Standard rated expenses'], ['10', 'Supplies subject to the reverse charge'], ['11', 'Totals']];
+
+  function totalsVat(f) {
+    const s = f.summary;
+    const n = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const row = ([k, label]) => {
+      const b = s.boxes[k];
+      return `<tr class="${k === '8' || k === '11' ? 'font-bold' : ''}"><td>${k}</td><td>${label}</td><td class="num">${n(b.amount)}</td><td class="num">${n(b.vat)}</td></tr>`;
+    };
+    const head = '<thead><tr><th>Box</th><th></th><th class="num">Amount (AED)</th><th class="num">VAT (AED)</th></tr></thead>';
+    const pay = Number(s.box14_payable);
+    return `
+      <h4 class="panel-subtitle ws-mt">VAT on sales and all other outputs</h4>
+      <div class="table-wrapper"><table class="data-table ws-tax" id="vat-out">${head}<tbody>${VAT_ROWS.map(row).join('')}</tbody></table></div>
+      <h4 class="panel-subtitle ws-mt">VAT on expenses and all other inputs</h4>
+      <div class="table-wrapper"><table class="data-table ws-tax" id="vat-in">${head}<tbody>${VAT_IN.map(row).join('')}</tbody></table></div>
+      <h4 class="panel-subtitle ws-mt">Net VAT due</h4>
+      <table class="data-table ws-tax" id="vat-net"><tbody>
+        <tr><td>12</td><td>Total value of due tax for the period</td><td class="num">${aed(s.boxes['12'].vat)}</td></tr>
+        <tr><td>13</td><td>Total value of recoverable tax for the period</td><td class="num">${aed(s.boxes['13'].vat)}</td></tr>
+        <tr class="font-bold"><td>14</td><td>${pay < 0 ? 'Excess recoverable tax (carried forward or refund)' : 'Payable tax for the period'}</td><td class="num">${aed(Math.abs(pay))}</td></tr>
+        ${s.days_late ? `<tr><td></td><td>Late return penalty (estimate)</td><td class="num">${aed(s.late_return_penalty)}</td></tr>
+        <tr><td></td><td>Late payment penalty, ${s.days_late} day(s) late (estimate)</td><td class="num">${aed(s.late_payment_penalty)}</td></tr>` : ''}
+      </tbody></table>
+      <p class="muted">Due ${W().fmtDate(s.due_date)}; filing on ${W().fmtDate(s.filed_on)}. ${s.sales_rows} sales and ${s.purchase_rows} purchase rows.</p>
+      <div class="ws-note" id="vat-payable"><strong>Total to pay the FTA: ${aed(s.total_payable)}</strong></div>`;
+  }
+
   function openNew() {
-    const { ws, h } = W();
-    if (!ws.clients.length) { W().toast('Add a client first, from the Clients tab.', 'error'); return; }
+    const { h } = W();
+    if (!clientsIn('IN').length) { W().toast('Add an Indian GST client first, from the Clients tab.', 'error'); return; }
     openDrawer('Prepare GSTR-1', 'FILING', `
       <form id="filing-new-form" class="ws-form">
         <div class="form-group"><label for="fn-client">Client</label>
-          <select id="fn-client" class="select-input" required>${ws.clients.map((c) => `<option value="${c.id}">${h(c.name)} (${h(c.gstin)})</option>`).join('')}</select></div>
+          <select id="fn-client" class="select-input" required>${clientsIn('IN').map((c) => `<option value="${c.id}">${h(c.name)} (${h(c.gstin)})</option>`).join('')}</select></div>
         <div class="ws-grid-2">
           <div class="form-group"><label for="fn-period">Return period</label>
             <input type="month" id="fn-period" class="text-input" required value="${lastMonth()}"></div>
@@ -256,7 +353,7 @@
       return f.practice
         ? `<div class="ws-note">Practice run in the GSP sandbox: nothing was sent to GSTN. Reopen to prepare it for real filing.</div>
            ${can('assign_tasks') ? '<button type="button" class="btn btn-outline ws-mt" id="fd-reopen">Reopen</button>' : ''}`
-        : `<div class="ws-note"><strong>Filed.</strong> ARN ${h(f.arn)} on ${W().fmtDate(f.filed_on)}${f.filed_by ? ` by ${h(f.filed_by)}` : ''}. The ${FORMS[f.form] || f.form} task for the period is marked done.</div>`;
+        : `<div class="ws-note"><strong>Filed.</strong> ${f.form === 'VAT201' ? 'Reference' : 'ARN'} ${h(f.arn)} on ${W().fmtDate(f.filed_on)}${f.filed_by ? ` by ${h(f.filed_by)}` : ''}. The ${FORMS[f.form] || f.form} task for the period is marked done.</div>`;
     }
     if (f.status === 'prepared') {
       return can('assign_tasks')
@@ -273,7 +370,14 @@
         <li>Pay the cash amount by challan (PMT-06), then use <em>Payment of tax</em> to offset as in Table 6.1.</li>
         <li>File with DSC or EVC and record the ARN here.</li>
       </ol>`;
-    const portal = (f.form === 'GSTR3B' ? portal3b : `
+    const portalVat = `
+      <h4 class="panel-subtitle ws-mt">Submit on EmaraTax</h4>
+      <ol class="ws-steps">
+        <li>Sign in to EmaraTax (tax.gov.ae), open the client's VAT 201 for ${monthLabel(f.period)}.</li>
+        <li>Enter boxes 1 to 11 from the figures above; the portal works out 12 to 14. Compare them.</li>
+        <li>Submit, pay the amount due by the due date (GIBAN or e-Dirham), and record the submission reference here.</li>
+      </ol>`;
+    const portal = (f.form === 'GSTR3B' ? portal3b : f.form === 'VAT201' ? portalVat : `
       <h4 class="panel-subtitle ws-mt">File on the GST portal</h4>
       <ol class="ws-steps">
         <li>Download the JSON (button above).</li>
@@ -283,13 +387,13 @@
       </ol>`) + `
       <form id="fd-record" class="ws-form">
         <div class="ws-grid-2">
-          <div class="form-group"><label for="fd-arn">ARN</label><input id="fd-arn" class="text-input ws-mono" maxlength="40" required placeholder="AA291226012345X"></div>
+          <div class="form-group"><label for="fd-arn">${f.form === 'VAT201' ? 'Submission reference' : 'ARN'}</label><input id="fd-arn" class="text-input ws-mono" maxlength="40" required placeholder="AA291226012345X"></div>
           <div class="form-group"><label for="fd-filed-on">Filed on</label><input type="date" id="fd-filed-on" class="text-input" required value="${new Date().toISOString().slice(0, 10)}"></div>
         </div>
         <button type="submit" class="btn btn-secondary">Record as filed</button>
       </form>`;
     let viaGsp = '';
-    if (gsp && gsp.available) {
+    if (gsp && gsp.available && f.form !== 'VAT201') {
       const tag = gsp.live ? '' : ' <span class="badge badge-gray">Sandbox</span>';
       const errs = f.gsp_errors.length
         ? `<div class="ws-warn"><strong>GSTN reported errors; fix the register and prepare again:</strong>${f.gsp_errors.map((e) => `<div>${h(e)}</div>`).join('')}</div>` : '';
@@ -328,13 +432,13 @@
     openDrawer(`${FORMS[f.form] || f.form} ${monthLabel(f.period)}`, 'FILING', `
       <dl class="ws-dl">
         <dt>Client</dt><dd>${h(f.client_name)}</dd>
-        <dt>GSTIN</dt><dd class="ws-mono">${h(f.gstin)}</dd>
+        <dt>${f.currency === 'AED' ? 'TRN' : 'GSTIN'}</dt><dd class="ws-mono">${h(f.gstin)}</dd>
         <dt>Status</dt><dd>${statusBadge(f)}</dd>
         <dt>Prepared by</dt><dd>${h(f.prepared_by || '-')}</dd>
         <dt>Approved by</dt><dd>${f.approved_by ? `${h(f.approved_by)} <span class="muted">${fmtDate(f.approved_at)}</span>` : '-'}</dd>
         ${f.arn ? `<dt>ARN</dt><dd class="ws-mono">${h(f.arn)}</dd>` : ''}
       </dl>
-      ${f.form === 'GSTR3B' ? totals3b(f) : totals(f)}
+      ${f.form === 'GSTR3B' ? totals3b(f) : f.form === 'VAT201' ? totalsVat(f) : totals(f)}
       ${f.warnings.length ? `<div class="ws-warn"><strong>${f.status === 'prepared' ? 'Check before approving' : 'Warnings from the register checks'}:</strong>${f.warnings.map((w) => `<div>${h(w)}</div>`).join('')}</div>` : '<div class="ws-note">No warnings from the register checks.</div>'}
       <div class="ws-actions ws-mt">
         <a class="btn btn-secondary" id="fd-json" href="/filings/${f.id}/json" download>Download ${FORMS[f.form] || f.form} JSON</a>
@@ -384,6 +488,8 @@
     const btn = document.getElementById('btn-new-filing');
     if (!btn) return;
     btn.addEventListener('click', openNew);
+    const btnVat = document.getElementById('btn-new-vat');
+    if (btnVat) btnVat.addEventListener('click', openNewVat);
     const btn3b = document.getElementById('btn-new-3b');
     if (btn3b) btn3b.addEventListener('click', openNew3b);
     document.getElementById('filing-filter-status').addEventListener('change', () =>

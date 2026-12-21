@@ -868,12 +868,12 @@
     const clients = await api(`/clients?${params}`);
     const table = document.getElementById('clients-table');
     table.innerHTML = `
-      <thead><tr><th>Client</th><th>GSTIN</th><th>Filing</th><th>Assigned to</th><th>Open tasks</th><th>Overdue</th></tr></thead>
+      <thead><tr><th>Client</th><th>GSTIN / TRN</th><th>Filing</th><th>Assigned to</th><th>Open tasks</th><th>Overdue</th></tr></thead>
       <tbody>${clients.length ? clients.map((c) => `
         <tr data-client="${c.id}" class="ws-clickable">
           <td><span class="font-bold">${h(c.name)}</span>${c.trade_name ? `<div class="ws-task-sub">${h(c.trade_name)}</div>` : ''}</td>
-          <td><code>${h(c.gstin)}</code></td>
-          <td>${c.filing_frequency === 'quarterly' ? 'Quarterly (QRMP)' : 'Monthly'}</td>
+          <td><code>${h(c.gstin)}</code>${c.country === 'AE' ? ' <span class="badge badge-gray">UAE VAT</span>' : ''}</td>
+          <td>${c.filing_frequency === 'quarterly' ? (c.country === 'AE' ? 'Quarterly' : 'Quarterly (QRMP)') : 'Monthly'}</td>
           <td>${h(userName(c.assigned_to) || '-')}</td>
           <td>${c.open_tasks}</td>
           <td>${c.overdue_tasks ? `<span class="badge badge-red">${c.overdue_tasks}</span>` : '0'}</td>
@@ -890,7 +890,10 @@
         <div class="form-grid">
           <div class="form-group"><label for="cf-name">Legal name</label><input id="cf-name" class="text-input" required minlength="2" maxlength="200" value="${h(c ? c.name : '')}" ${dis}></div>
           <div class="form-group"><label for="cf-trade">Trade name</label><input id="cf-trade" class="text-input" maxlength="200" value="${h(c ? c.trade_name : '')}" ${dis}></div>
-          <div class="form-group"><label for="cf-gstin">GSTIN</label><input id="cf-gstin" class="text-input" required maxlength="15" value="${h(c ? c.gstin : '')}" ${c ? 'disabled' : ''}></div>
+          <div class="form-group"><label for="cf-country">Country of registration</label><select id="cf-country" class="select-input" ${c ? 'disabled' : ''}>
+            <option value="IN" ${c && c.country === 'AE' ? '' : 'selected'}>India (GST)</option>
+            <option value="AE" ${c && c.country === 'AE' ? 'selected' : ''}>United Arab Emirates (VAT)</option></select></div>
+          <div class="form-group"><label for="cf-gstin" id="cf-gstin-label">${c && c.country === 'AE' ? 'TRN' : 'GSTIN'}</label><input id="cf-gstin" class="text-input" required maxlength="20" value="${h(c ? c.gstin : '')}" ${c ? 'disabled' : ''} placeholder="${c && c.country === 'AE' ? '100123456700003' : '29ABCCE1234F1ZY'}"></div>
           <div class="form-group"><label for="cf-freq">Filing frequency</label><select id="cf-freq" class="select-input" ${dis}>
             <option value="monthly" ${c && c.filing_frequency === 'quarterly' ? '' : 'selected'}>Monthly</option>
             <option value="quarterly" ${c && c.filing_frequency === 'quarterly' ? 'selected' : ''}>Quarterly (QRMP)</option></select></div>
@@ -920,12 +923,17 @@
         assigned_to: val('cf-assigned') ? Number(val('cf-assigned')) : null,
       });
     }
-    if (isNew) body.gstin = val('cf-gstin');
+    if (isNew) { body.gstin = val('cf-gstin'); body.country = val('cf-country'); }
     return body;
   }
 
   function openNewClient() {
     openDrawer('Add client', 'CLIENT', clientForm(null));
+    document.getElementById('cf-country').addEventListener('change', (e) => {
+      const ae = e.target.value === 'AE';
+      document.getElementById('cf-gstin-label').textContent = ae ? 'TRN' : 'GSTIN';
+      document.getElementById('cf-gstin').placeholder = ae ? '100123456700003' : '29ABCCE1234F1ZY';
+    });
     document.getElementById('client-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
@@ -942,7 +950,7 @@
     const d = await api(`/clients/${id}`);
     const c = d.client;
     const open = d.tasks.filter((t) => t.status !== 'done');
-    openDrawer(c.name, `GSTIN ${c.gstin}`, `
+    openDrawer(c.name, `${c.country === 'AE' ? 'TRN' : 'GSTIN'} ${c.gstin}`, `
       <div class="ws-drawer-actions">
         <button type="button" class="btn btn-secondary" id="cl-use">Work on this client</button>
         <button type="button" class="btn btn-secondary" id="cl-task">New task</button>

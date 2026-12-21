@@ -201,3 +201,31 @@ def test_gstr3b_prepare_with_sample_registers(page: Any) -> None:
     assert "No GSTR-1 for 2026-11" in body
     page.click("#drawer-close")
     assert "GSTR-3B" in page.inner_text("#filings-table")
+
+
+def test_uae_vat201_prepare(page: Any) -> None:
+    _signup(page, "UI UAE Firm")
+    page.click('[data-tab="tab-clients"]')
+    page.click("#btn-new-client")
+    page.fill("#cf-name", "Al Noor Trading LLC")
+    page.select_option("#cf-country", "AE")
+    assert page.inner_text("#cf-gstin-label") == "TRN"
+    page.fill("#cf-gstin", "100123456700003")
+    page.click("#client-form button[type=submit]")
+    page.wait_for_selector("#clients-table >> text=UAE VAT")
+    if page.is_visible("#drawer-close"):
+        page.click("#drawer-close")
+    page.click('[data-tab="tab-returns"]')
+    page.click("#btn-new-vat")
+    page.click("#fv-sample")
+    page.wait_for_function("document.getElementById('fv-purchases').files.length === 1")
+    page.fill("#fv-file-on", "2027-01-20")
+    page.click("#fv-submit")
+    page.wait_for_selector("#vat-net")
+    body = page.inner_text("#drawer-body")
+    assert "AED 8,215.00" in body and "TRN" in body
+    page.click("#fd-approve")
+    page.wait_for_selector("text=Submit on EmaraTax")
+    assert not page.is_visible("#fd-upload")  # no GSP route for UAE VAT
+    page.click("#drawer-close")
+    assert "VAT 201" in page.inner_text("#filings-table")

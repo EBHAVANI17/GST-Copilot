@@ -222,6 +222,8 @@
 .ws-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 10px; }
 .ws-tax th, .ws-tax td { padding: 6px 8px; font-size: 0.84rem; white-space: nowrap; }
 .ws-tax td:first-child { white-space: normal; min-width: 150px; }
+#vat-out td:first-child, #vat-in td:first-child, #vat-net td:first-child { min-width: 0; width: 34px; }
+#vat-out td:nth-child(2), #vat-in td:nth-child(2), #vat-net td:nth-child(2) { white-space: normal; }
 .ws-fieldset { border: 1px solid var(--border, #E5DCCB); border-radius: 10px; padding: 10px 14px 4px; margin: 0 0 14px; }
 .ws-fieldset legend { font-weight: 600; font-size: 0.86rem; padding: 0 6px; }
 @media (max-width: 640px) { .ws-grid-2, .ws-grid-4 { grid-template-columns: 1fr; } }
