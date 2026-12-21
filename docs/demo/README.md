@@ -153,6 +153,18 @@ Open the site's home page and scroll slowly. Point at the moving band of forms a
    Say: *"Each client is filed under its own country's rules. India and the UAE today;
    the next country is a pack, not a rebuild."*
 
+### Step 6c: TDS for the same client (1 minute)
+1. In **Clients**, open *Acme Traders* and enter TAN `BLRA12345B`. The PAN is filled in
+   from the GSTIN. The calendar now shows the 7 Jan TDS deposit and the 31 Jan
+   statement.
+2. In **Returns**, click **Prepare TDS (Form 140)**, then **Use the sample register** and
+   **Check and prepare**. **Result:** Q3 FY2026-27 by nature of payment, and the
+   exceptions it caught: Rao & Co deducted at 1% where 2% applies, Ramesh Transport with
+   no PAN (20%), Metro's rent TDS deposited late, and SoftServe's TDS never deposited.
+   The total to pay before filing is Rs 25,080.00.
+   Say: *"The checks a reviewer does by hand on every TDS return, done before the
+   statement leaves the office."*
+
 ### Step 7: Close on trust (1 minute)
 Open **Audit Trail** and **Team**. Say:
 - *"Every action is recorded, with who did it and when."*
@@ -218,6 +230,8 @@ Saying these yourself builds more trust than being caught out:
 - The law library needs updating to the latest Act, Rules and circulars.
 - The demo runs on free hosting, so the first load can be slow; a paid plan removes that.
 - Email reminders need an email service connected before going live.
+- TDS covers Form 140 (non-salary payments to residents) only: no salary (Form 138),
+  non-resident or TCS statements yet, and no TDS certificates.
 
 ---
 

@@ -1,3 +1,3 @@
 """GST Copilot: date-aware GST compliance assistant."""
 
-__version__ = "0.37.0"
+__version__ = "0.38.0"

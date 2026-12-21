@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gst_copilot.countries import normalise_tax_id, region_of
 from gst_copilot.db.models import Activity, Client, ClientMember, ComplianceTask, User
 from gst_copilot.db.session import get_session
+from gst_copilot.tds.ids import clean, is_tan, pan_from_gstin
 from gst_copilot.workspace.access import can_see, visible_clients
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import Admin, CurrentUser, Manager, Principal
@@ -26,6 +27,7 @@ CSV_COLUMNS = [
     "name",
     "gstin",
     "country",
+    "tan",
     "trade_name",
     "filing_frequency",
     "contact_name",
@@ -36,10 +38,22 @@ CSV_COLUMNS = [
 ]
 
 
+def _tan(v: str | None, country: str = "IN") -> str | None:
+    v = clean(v)
+    if not v:
+        return None
+    if country != "IN":
+        raise ValueError("TAN applies to Indian clients only")
+    if not is_tan(v):
+        raise ValueError("not a valid TAN (4 letters, 5 digits, 1 letter, e.g. BLRA12345B)")
+    return v
+
+
 class ClientIn(BaseModel):
     name: str = Field(min_length=2, max_length=200)
     gstin: str = Field(max_length=20, description="GSTIN in India, TRN in the UAE")
     country: Country = "IN"
+    tan: str | None = Field(default=None, max_length=12, description="TAN, if it deducts TDS")
     trade_name: str | None = Field(default=None, max_length=200)
     filing_frequency: Frequency = "monthly"
     contact_name: str | None = Field(default=None, max_length=200)
@@ -51,11 +65,13 @@ class ClientIn(BaseModel):
     @model_validator(mode="after")
     def _tax_id(self) -> "ClientIn":
         self.gstin = normalise_tax_id(self.country, self.gstin)
+        self.tan = _tan(self.tan, self.country)
         return self
 
 
 class ClientUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=200)
+    tan: str | None = Field(default=None, max_length=12, description="Empty string removes it")
     trade_name: str | None = Field(default=None, max_length=200)
     filing_frequency: Frequency | None = None
     contact_name: str | None = Field(default=None, max_length=200)
@@ -151,6 +167,7 @@ async def create_client(body: ClientIn, principal: Manager, session: Session) ->
     c = Client(
         org_id=principal.org.id,
         state_code=region_of(body.country, body.gstin),
+        pan=pan_from_gstin(body.gstin) if body.country == "IN" else None,
         is_active=True,
         **body.model_dump(),
     )
@@ -221,6 +238,7 @@ async def import_clients(
             Client(
                 org_id=principal.org.id,
                 state_code=region_of(body.country, body.gstin),
+                pan=pan_from_gstin(body.gstin) if body.country == "IN" else None,
                 is_active=True,
                 **body.model_dump(),
             )
@@ -357,6 +375,11 @@ async def update_client(
         )
     if "assigned_to" in fields:
         await _check_assignee(session, principal, body.assigned_to)
+    if "tan" in fields:
+        try:
+            body.tan = _tan(body.tan, c.country or "IN")
+        except ValueError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from None
     for f in fields:
         value = getattr(body, f)
         if f in {"name", "filing_frequency", "is_active"} and value is None:

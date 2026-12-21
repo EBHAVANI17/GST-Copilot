@@ -88,6 +88,9 @@ def _signup(page: Any, firm: str) -> str:
     page.fill("#signup-password", PASSWORD)
     page.click("#signup-form button[type=submit]")
     page.wait_for_selector("#user-menu:not(.hidden)")
+    # Signing in loads the workspace and then opens the dashboard; a tab clicked
+    # before that is switched back, so wait until it has finished.
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
     return email
 
 
@@ -262,3 +265,27 @@ def test_review_point_and_working_paper(page: Any) -> None:
     paper.wait_for_load_state()
     text = paper.inner_text("body")
     assert "Review points" in text and "Agreed to the ledger" in text and "SHA-256" in text
+
+
+def test_tds_statement(page: Any) -> None:
+    _signup(page, "UI TDS Firm")
+    page.click('[data-tab="tab-clients"]')
+    page.click("#btn-new-client")
+    page.fill("#cf-name", "Acme Traders")
+    page.fill("#cf-gstin", "29ABCCE1234F1ZY")
+    page.fill("#cf-tan", "blra12345b")
+    page.click("#client-form button[type=submit]")
+    page.wait_for_selector("#clients-table >> text=Acme Traders")
+    if page.is_visible("#drawer-close"):
+        page.click("#drawer-close")
+    page.click('[data-tab="tab-returns"]')
+    page.click("#btn-new-tds")
+    page.wait_for_selector("#ft-sample")
+    assert "BLRA12345B" in page.inner_text("#ft-client")
+    page.click("#ft-sample")
+    page.wait_for_function("document.getElementById('ft-file').files.length === 1")
+    page.click("#ft-submit")
+    page.wait_for_selector("#tds-total")
+    assert "25,080.00" in page.inner_text("#tds-total")
+    assert page.locator("#tds-exceptions tbody tr").count() >= 4
+    assert "TAN" in page.inner_text("#drawer-body")
