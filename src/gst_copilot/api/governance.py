@@ -38,7 +38,7 @@ from gst_copilot.workspace import twofactor
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CSRF_COOKIE, ROLE_RANK, SESSION_COOKIE, Admin, Owner
 from gst_copilot.workspace.schemas import UserOut
-from gst_copilot.workspace.security import hash_password, verify_password
+from gst_copilot.workspace.security import hash_password_async, verify_password_async
 
 router = APIRouter(prefix="/org", tags=["data"])
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -165,7 +165,7 @@ async def erase_member(user_id: int, principal: Admin, session: Session) -> User
         raise HTTPException(status.HTTP_409_CONFLICT, "Make them a non-owner first.")
     user.full_name = f"Former member #{user.id}"
     user.email = f"erased-{user.id}-{secrets.token_hex(4)}@erased.invalid"
-    user.password_hash = hash_password(secrets.token_urlsafe(32))
+    user.password_hash = await hash_password_async(secrets.token_urlsafe(32))
     user.is_active = False
     user.token_version += 1
     user.totp_enabled = False
@@ -201,7 +201,7 @@ async def delete_firm(
     org, user = principal.org, principal.user
     if not hmac.compare_digest(body.confirm_name.strip().casefold(), org.name.casefold()):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Type the firm's name exactly.")
-    if not verify_password(body.password, user.password_hash):
+    if not await verify_password_async(body.password, user.password_hash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password is wrong.")
     if user.totp_enabled:
         secret = twofactor.unseal(user.totp_secret) if user.totp_secret else None

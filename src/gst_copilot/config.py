@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     db_pool_size: int = 10
     db_max_overflow: int = 10
     db_pool_timeout: float = 30.0
+    # Check a pooled connection before use only after it sat idle this long (0 = always).
+    db_ping_idle_seconds: float = 30.0
 
     # CORS origins for web clients and sidecars (M6, ADR 0029)
     cors_origins: list[str] = ["*"]
