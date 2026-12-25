@@ -5,10 +5,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gst_copilot.api.auth import seats_used
 from gst_copilot.db.models import Activity, Client, ComplianceTask, Notice, User
 from gst_copilot.db.session import get_session
 from gst_copilot.workspace.access import visible_clients, visible_tasks
@@ -108,33 +107,44 @@ async def dashboard(principal: CurrentUser, session: Session) -> Dashboard:
     client_vis = visible_clients(principal)
     if client_vis is not None:
         client_scope = client_scope & client_vis
-    by_status = dict(
-        (
-            await session.execute(select(T.status, func.count()).where(in_scope).group_by(T.status))
-        ).all()
-    )
-    open_ = in_scope & (T.status != "done")
-    overdue = (
-        await session.execute(select(func.count()).where(open_, T.due_date < today))
-    ).scalar_one()
-    due_soon = (
-        await session.execute(
-            select(func.count()).where(
-                open_, T.due_date >= today, T.due_date <= today + timedelta(days=7)
-            )
+    # Few round trips: each query to a distant database costs about as much as the work.
+    # Task counts by status, with overdue and due-soon counted in the same pass.
+    soon = (T.due_date >= today) & (T.due_date <= today + timedelta(days=7))
+    by_status: dict[str, int] = {}
+    overdue = due_soon = 0
+    for st, n, late, near in await session.execute(
+        select(
+            T.status,
+            func.count(),
+            func.count().filter(T.due_date < today),
+            func.count().filter(soon),
         )
-    ).scalar_one()
-    clients = (
-        await session.execute(select(func.count()).select_from(Client).where(client_scope))
-    ).scalar_one()
+        .where(in_scope)
+        .group_by(T.status)
+    ):
+        by_status[st] = int(n)
+        if st != "done":
+            overdue += int(late)
+            due_soon += int(near)
+    # Clients, seats and notices in one query of scalar subqueries.
     notice_scope = (Notice.org_id == org_id) & Notice.status.in_(("open", "hearing"))
     notice_q = select(func.count()).select_from(Notice).join(Client, Client.id == Notice.client_id)
     if client_vis is not None:
         notice_q = notice_q.where(client_vis)
-    open_notices = (await session.execute(notice_q.where(notice_scope))).scalar_one()
-    notices_overdue = (
-        await session.execute(notice_q.where(notice_scope, Notice.reply_due < today))
-    ).scalar_one()
+    clients, seats, open_notices, notices_overdue = (
+        await session.execute(
+            select(
+                select(func.count()).select_from(Client).where(client_scope).scalar_subquery(),
+                select(func.count())
+                .select_from(User)
+                .where(User.org_id == org_id, User.is_active)
+                .scalar_subquery(),
+                notice_q.where(notice_scope).scalar_subquery(),
+                notice_q.where(notice_scope, Notice.reply_due < today).scalar_subquery(),
+            )
+        )
+    ).one()
+    open_ = in_scope & (T.status != "done")
     mine = await session.execute(
         select(T, Client.name)
         .join(Client, Client.id == T.client_id)
@@ -145,56 +155,55 @@ async def dashboard(principal: CurrentUser, session: Session) -> Dashboard:
 
     team: list[Workload] = []
     if principal.at_least("manager"):
-        users = list(
-            (
-                await session.execute(
-                    select(User)
-                    .where(User.org_id == org_id, User.is_active)
-                    .order_by(User.full_name)
+        # Each member with their clients, then everyone's task counts in one grouped pass.
+        client_count = (
+            select(func.count())
+            .select_from(Client)
+            .where(Client.org_id == org_id, Client.is_active, Client.assigned_to == User.id)
+            .correlate(User)
+            .scalar_subquery()
+        )
+        users = (
+            await session.execute(
+                select(User, client_count)
+                .where(User.org_id == org_id, User.is_active)
+                .order_by(User.full_name)
+            )
+        ).all()
+        not_done = T.status != "done"
+        recent = (T.status == "done") & (T.completed_at >= datetime.now(UTC) - timedelta(days=30))
+        counts = {
+            uid: (int(o), int(late), int(d))
+            for uid, o, late, d in await session.execute(
+                select(
+                    T.assignee_id,
+                    func.count().filter(not_done),
+                    func.count().filter(not_done & (T.due_date < today)),
+                    func.count().filter(recent),
                 )
-            ).scalars()
-        )
-
-        async def per_user(*where: ColumnElement[bool]) -> dict[int | None, int]:
-            q = select(T.assignee_id, func.count()).where(T.org_id == org_id, *where)
-            rows = await session.execute(q.group_by(T.assignee_id))
-            return {uid: int(n) for uid, n in rows.all()}
-
-        open_c = await per_user(T.status != "done")
-        over_c = await per_user(T.status != "done", T.due_date < today)
-        done_c = await per_user(
-            T.status == "done", T.completed_at >= datetime.now(UTC) - timedelta(days=30)
-        )
-        client_c = dict(
-            (
-                await session.execute(
-                    select(Client.assigned_to, func.count())
-                    .where(Client.org_id == org_id, Client.is_active)
-                    .group_by(Client.assigned_to)
-                )
-            ).all()
-        )
+                .where(T.org_id == org_id)
+                .group_by(T.assignee_id)
+            )
+        }
         team = [
             Workload(
                 user_id=u.id,
                 full_name=u.full_name,
                 role=u.role,
-                open_tasks=open_c.get(u.id, 0),
-                overdue_tasks=over_c.get(u.id, 0),
-                done_last_30_days=done_c.get(u.id, 0),
-                clients=client_c.get(u.id, 0),
+                open_tasks=counts.get(u.id, (0, 0, 0))[0],
+                overdue_tasks=counts.get(u.id, (0, 0, 0))[1],
+                done_last_30_days=counts.get(u.id, (0, 0, 0))[2],
+                clients=int(n),
             )
-            for u in users
+            for u, n in users
         ]
 
     return Dashboard(
         firm=principal.org.name,
-        seats_used=await seats_used(session, org_id),
+        seats_used=int(seats),
         seat_limit=principal.org.seat_limit,
         clients=int(clients),
-        tasks_by_status={
-            s: int(by_status.get(s, 0)) for s in ("todo", "in_progress", "review", "done")
-        },
+        tasks_by_status={k: by_status.get(k, 0) for k in ("todo", "in_progress", "review", "done")},
         overdue=int(overdue),
         due_next_7_days=int(due_soon),
         open_notices=int(open_notices),

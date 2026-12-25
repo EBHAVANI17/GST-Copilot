@@ -10,6 +10,9 @@ services:
     name: gst-copilot
     runtime: docker
     plan: free
+    # Use the Neon database's region (singapore for both): the default, oregon, puts an
+    # ocean between the app and its data. Render cannot change it after creation.
+    # region: singapore
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     autoDeploy: true

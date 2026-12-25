@@ -33,6 +33,12 @@ Render URL.
 2. **App (Render)**
    1. Sign up at render.com with GitHub and allow it to read this repository.
    2. Go to New, then Blueprint, and pick this repository. Render reads `render.yaml`.
+      **Put the service in the same region as the Neon database** (Singapore for
+      both). `render.yaml` names no region, and Render's default is Oregon, USA: every
+      database query then crosses the Pacific, and a page that needs 8 queries takes
+      2 seconds or more. Render cannot move a service to another region later; to fix
+      it, create a new web service in Singapore from the same repository with the same
+      environment variables, check it works, then delete the old one.
    3. When asked for `DATABASE_URL`, paste the Neon string. Then Apply.
    4. The first build takes about 5 to 10 minutes. Database migrations run on every
       start (`RUN_MIGRATIONS=true`).
@@ -72,7 +78,8 @@ in notice replies need it.
 
 | Limit | Effect | Way round it |
 |---|---|---|
-| The service sleeps after about 15 minutes idle | The first visit after a pause takes about a minute | A paid instance, or an uptime pinger on `/health` during office hours |
+| The service sleeps after about 15 minutes idle | The first visit after a pause takes 30 to 60 seconds | The `keep-awake` GitHub workflow calls `/health` every 10 minutes during Indian office hours: set the repository variable `APP_URL` to the Render URL (Settings, Secrets and variables, Actions, Variables). Or a paid instance |
+| 0.1 CPU | Signing in takes about half a second for the password check | Password hashing runs in a worker thread, so it does not hold up other users. A paid instance is faster |
 | Small memory | Models are not loaded at start (`WARMUP_ENABLED=false`) and the reranker is off (`RERANKER=none`). The first Ask Law question loads the embedding model (about 250 MB more) | A larger instance, with `WARMUP_ENABLED=true` and `RERANKER=cross-encoder` |
 | No Redis and no background worker | Rate limits count in memory. Daily due-date reminder emails and the nightly retention purge do not run | Add Redis (for example Upstash) as `REDIS_URL`, plus a worker service running `arq gst_copilot.worker.WorkerSettings` |
 | The disk is wiped on every restart | Only the downloaded model is lost (it downloads again). Data lives in Neon | - |

@@ -16,7 +16,7 @@ from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import ROLE_RANK, Admin, CurrentUser, Owner, Principal
 from gst_copilot.workspace.mailer import email_enabled, invite_body, link, send_email
 from gst_copilot.workspace.schemas import OrgOut, UserOut
-from gst_copilot.workspace.security import create_token, hash_password, temporary_password
+from gst_copilot.workspace.security import create_token, hash_password_async, temporary_password
 
 router = APIRouter(prefix="/org", tags=["team"])
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -167,7 +167,7 @@ async def _create(session: AsyncSession, principal: Principal, body: NewUser) ->
         org_id=principal.org.id,
         email=body.email,
         full_name=body.full_name.strip(),
-        password_hash=hash_password(body.password or temp or ""),
+        password_hash=await hash_password_async(body.password or temp or ""),
         role=body.role,
         is_active=True,
         token_version=0,
@@ -216,7 +216,7 @@ async def _deliver(session: AsyncSession, principal: Principal, created: list[Cr
             continue
         if not await _send_invite(principal, user):
             temp = temporary_password()
-            user.password_hash = hash_password(temp)
+            user.password_hash = await hash_password_async(temp)
             c.temporary_password, c.invite_sent = temp, False
     await session.commit()
 
@@ -344,7 +344,7 @@ async def reset_password(user_id: int, principal: Admin, session: Session) -> Cr
     """Give the user a one-time password and sign them out everywhere."""
     user = await _member(session, principal, user_id)
     temp = temporary_password()
-    user.password_hash = hash_password(temp)
+    user.password_hash = await hash_password_async(temp)
     user.must_change_password = True
     user.token_version += 1
     user.failed_logins = 0

@@ -23,8 +23,9 @@ from gst_copilot.workspace.security import (
     create_token,
     decode_token,
     hash_password,
+    hash_password_async,
     password_problem,
-    verify_password,
+    verify_password_async,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -195,7 +196,7 @@ async def signup(body: SignupRequest, session: Session, response: Response) -> S
         org_id=org.id,
         email=body.email,
         full_name=body.full_name.strip(),
-        password_hash=hash_password(body.password),
+        password_hash=await hash_password_async(body.password),
         role="owner",
         is_active=True,
         token_version=0,
@@ -259,11 +260,11 @@ async def login(
     user = (await session.execute(select(User).where(User.email == email))).scalar_one_or_none()
     bad = HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password.")
     if user is None:
-        verify_password(body.password, _DUMMY_HASH)
+        await verify_password_async(body.password, _DUMMY_HASH)
         raise bad
     if _locked(user):
         raise _LOCKED
-    if not verify_password(body.password, user.password_hash):
+    if not await verify_password_async(body.password, user.password_hash):
         await _count_failure(session, user)
         raise bad
     org = await session.get(Organization, user.org_id)
@@ -327,11 +328,11 @@ async def change_password(
 ) -> SessionOut:
     """Change your password. Signs you out everywhere else; returns a fresh token."""
     user = principal.user
-    if not verify_password(body.current_password, user.password_hash):
+    if not await verify_password_async(body.current_password, user.password_hash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is wrong.")
     if body.current_password == body.new_password:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose a different password.")
-    user.password_hash = hash_password(body.new_password)
+    user.password_hash = await hash_password_async(body.new_password)
     user.token_version += 1
     user.must_change_password = False
     add_activity(
@@ -434,7 +435,7 @@ async def set_password(
         or user.token_version != claims.version
     ):
         raise invalid
-    user.password_hash = hash_password(body.new_password)
+    user.password_hash = await hash_password_async(body.new_password)
     user.token_version += 1  # the link, and every older session, stop working
     user.must_change_password = False
     user.failed_logins = 0
@@ -537,7 +538,7 @@ async def two_factor_setup(
     user = principal.user
     if user.totp_enabled:
         raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor sign-in is already on.")
-    if not verify_password(body.password, user.password_hash):
+    if not await verify_password_async(body.password, user.password_hash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password is wrong.")
     secret = twofactor.new_secret()
     user.totp_secret = twofactor.seal(secret)
@@ -598,9 +599,9 @@ async def two_factor_disable(body: DisableIn, principal: CurrentUser, session: S
         raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor sign-in is off.")
     if principal.org.require_2fa:
         raise HTTPException(status.HTTP_409_CONFLICT, "Your firm requires two-factor sign-in.")
-    if not verify_password(body.password, user.password_hash) or not _check_second_factor(
-        user, body.code
-    ):
+    if not await verify_password_async(
+        body.password, user.password_hash
+    ) or not _check_second_factor(user, body.code):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Wrong password or code.")
     user.totp_enabled = False
     user.totp_secret = None

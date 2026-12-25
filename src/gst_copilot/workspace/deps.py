@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.config import get_settings
@@ -55,16 +56,23 @@ async def _principal_for(token: str, session: AsyncSession) -> Principal | None:
     claims = decode_token(token)
     if claims is None:
         return None
-    user = await session.get(User, claims.user_id)
+    # One round trip for the user and the firm: every signed-in request pays for it.
+    row = (
+        await session.execute(
+            select(User, Organization)
+            .join(Organization, Organization.id == User.org_id)
+            .where(User.id == claims.user_id)
+        )
+    ).first()
+    if row is None:
+        return None
+    user, org = row
     if (
-        user is None
-        or not user.is_active
+        not user.is_active
         or user.org_id != claims.org_id
         or user.token_version != claims.version
+        or not org.is_active
     ):
-        return None
-    org = await session.get(Organization, user.org_id)
-    if org is None or not org.is_active:
         return None
     return Principal(user=user, org=org)
 

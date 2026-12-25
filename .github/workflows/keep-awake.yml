@@ -1,0 +1,32 @@
+name: keep-awake
+
+# Render's free plan puts the service to sleep after 15 minutes without traffic, and the
+# next visitor waits 30 to 60 seconds for it to start. During Indian office hours this
+# calls /health every 10 minutes so it stays awake. /health does not touch the database,
+# so Neon still sleeps and its free compute hours are not used up.
+#
+# Set the repository variable APP_URL (Settings > Secrets and variables > Actions >
+# Variables), e.g. https://your-service.onrender.com. Without it the job does nothing.
+# GitHub may start scheduled runs a few minutes late.
+
+on:
+  schedule:
+    # 02:00-14:50 UTC = 07:30-20:20 IST, Monday to Saturday
+    - cron: "*/10 2-14 * * 1-6"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    if: ${{ vars.APP_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Call /health
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 "${APP_URL%/}/health" || true)
+          echo "GET /health -> ${code}"
+          if [ "$code" != "200" ]; then echo "::warning::/health answered ${code}"; fi

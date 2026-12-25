@@ -9,6 +9,7 @@ token_version (password change, deactivation, "sign out everywhere") revokes eve
 older token without a token store.
 """
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -27,6 +28,18 @@ def hash_password(password: str) -> str:
     salt = secrets.token_bytes(16)
     digest = hashlib.scrypt(password.encode(), salt=salt, n=_N, r=_R, p=_P, dklen=32)
     return f"scrypt${_N}${_R}${_P}${salt.hex()}${digest.hex()}"
+
+
+async def hash_password_async(password: str) -> str:
+    """hash_password in a worker thread: scrypt takes tens of milliseconds of CPU (far
+    more on a small shared instance), and in the event loop it would stall every other
+    request meanwhile."""
+    return await asyncio.to_thread(hash_password, password)
+
+
+async def verify_password_async(password: str, stored: str) -> bool:
+    """verify_password in a worker thread (see hash_password_async)."""
+    return await asyncio.to_thread(verify_password, password, stored)
 
 
 def verify_password(password: str, stored: str) -> bool:
