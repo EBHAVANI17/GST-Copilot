@@ -52,8 +52,9 @@ Render URL.
      2FA.
    - Email invites and password resets: `EMAIL_BACKEND=smtp`, `SMTP_HOST`,
      `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM` and `APP_BASE_URL`
-     (your Render URL). A free SMTP service such as Brevo works. Without email,
-     admins share the temporary passwords the app shows.
+     (your Render URL). A free SMTP service such as Brevo works: step by step in
+     [email.md](email.md), with the test button and the daily reminder job. Without
+     email, admins share the temporary passwords the app shows.
    - Written answers in Ask Law: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` for any
      OpenAI-compatible endpoint. Without them Ask Law returns the matching law
      passages (retrieval-only mode).
@@ -81,7 +82,7 @@ in notice replies need it.
 | The service sleeps after about 15 minutes idle | The first visit after a pause takes 30 to 60 seconds | The `keep-awake` GitHub workflow calls `/health` every 10 minutes during Indian office hours: set the repository variable `APP_URL` to the Render URL (Settings, Secrets and variables, Actions, Variables). Or a paid instance |
 | 0.1 CPU | Signing in takes about half a second for the password check | Password hashing runs in a worker thread, so it does not hold up other users. A paid instance is faster |
 | Small memory | Models are not loaded at start (`WARMUP_ENABLED=false`) and the reranker is off (`RERANKER=none`). The first Ask Law question loads the embedding model (about 250 MB more) | A larger instance, with `WARMUP_ENABLED=true` and `RERANKER=cross-encoder` |
-| No Redis and no background worker | Rate limits count in memory. Daily due-date reminder emails and the nightly retention purge do not run | Add Redis (for example Upstash) as `REDIS_URL`, plus a worker service running `arq gst_copilot.worker.WorkerSettings` |
+| No Redis and no background worker | Rate limits count in memory. The daily reminder emails and retention purge run from the `daily-jobs` GitHub workflow instead (see [email.md](email.md)) | Add Redis (for example Upstash) as `REDIS_URL`, plus a worker service running `arq gst_copilot.worker.WorkerSettings` |
 | The disk is wiped on every restart | Only the downloaded model is lost (it downloads again). Data lives in Neon | - |
 | Neon free storage (0.5 GB at the time of writing) | Enough for many firms' tasks and notices. The law index needs about 100 MB | Neon paid plan |
 
