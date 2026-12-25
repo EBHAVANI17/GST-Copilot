@@ -1,0 +1,42 @@
+name: daily-jobs
+
+# Render's free plan has no background worker, so the daily jobs run from here:
+#   due-reminders    emails each employee their overdue and due-soon tasks
+#   retention-purge  deletes activity history older than each firm's retention period
+#
+# Set up once (both values must match):
+#   1. Make a long random token, e.g. python -c "import secrets; print(secrets.token_urlsafe(32))"
+#   2. Render > Environment: JOBS_TOKEN = that token
+#   3. GitHub > Settings > Secrets and variables > Actions:
+#        Secrets:   JOBS_TOKEN = the same token
+#        Variables: APP_URL = https://your-service.onrender.com
+# Without both, the job does nothing.
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # 02:17 UTC = 07:47 IST, every day
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  run:
+    if: ${{ vars.APP_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      APP_URL: ${{ vars.APP_URL }}
+      JOBS_TOKEN: ${{ secrets.JOBS_TOKEN }}
+    steps:
+      - name: Wake the service
+        run: curl -s -o /dev/null --max-time 120 "${APP_URL%/}/health" || true
+      - name: Due-date reminders
+        run: |
+          if [ -z "$JOBS_TOKEN" ]; then echo "::warning::JOBS_TOKEN secret is not set"; exit 0; fi
+          curl -sS --fail-with-body --max-time 120 -X POST \
+            -H "Authorization: Bearer ${JOBS_TOKEN}" "${APP_URL%/}/internal/jobs/due-reminders"
+      - name: Retention purge
+        run: |
+          if [ -z "$JOBS_TOKEN" ]; then exit 0; fi
+          curl -sS --fail-with-body --max-time 120 -X POST \
+            -H "Authorization: Bearer ${JOBS_TOKEN}" "${APP_URL%/}/internal/jobs/retention-purge"

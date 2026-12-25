@@ -1281,6 +1281,13 @@
           : 'Two-factor sign-in is now optional.');
       } catch (err) { toast(err.message, 'error'); renderTeam(); }
     });
+    document.getElementById('btn-test-email').addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      try {
+        const r = await api('/org/test-email', { method: 'POST' });
+        toast(r.detail, r.sent ? undefined : 'error');
+      } catch (err) { toast(err.message, 'error'); } finally { e.target.disabled = false; }
+    });
     document.getElementById('btn-bulk-users').addEventListener('click', openBulkUsers);
     document.getElementById('retention-select').addEventListener('change', async (e) => {
       try {
