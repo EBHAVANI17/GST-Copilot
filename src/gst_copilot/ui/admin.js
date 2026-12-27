@@ -155,7 +155,8 @@
   }
   function setNav(route) {
     $$('.nav-item[data-route]').forEach((a) => a.classList.toggle('active', a.dataset.route === route));
-    $('#sidebar').classList.remove('open');
+    $('#sidebar').classList.toggle('open', false);
+    if ($('#side-scrim')) $('#side-scrim').hidden = true;
   }
   function skeleton() {
     content().innerHTML = `
@@ -1465,6 +1466,11 @@
       else if (parts[0] === 'announcements') await pageAnnouncements();
       else if (parts[0] === 'system') await pageSystem();
       else await pageOverview();
+      // Replay the page's entrance.
+      const c = content();
+      c.classList.toggle('page-enter', false);
+      void c.offsetWidth;
+      c.classList.add('page-enter');
       document.body.dataset.ready = '1';
     } catch (err) {
       if (err.status === 401 || err.status === 404) return gate(err.status === 401);
@@ -1495,7 +1501,35 @@
     $('#me').innerHTML = `${avatar(state.me.user.full_name)}<span class="name">${h(state.me.user.full_name)}</span>`;
     $('#panel-close').addEventListener('click', closePanel);
     $('#scrim').addEventListener('click', closePanel);
-    $('#menu-btn').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
+    // Sidebar: collapses to icons on wide screens (remembered, Ctrl+B); a drawer on phones.
+    const consoleEl = $('#console');
+    const narrow = window.matchMedia('(max-width: 820px)');
+    $$('#sidebar .nav-item').forEach((a) => { if (!a.title) a.title = a.textContent.trim().replace(/\s+\d+$/, ''); });
+    const setMini = (mini, remember) => {
+      consoleEl.classList.toggle('mini', mini);
+      $('#collapse-btn').setAttribute('aria-expanded', String(!mini));
+      $('#collapse-btn').title = `${mini ? 'Expand' : 'Collapse'} sidebar (Ctrl+B)`;
+      $('.collapse-label').textContent = mini ? 'Expand' : 'Collapse';
+      if (remember) localStorage.setItem('gstc.console.sidebar', mini ? 'mini' : 'full');
+    };
+    setMini(localStorage.getItem('gstc.console.sidebar') === 'mini', false);
+    $('#collapse-btn').addEventListener('click', () => setMini(!consoleEl.classList.contains('mini'), true));
+    const sideScrim = $('#side-scrim');
+    const setDrawer = (open) => {
+      $('#sidebar').classList.toggle('open', open);
+      sideScrim.hidden = !open;
+      $('#menu-btn').setAttribute('aria-expanded', String(open));
+    };
+    $('#menu-btn').addEventListener('click', () => setDrawer(!$('#sidebar').classList.contains('open')));
+    sideScrim.addEventListener('click', () => setDrawer(false));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && $('#sidebar').classList.contains('open')) setDrawer(false);
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'b' && !/input|textarea|select/i.test(e.target.tagName)) {
+        e.preventDefault();
+        if (narrow.matches) setDrawer(!$('#sidebar').classList.contains('open'));
+        else setMini(!consoleEl.classList.contains('mini'), true);
+      }
+    });
     $('#theme-btn').addEventListener('click', () => {
       const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);

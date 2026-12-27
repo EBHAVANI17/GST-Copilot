@@ -10,6 +10,7 @@
   <link rel="preload" href="/ui/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/ui/workspace.css">
   <link rel="stylesheet" href="/ui/theme.css">
+  <link rel="stylesheet" href="/ui/shell.css">
 </head>
 <body>
   <!-- Ambient Motion Graphic Background -->
@@ -146,11 +147,121 @@
     </div>
   </div>
 
-  <div class="app-layout">
+  <div class="app-layout shell">
+    <!-- Sidebar: sections of the app; collapses to icons, slides in on phones -->
+    <aside class="app-sidebar" id="app-sidebar" aria-label="Main menu">
+      <div class="sb-head">
+        <a class="sb-brand" href="/" title="GST Copilot home">
+          <svg class="brand-icon" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect width="32" height="32" rx="9" fill="#3F7A36"/><path d="M16 6L8 9.5v6.6c0 5.3 3.4 9.9 8 11.2 4.6-1.3 8-5.9 8-11.2V9.5L16 6z" fill="#F5E6D3"/><path d="M12 16.2l3 3 5.5-5.6" stroke="#3F7A36" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="sb-brand-text"><strong>GST Copilot</strong><span>Compliance workspace</span></span>
+        </a>
+        <button type="button" class="sb-close" id="sidebar-close" aria-label="Close menu">&times;</button>
+      </div>
+      <nav class="app-nav" role="tablist" aria-label="Sections" id="app-nav">
+        <p class="nav-group ws-only hidden" aria-hidden="true">Workspace</p>
+        <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-dashboard" title="Dashboard">
+          <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+            <rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="4" rx="1"/>
+            <rect x="11" y="9" width="6" height="8" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/>
+          </svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-tasks" title="Tasks">
+          <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M8 5h9M8 10h9M8 15h9" stroke-linecap="round"/>
+            <path d="M3 5l1 1 2-2M3 10l1 1 2-2M3 15l1 1 2-2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Tasks</span>
+        </button>
+        <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-clients" title="Clients">
+          <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M3 17V6l7-3 7 3v11M7 17v-5h6v5M3 17h14" stroke-linejoin="round"/>
+          </svg>
+          <span>Clients</span>
+        </button>
+        <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-notices" title="Notices">
+          <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M3 5l7 5 7-5M3 5h14v10H3z" stroke-linejoin="round"/>
+          </svg>
+          <span>Notices</span>
+        </button>
+        <p class="nav-group" aria-hidden="true">Tools</p>
+        <button class="nav-tab active" role="tab" aria-selected="true" data-tab="tab-ask" title="Research">
+          <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+            <circle cx="8.5" cy="8.5" r="5.5"/>
+            <path d="M13 13l4.5 4.5" stroke-linecap="round"/>
+          </svg>
+          <span>Research</span>
+        </button>
+        <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-reconcile" title="Reconciliation">
+          <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M4 4h12v12H4zM4 10h12M10 4v12" stroke-linecap="round"/>
+          </svg>
+          <span>Reconciliation</span>
+        </button>
+        <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-returns" title="Returns">
+          <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M5 2h7l4 4v12H5zM12 2v4h4M8 10h5M8 14h5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Returns</span>
+        </button>
+        <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-invoice" title="Invoices">
+          <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M10 2L3 5v6c0 4.5 3 8.5 7 9.5 4-1 7-5 7-9.5V5l-7-3z"/>
+            <path d="M7 10l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Invoices</span>
+        </button>
+        <p class="nav-group ws-only hidden" aria-hidden="true">Firm</p>
+        <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-team" id="nav-team" title="Team">
+          <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+            <circle cx="7.5" cy="7" r="3"/><path d="M2 17c0-3 2.5-5 5.5-5s5.5 2 5.5 5" stroke-linecap="round"/>
+            <circle cx="14.5" cy="7.5" r="2.25"/><path d="M14 12c2.5 0 4 1.7 4 4.5" stroke-linecap="round"/>
+          </svg>
+          <span>Team</span>
+        </button>
+        <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-activity" title="Audit Trail">
+          <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M2 10h4l2-6 4 12 2-6h4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Audit Trail</span>
+        </button>
+        <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-support" id="nav-support" title="Support">
+          <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+            <circle cx="10" cy="10" r="7.25"/><path d="M7.9 7.6a2.2 2.2 0 1 1 3 2.05c-.55.24-.9.75-.9 1.35v.4" stroke-linecap="round"/>
+            <path d="M10 14.1h.01" stroke-linecap="round"/>
+          </svg>
+          <span>Support</span>
+        </button>
+        <button class="nav-tab hidden" role="tab" aria-selected="false" data-tab="tab-platform" id="nav-platform" title="Platform">
+          <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M3 5h14v4H3zM3 11h14v4H3z" stroke-linejoin="round"/>
+            <path d="M6 7h.01M6 13h.01" stroke-linecap="round"/>
+          </svg>
+          <span>Platform</span>
+        </button>
+      </nav>
+      <div class="sb-foot">
+        <button type="button" class="sb-collapse" id="sidebar-toggle" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar (Ctrl+B)">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <rect x="2.5" y="3" width="15" height="14" rx="2.5"/><path d="M7.5 3v14" /><path d="M13 8l-2 2 2 2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Collapse</span>
+        </button>
+      </div>
+    </aside>
+    <div class="sidebar-scrim" id="sidebar-scrim" hidden></div>
+
+    <div class="app-main" id="app-main">
     <!-- Header -->
     <div id="announcements" class="announcements" hidden></div>
     <header class="app-header">
       <div class="header-main">
+        <button type="button" class="sb-open" id="sidebar-open" aria-label="Open menu" aria-controls="app-sidebar" aria-expanded="false">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" stroke-linecap="round"/></svg>
+        </button>
         <div class="brand">
           <svg class="brand-icon" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
             <rect width="32" height="32" rx="9" fill="#3F7A36"/><path d="M16 6L8 9.5v6.6c0 5.3 3.4 9.9 8 11.2 4.6-1.3 8-5.9 8-11.2V9.5L16 6z" fill="#F5E6D3"/><path d="M12 16.2l3 3 5.5-5.6" stroke="#3F7A36" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
@@ -209,88 +320,6 @@
       </div>
     </header>
 
-    <!-- Navigation Tabs -->
-    <nav class="app-nav" role="tablist">
-      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-dashboard">
-        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
-          <rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="4" rx="1"/>
-          <rect x="11" y="9" width="6" height="8" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/>
-        </svg>
-        <span>Dashboard</span>
-      </button>
-      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-tasks">
-        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
-          <path d="M8 5h9M8 10h9M8 15h9" stroke-linecap="round"/>
-          <path d="M3 5l1 1 2-2M3 10l1 1 2-2M3 15l1 1 2-2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span>Tasks</span>
-      </button>
-      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-clients">
-        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
-          <path d="M3 17V6l7-3 7 3v11M7 17v-5h6v5M3 17h14" stroke-linejoin="round"/>
-        </svg>
-        <span>Clients</span>
-      </button>
-      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-notices">
-        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
-          <path d="M3 5l7 5 7-5M3 5h14v10H3z" stroke-linejoin="round"/>
-        </svg>
-        <span>Notices</span>
-      </button>
-      <button class="nav-tab active" role="tab" aria-selected="true" data-tab="tab-ask">
-        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
-          <circle cx="8.5" cy="8.5" r="5.5"/>
-          <path d="M13 13l4.5 4.5" stroke-linecap="round"/>
-        </svg>
-        <span>Research</span>
-      </button>
-      <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-reconcile">
-        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
-          <path d="M4 4h12v12H4zM4 10h12M10 4v12" stroke-linecap="round"/>
-        </svg>
-        <span>Reconciliation</span>
-      </button>
-      <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-returns">
-        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
-          <path d="M5 2h7l4 4v12H5zM12 2v4h4M8 10h5M8 14h5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span>Returns</span>
-      </button>
-      <button class="nav-tab" role="tab" aria-selected="false" data-tab="tab-invoice">
-        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
-          <path d="M10 2L3 5v6c0 4.5 3 8.5 7 9.5 4-1 7-5 7-9.5V5l-7-3z"/>
-          <path d="M7 10l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span>Invoices</span>
-      </button>
-      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-team" id="nav-team">
-        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
-          <circle cx="7.5" cy="7" r="3"/><path d="M2 17c0-3 2.5-5 5.5-5s5.5 2 5.5 5" stroke-linecap="round"/>
-          <circle cx="14.5" cy="7.5" r="2.25"/><path d="M14 12c2.5 0 4 1.7 4 4.5" stroke-linecap="round"/>
-        </svg>
-        <span>Team</span>
-      </button>
-      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-activity">
-        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
-          <path d="M2 10h4l2-6 4 12 2-6h4" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span>Audit Trail</span>
-      </button>
-      <button class="nav-tab ws-only hidden" role="tab" aria-selected="false" data-tab="tab-support" id="nav-support">
-        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
-          <circle cx="10" cy="10" r="7.25"/><path d="M7.9 7.6a2.2 2.2 0 1 1 3 2.05c-.55.24-.9.75-.9 1.35v.4" stroke-linecap="round"/>
-          <path d="M10 14.1h.01" stroke-linecap="round"/>
-        </svg>
-        <span>Support</span>
-      </button>
-      <button class="nav-tab hidden" role="tab" aria-selected="false" data-tab="tab-platform" id="nav-platform">
-        <svg class="tab-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75">
-          <path d="M3 5h14v4H3zM3 11h14v4H3z" stroke-linejoin="round"/>
-          <path d="M6 7h.01M6 13h.01" stroke-linecap="round"/>
-        </svg>
-        <span>Platform</span>
-      </button>
-    </nav>
 
     <!-- Page banner: a title and a picture for the open tab (filled in by banner.js) -->
     <section class="page-banner" id="page-banner">
@@ -923,6 +952,7 @@
       </section>
 
     </main>
+    </div><!-- /app-main -->
 
     <!-- Side Slide-over Drawer (Passage / Explanation Inspection) -->
     <aside id="detail-drawer" class="detail-drawer" aria-hidden="true">
@@ -952,5 +982,6 @@
   <script src="/ui/filings.js"></script>
   <script src="/ui/support.js"></script>
   <script src="/ui/banner.js"></script>
+  <script src="/ui/shell.js"></script>
 </body>
 </html>

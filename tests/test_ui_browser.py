@@ -642,3 +642,48 @@ def test_confirm_email_and_signed_in_devices(page: Any, server: str) -> None:
     page.goto(f"{server}/ui/#verify={token}")
     page.wait_for_selector("text=Your email address is confirmed")
     page.wait_for_selector("#announcements >> text=Confirm your email address", state="detached")
+
+
+def test_sidebar_collapses_and_slides_in(page: Any, server: str) -> None:
+    """ADR 0056: the workspace sidebar collapses to icons (remembered), opens as a
+    drawer on phones; the console sidebar collapses too."""
+    _api_signup(server, "Platform Owner Co", "Platform Owner", PLATFORM_EMAIL)
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", PLATFORM_EMAIL)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    width = "document.getElementById('app-sidebar').getBoundingClientRect().width"
+    page.wait_for_timeout(400)
+    assert page.evaluate(width) > 200
+    page.click("#sidebar-toggle")
+    page.wait_for_selector(".app-layout.shell.sb-mini", state="attached")
+    _until(page, f"() => {width} < 90")
+    assert page.get_attribute("[data-tab='tab-tasks']", "title") == "Tasks"
+    page.click("[data-tab='tab-tasks']")
+    page.wait_for_selector("#tab-tasks.active", state="attached")
+    page.reload()
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    assert page.evaluate("document.querySelector('.app-layout').classList.contains('sb-mini')")
+    page.keyboard.press("Control+b")
+    page.wait_for_selector(".app-layout.shell:not(.sb-mini)", state="attached")
+
+    # On a phone the sidebar is a drawer: open, pick a section, it closes.
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.wait_for_selector("#sidebar-open", state="visible")
+    page.click("#sidebar-open")
+    page.wait_for_selector(".app-layout.sb-open-m", state="attached")
+    page.click("[data-tab='tab-clients']")
+    page.wait_for_selector(".app-layout:not(.sb-open-m)", state="attached")
+    page.wait_for_selector("#tab-clients.active", state="attached")
+    page.set_viewport_size({"width": 1400, "height": 1000})
+
+    # The admin console's sidebar collapses as well.
+    page.goto(f"{server}/ui/admin.html#/overview")
+    page.wait_for_selector("#collapse-btn")
+    page.click("#collapse-btn")
+    page.wait_for_selector("#console.mini", state="attached")
+    page.reload()
+    page.wait_for_selector("#console.mini", state="attached")
+    page.click("#collapse-btn")
+    page.wait_for_selector("#console:not(.mini)", state="attached")
