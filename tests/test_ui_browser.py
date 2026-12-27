@@ -571,3 +571,29 @@ def test_plans_and_trial_reminder(page: Any, server: str) -> None:
     page.wait_for_selector("[data-ann^='trial-']", state="detached")
     page.click("#nav-team")
     page.wait_for_selector(f"#team-seats >> text=Growth {tag} plan, free trial until")
+
+
+def test_email_log_and_background_jobs(page: Any, server: str) -> None:
+    _api_signup(server, "Platform Owner Co", "Platform Owner", PLATFORM_EMAIL)
+    req = urllib.request.Request(
+        f"{server}/auth/forgot",
+        data=json.dumps({"email": PLATFORM_EMAIL}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req):  # noqa: S310 (local test server)
+        pass
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", PLATFORM_EMAIL)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.goto(f"{server}/ui/admin.html#/emails")
+    page.wait_for_selector("#e-table tr[data-email] >> text=Reset your GST Copilot password")
+    page.click("#e-chips [data-chip='sent']")
+    page.wait_for_selector("#e-table .pill.ok >> text=Sent")
+    page.click("#e-retry-due")
+    page.wait_for_selector(".toast >> text=Nothing is due for a retry.")
+    page.click('.nav-item[data-route="system"]')
+    page.wait_for_selector("#s-jobs tr[data-job='due-reminders']")
+    page.wait_for_selector("#s-errors")
+    page.wait_for_selector("[data-check='errors']")

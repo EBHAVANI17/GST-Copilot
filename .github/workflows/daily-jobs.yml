@@ -40,3 +40,8 @@ jobs:
           if [ -z "$JOBS_TOKEN" ]; then exit 0; fi
           curl -sS --fail-with-body --max-time 120 -X POST \
             -H "Authorization: Bearer ${JOBS_TOKEN}" "${APP_URL%/}/internal/jobs/retention-purge"
+      - name: Resend failed email
+        run: |
+          if [ -z "$JOBS_TOKEN" ]; then exit 0; fi
+          curl -sS --fail-with-body --max-time 120 -X POST \
+            -H "Authorization: Bearer ${JOBS_TOKEN}" "${APP_URL%/}/internal/jobs/email-retry"

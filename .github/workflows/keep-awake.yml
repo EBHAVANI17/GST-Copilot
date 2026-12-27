@@ -8,6 +8,10 @@ name: keep-awake
 # Set the repository variable APP_URL (Settings > Secrets and variables > Actions >
 # Variables), e.g. https://your-service.onrender.com. Without it the job does nothing.
 # GitHub may start scheduled runs a few minutes late.
+#
+# Once an hour (the run in the first 10 minutes of the hour) it also resends failed
+# email that is due (ADR 0053). That one call touches the database, so Neon wakes for a
+# few minutes each hour in office hours; without the JOBS_TOKEN secret it is skipped.
 
 on:
   schedule:
@@ -30,3 +34,11 @@ jobs:
           code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 "${APP_URL%/}/health" || true)
           echo "GET /health -> ${code}"
           if [ "$code" != "200" ]; then echo "::warning::/health answered ${code}"; fi
+      - name: Resend failed email (hourly)
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          JOBS_TOKEN: ${{ secrets.JOBS_TOKEN }}
+        run: |
+          if [ -z "$JOBS_TOKEN" ] || [ "$(date -u +%M)" -ge 10 ]; then exit 0; fi
+          curl -sS --max-time 90 -X POST -H "Authorization: Bearer ${JOBS_TOKEN}" \
+            "${APP_URL%/}/internal/jobs/email-retry" || echo "::warning::email-retry failed"

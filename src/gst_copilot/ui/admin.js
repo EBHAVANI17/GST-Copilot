@@ -42,6 +42,10 @@
     if (!iso) return '';
     const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`);
     const s = Math.round((Date.now() - d.getTime()) / 1000);
+    if (s < -60) { // the future: a scheduled retry
+      const m = Math.round(-s / 60);
+      return m < 60 ? `in ${m} min` : `in ${Math.round(m / 60)} h`;
+    }
     if (s < 60) return 'just now';
     const m = Math.round(s / 60);
     if (m < 60) return `${m} min ago`;
@@ -1135,6 +1139,9 @@
       const el = $('#nav-system-count');
       el.textContent = n;
       el.hidden = n === 0;
+      const em = $('#nav-email-count');
+      const failing = sys.ops ? sys.ops.emails_failed_7d + sys.ops.emails_gave_up_7d : 0;
+      if (em) { em.textContent = failing; em.hidden = failing === 0; }
       return sys;
     } catch (_) { return null; }
   }
@@ -1175,7 +1182,24 @@
             : '<div class="dim">None named.</div>'}
             <p class="dim" style="font-size:12.5px;margin:4px 0 0">To add an admin, add their email to PLATFORM_ADMIN_EMAILS (comma separated). They sign up or sign in as usual, then turn on two-factor sign-in.</p>
           </div></section>
-      </div>`;
+      </div>
+      ${sys.ops ? `<div class="grid two" style="margin-top:16px">
+        <section class="card" id="s-jobs"><div class="card-head"><div><h2>Background jobs</h2><div class="sub">Run every morning by the daily-jobs workflow in GitHub</div></div></div>
+          <div class="table-wrap"><table class="data"><thead><tr><th>Job</th><th>Last run</th><th>Result</th></tr></thead><tbody>
+          ${sys.ops.jobs.map((j) => `<tr data-job="${h(j.job)}">
+            <td><div class="nm" style="font-weight:600">${h(j.label)}</div><div class="dim" style="font-size:12px">${h(j.job)}</div></td>
+            <td>${j.status === 'never' ? '<span class="pill warn">Never run</span>' : `<span class="pill ${j.status === 'ok' ? 'ok' : j.status === 'failed' ? 'bad' : 'plain'}">${j.status === 'ok' ? 'OK' : j.status === 'failed' ? 'Failed' : 'Running'}</span> <span class="dim num">${when(j.last_at)}</span>`}</td>
+            <td class="dim" style="font-size:12.5px">${j.status === 'failed' ? `<span style="color:var(--bad)">${h(j.error || '')}</span>` : j.result ? h(jobResult(j)) : ''}</td></tr>`).join('')}
+          </tbody></table></div></section>
+        <section class="card" id="s-errors"><div class="card-head"><div><h2>Recent errors</h2><div class="sub">Unhandled server errors, last 24 hours. Kept 30 days.</div></div></div>
+          ${sys.ops.error_groups.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>Where</th><th class="r">Count</th><th>Last</th></tr></thead><tbody>
+            ${sys.ops.error_groups.map((g) => `<tr><td><div style="font-weight:600"><code>${h(g.method)} ${h(g.route)}</code></div>
+              <div class="dim" style="font-size:12.5px">${h(g.error_type)}${g.last_message ? `: ${h(g.last_message)}` : ''}</div>
+              ${g.last_request_id ? `<div class="dim" style="font-size:12px">Request ID <code>${h(g.last_request_id)}</code></div>` : ''}</td>
+              <td class="r num">${num(g.count)}</td><td class="num dim" style="white-space:nowrap">${when(g.last_at)}</td></tr>`).join('')}
+          </tbody></table></div>` : '<div class="card-body"><div class="dim">No unhandled errors in the last 24 hours.</div></div>'}
+        </section>
+      </div>` : ''}`;
     $('#s-refresh').addEventListener('click', () => route());
     const tb = $('#s-test-email');
     if (tb) tb.addEventListener('click', async () => {
@@ -1188,6 +1212,79 @@
       } catch (err) { $('#s-test-result').textContent = err.message; }
       tb.disabled = false;
     });
+  }
+
+  function jobResult(j) {
+    const r = j.result || {};
+    if (j.job === 'due-reminders') return `${num(r.sent || 0)} email(s) sent`;
+    if (j.job === 'email-retry') return `${num(r.sent || 0)} of ${num(r.retried || 0)} resent${r.expired ? `, ${num(r.expired)} expired` : ''}`;
+    if (j.job === 'retention-purge') {
+      const removed = r.removed || {};
+      const total = Object.values(removed).reduce((a, b) => a + Number(b || 0), 0);
+      return `${num(total)} old record(s) removed`;
+    }
+    return '';
+  }
+
+  // ---- Email log (ADR 0053)
+  const E_PILL = { sent: ['ok', 'Sent'], failed: ['warn', 'Will retry'], gave_up: ['bad', 'Gave up'], queued: ['plain', 'Sending'] };
+  const E_KIND = { invite: 'Invite', reset: 'Password reset', reminder: 'Due reminder', support: 'Support', other: 'Other' };
+  const emailUi = { state: 'all', q: '' };
+  async function pageEmails(params) {
+    setNav('emails');
+    setCrumbs([{ label: 'Email log' }]);
+    if (params.get('state')) emailUi.state = params.get('state');
+    content().innerHTML = `
+      <div class="page-head">
+        <div><h1>Email log</h1><p>Every email the platform sends: invites, password resets, reminders and support replies. Failures are retried after 5, 15 and 60 minutes, then 6 hours; after 5 tries the email is given up. What the email said is not kept once it is sent, because it can hold sign-in links.</p></div>
+        <div class="page-actions"><button type="button" class="btn" id="e-retry-due">Retry due now</button></div>
+      </div>
+      <section class="card">
+        <div class="toolbar">
+          <input type="search" class="field search-field" id="e-q" placeholder="Search address or subject" value="${h(emailUi.q)}" aria-label="Search email">
+          <div class="chips" id="e-chips"></div>
+        </div>
+        <div id="e-table"><div class="skel" style="height:200px;margin:16px"></div></div>
+      </section>`;
+    const draw = async () => {
+      const log = await api(`/platform/emails?state=${emailUi.state}${emailUi.q ? `&q=${encodeURIComponent(emailUi.q)}` : ''}`);
+      const c = log.counts;
+      $('#e-chips').innerHTML = [['all', 'All', c.sent + c.failed + c.gave_up + c.queued], ['sent', 'Sent', c.sent], ['failed', 'Will retry', c.failed], ['gave_up', 'Gave up', c.gave_up]].map(([k, l, n]) =>
+        `<button type="button" class="chip ${emailUi.state === k ? 'on' : ''}" data-chip="${k}">${l} <span class="n">${num(n)}</span></button>`).join('');
+      $$('#e-chips [data-chip]').forEach((b) => b.addEventListener('click', () => { emailUi.state = b.dataset.chip; draw(); }));
+      $('#e-table').innerHTML = log.items.length ? `<div class="table-wrap"><table class="data">
+        <thead><tr><th>To</th><th>Email</th><th>Firm</th><th>Status</th><th>Tries</th><th>When</th><th></th></tr></thead>
+        <tbody>${log.items.map((e) => `<tr data-email="${e.id}">
+          <td>${h(e.to)}</td>
+          <td><div style="font-weight:600">${h(e.subject)}</div><div class="dim" style="font-size:12px">${E_KIND[e.kind] || h(e.kind)}</div>
+            ${e.last_error && e.status !== 'sent' ? `<div style="font-size:12px;color:var(--bad)">${h(e.last_error)}</div>` : ''}</td>
+          <td>${e.firm_id ? `<a class="link" href="#/firms/${e.firm_id}">${h(e.firm_name || '')}</a>` : '<span class="dim">Platform</span>'}</td>
+          <td><span class="pill ${E_PILL[e.status][0]}">${E_PILL[e.status][1]}</span>${e.status === 'failed' && e.next_attempt_at ? `<div class="dim" style="font-size:12px">Next try ${when(e.next_attempt_at)}</div>` : ''}</td>
+          <td class="num">${e.attempts}</td>
+          <td class="num dim" title="${h(e.created_at || '')}">${when(e.created_at)}</td>
+          <td class="r">${e.can_retry ? `<button type="button" class="btn btn-sm" data-retry="${e.id}">Retry</button>` : ''}</td>
+        </tr>`).join('')}</tbody></table></div>
+        <div class="table-foot"><span>Latest ${num(log.items.length)} · counts are for the last 30 days</span></div>`
+        : '<div class="empty"><div class="t">No email here</div>Emails appear as soon as the platform sends one.</div>';
+      $$('[data-retry]').forEach((b) => b.addEventListener('click', async () => {
+        b.disabled = true;
+        try {
+          const r = await api(`/platform/emails/${b.dataset.retry}/retry`, { method: 'POST' });
+          toast(r.status === 'sent' ? 'Sent.' : `Still failing: ${r.last_error || 'unknown error'}`, r.status === 'sent' ? undefined : 'error');
+          await draw();
+        } catch (err) { toast(err.message, 'error'); b.disabled = false; }
+      }));
+    };
+    $('#e-retry-due').addEventListener('click', async () => {
+      try {
+        const r = await api('/platform/emails/retry-due', { method: 'POST' });
+        toast(r.retried || r.expired ? `${r.sent} of ${r.retried} resent${r.expired ? `; ${r.expired} expired` : ''}.` : 'Nothing is due for a retry.');
+        await draw();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+    let t;
+    $('#e-q').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { emailUi.q = e.target.value.trim(); draw(); }, 200); });
+    await draw();
   }
 
   // ---- Admin log
@@ -1220,6 +1317,7 @@
     ['Admin log', '#/log', 'Changes made from this console'],
     ['Plans', '#/plans', 'Seats, prices and trials'],
     ['Trials', '#/firms?status=trial', 'Firms on a free trial'],
+    ['Email log', '#/emails', 'Sent and failed email, retry'],
     ['Announcements', '#/announcements', 'Banners in the workspace'],
     ['System status', '#/system', 'Which settings are working'],
     ['Users locked out', '#/users?status=locked', 'Filtered list'],
@@ -1328,6 +1426,7 @@
       else if (parts[0] === 'support') await pageSupport(params);
       else if (parts[0] === 'log') await pageLog();
       else if (parts[0] === 'plans') await pagePlans();
+      else if (parts[0] === 'emails') await pageEmails(params);
       else if (parts[0] === 'announcements') await pageAnnouncements();
       else if (parts[0] === 'system') await pageSystem();
       else await pageOverview();

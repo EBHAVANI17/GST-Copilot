@@ -532,6 +532,67 @@ class Plan(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class EmailOutbox(Base):
+    """Every email the app sends, for retries and the console's Email log (ADR 0053).
+
+    The body holds sign-in links, so it is kept only until the email is sent, and blanked
+    after a day if it never is."""
+
+    __tablename__ = "email_outbox"
+    __table_args__ = (Index("ix_email_outbox_status_next", "status", "next_attempt_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    to_addr: Mapped[str] = mapped_column(String(320))
+    subject: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str] = mapped_column(Text, default="")
+    kind: Mapped[str] = mapped_column(String(30), default="other")
+    status: Mapped[str] = mapped_column(String(12), default="queued")  # queued|sent|failed|gave_up
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(String(300))
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+
+class JobRun(Base):
+    """One run of a daily job (ADR 0053): history, and once-a-day reminders."""
+
+    __tablename__ = "job_runs"
+    __table_args__ = (Index("ix_job_runs_job_started", "job", "started_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job: Mapped[str] = mapped_column(String(40))
+    run_key: Mapped[str] = mapped_column(String(80))
+    status: Mapped[str] = mapped_column(String(10), default="running")  # running|ok|failed
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
+    error: Mapped[str | None] = mapped_column(String(300))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ErrorEvent(Base):
+    """An unhandled server error (ADR 0053). No request body or query string is kept."""
+
+    __tablename__ = "error_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_id: Mapped[str | None] = mapped_column(String(64))
+    method: Mapped[str] = mapped_column(String(10))
+    route: Mapped[str] = mapped_column(String(200))
+    error_type: Mapped[str] = mapped_column(String(120))
+    message: Mapped[str] = mapped_column(String(300), default="")
+    user_id: Mapped[int | None] = mapped_column(Integer)
+    org_id: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+
 WORKSPACE_TABLES = [
     Organization.__table__,
     User.__table__,
@@ -550,4 +611,7 @@ WORKSPACE_TABLES = [
     Announcement.__table__,
     FirmNote.__table__,
     Plan.__table__,
+    EmailOutbox.__table__,
+    JobRun.__table__,
+    ErrorEvent.__table__,
 ]

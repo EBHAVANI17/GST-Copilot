@@ -200,7 +200,7 @@ async def _full(session: AsyncSession, ticket_id: int, *, internal: bool) -> Tic
 
 async def _notify(to: list[str], subject: str, body: str) -> None:
     for addr in to:
-        await send_email(addr, subject, body)
+        await send_email(addr, subject, body, kind="support")
 
 
 # ---------------------------------------------------------------- firm side

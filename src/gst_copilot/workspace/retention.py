@@ -7,13 +7,14 @@ rows. Run daily by the worker, or with `python -m gst_copilot.workspace purge`.
 
 import logging
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.config import get_settings
-from gst_copilot.db.models import Activity, AskLog, Organization
+from gst_copilot.db.models import Activity, AskLog, EmailOutbox, ErrorEvent, JobRun, Organization
 
 log = logging.getLogger("gst_copilot.retention")
 
@@ -57,6 +58,16 @@ async def purge_expired(session: AsyncSession, now: datetime | None = None) -> d
                 await run(AskLog, "ask_logs", days, org_id)
     except DBAPIError:
         counts["ask_logs"] = 0
+    await session.commit()
+    # ADR 0053: operations records, on fixed periods.
+    ops: list[tuple[str, Any, Any, int]] = [
+        ("error_events", ErrorEvent, ErrorEvent.created_at, 30),
+        ("job_runs", JobRun, JobRun.started_at, 90),
+        ("email_outbox", EmailOutbox, EmailOutbox.created_at, 90),
+    ]
+    for key, table, column, days in ops:
+        result = await session.execute(delete(table).where(column < now - timedelta(days=days)))
+        counts[key] = int(result.rowcount or 0)  # type: ignore[attr-defined]
     await session.commit()
     log.info("retention purge", extra={"fields": counts})
     return counts

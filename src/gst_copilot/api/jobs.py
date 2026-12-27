@@ -3,11 +3,13 @@
 Google Cloud Scheduler (or any cron) calls, once a day:
     POST /internal/jobs/due-reminders     employees' overdue and due-soon email
     POST /internal/jobs/retention-purge   delete history past each firm's retention
+    POST /internal/jobs/email-retry       resend failed email that is due (ADR 0053)
 with "Authorization: Bearer $JOBS_TOKEN". Without JOBS_TOKEN the routes answer 404.
 """
 
 import hmac
 import logging
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
@@ -15,6 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.config import get_settings
 from gst_copilot.db.session import get_session
+from gst_copilot.ops.jobs import run
+from gst_copilot.ops.outbox import retry_due
+from gst_copilot.workspace.mailer import deliver_now
 
 router = APIRouter(prefix="/internal/jobs", tags=["jobs"], include_in_schema=False)
 log = logging.getLogger("gst_copilot.jobs")
@@ -30,17 +35,26 @@ def _check(authorization: str | None) -> None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Bad job token.")
 
 
+def _today() -> str:
+    return datetime.now(UTC).date().isoformat()
+
+
 @router.post("/due-reminders")
 async def due_reminders(
     session: Session,
     authorization: Annotated[str | None, Header()] = None,
+    force: bool = False,
 ) -> dict[str, Any]:
+    """Once a day: a second call the same day is skipped unless force=true (ADR 0053)."""
     _check(authorization)
     from gst_copilot.workspace.reminders import send_due_reminders
 
-    sent = await send_due_reminders(session)
-    log.info("job due-reminders", extra={"fields": {"sent": sent}})
-    return {"job": "due-reminders", "sent": sent}
+    async def work() -> dict[str, Any]:
+        return {"sent": await send_due_reminders(session)}
+
+    out = await run("due-reminders", _today(), work, once=not force)
+    log.info("job due-reminders", extra={"fields": out})
+    return out
 
 
 @router.post("/retention-purge")
@@ -51,6 +65,24 @@ async def retention_purge(
     _check(authorization)
     from gst_copilot.workspace.retention import purge_expired
 
-    removed = await purge_expired(session)
-    log.info("job retention-purge", extra={"fields": removed})
-    return {"job": "retention-purge", "removed": removed}
+    async def work() -> dict[str, Any]:
+        return {"removed": await purge_expired(session)}
+
+    out = await run("retention-purge", _today(), work)
+    log.info("job retention-purge", extra={"fields": out})
+    return out
+
+
+@router.post("/email-retry")
+async def email_retry(
+    session: Session,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    _check(authorization)
+
+    async def work() -> dict[str, Any]:
+        return await retry_due(session, deliver_now)
+
+    out = await run("email-retry", datetime.now(UTC).isoformat(timespec="minutes"), work)
+    log.info("job email-retry", extra={"fields": out})
+    return out

@@ -75,7 +75,7 @@ async def send_due_reminders(session: AsyncSession, today: date | None = None) -
             + f"\n\nOpen your task list: {link('/ui/')}\n\n{DISCLAIMER}\n"
             "You can turn these emails off from your account menu.\n"
         )
-        if await send_email(user.email, subject, body):
+        if await send_email(user.email, subject, body, kind="reminder", org_id=user.org_id):
             sent += 1
     log.info("due reminders sent", extra={"fields": {"emails": sent}})
     return sent

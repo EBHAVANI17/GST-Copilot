@@ -38,6 +38,11 @@ Severity: **P0** fix now (security, live today), **P1** reliability and operatio
 | U2 | User | Email, platform admins, sign-up and SSO settings | See System status in the console | As listed there. |
 | B1 | Blocked | Law library refresh and answer model upgrade | Needs sources and keys | Unchanged. |
 
+## Status
+
+G1 to G6 are done (version 0.48.0, ADR 0053). While testing G6 a pre-existing bug was
+found and fixed: every 500 response reported its request ID as "-".
+
 ## 3. Plan
 
 1. **This round (P0 and P1):** G1, G2, G3, then G4, G5, G6. One commit for the security

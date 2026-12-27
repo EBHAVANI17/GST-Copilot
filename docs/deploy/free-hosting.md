@@ -61,6 +61,11 @@ Render URL.
        private Notes tab for your own records.
      - Set up what you sell under Plans (seats, price shown, free trial days, which plan
        new sign-ups get). Give or extend a firm's trial on its Plan and seats tab.
+     - Email log shows every email sent, and why one failed; failures are retried by
+       themselves (needs JOBS_TOKEN). System status lists the background jobs' last runs
+       and any server errors with their request IDs.
+     - On the live site /metrics and the API docs are closed: set METRICS_TOKEN to read
+       metrics, API_DOCS_ENABLED=true for the docs.
      - **Firms:** every firm, its plan, seats and activity.
      - **Users:** every user of every firm, with search and filters. Manage a user to
        reset their password, unlock them, sign them out, turn off two-factor or

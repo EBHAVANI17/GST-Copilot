@@ -405,6 +405,8 @@ async def forgot_password(body: ForgotRequest, session: Session) -> dict[str, bo
             user.email,
             "Reset your GST Copilot password",
             reset_body(user.full_name, link(f"/ui/#setpw={token}"), minutes),
+            kind="reset",
+            org_id=user.org_id,
         )
         add_activity(
             session,

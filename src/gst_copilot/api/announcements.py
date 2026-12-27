@@ -9,7 +9,7 @@ It reports whether a setting is present, never its value.
 """
 
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -23,6 +23,7 @@ from gst_copilot.config import get_settings
 from gst_copilot.db.models import Announcement, Organization, User
 from gst_copilot.db.session import get_session
 from gst_copilot.workspace.deps import CurrentUser
+from gst_copilot.workspace.mailer import email_enabled
 
 router = APIRouter(prefix="/announcements", tags=["announcements"])
 platform_router = APIRouter(prefix="/platform", tags=["platform"])
@@ -235,6 +236,7 @@ class SystemOut(BaseModel):
     app_base_url: str
     checks: list[Check]
     admins: list[AdminStatus]
+    ops: Any = None  # ADR 0053: OpsSummary (jobs, recent errors, email failures)
 
 
 @platform_router.get("/system", response_model=SystemOut)
@@ -337,18 +339,34 @@ async def system_status(principal: PlatformAdmin, session: Session) -> SystemOut
         if s.allow_signup
         else "",
     )
+    # ADR 0053: from the recorded runs, emails and errors, not only the settings.
+    from gst_copilot.api.ops import job_check, ops_summary
+
+    ops = await ops_summary(session)
+    add("jobs", "Automation", "Daily jobs", *job_check(bool(s.jobs_token), ops))
+    if email_enabled():
+        bad = ops.emails_gave_up_7d
+        add(
+            "email_delivery",
+            "Email",
+            "Email delivery",
+            "bad" if bad else ("warn" if ops.emails_failed_7d else "ok"),
+            f"Last 7 days: {ops.emails_failed_7d} waiting to retry, {bad} given up."
+            if bad or ops.emails_failed_7d
+            else "No failed email in the last 7 days.",
+            "Open the Email log to see why, and retry." if bad or ops.emails_failed_7d else "",
+        )
     add(
-        "jobs",
-        "Automation",
-        "Daily jobs",
-        "ok" if s.jobs_token else "warn",
-        "JOBS_TOKEN is set: due-date reminders and data clean-up can run every day."
-        if s.jobs_token
-        else "JOBS_TOKEN is not set, so the daily reminder and clean-up jobs cannot run.",
-        ""
-        if s.jobs_token
-        else "Set JOBS_TOKEN on the server, and the same value as the JOBS_TOKEN secret in GitHub "
-        "with an APP_URL variable. See docs/deploy/email.md.",
+        "errors",
+        "Reliability",
+        "Server errors",
+        "warn" if ops.errors_24h else "ok",
+        f"{ops.errors_24h} unhandled error(s) in the last 24 hours. See Recent errors below."
+        if ops.errors_24h
+        else "No unhandled errors in the last 24 hours.",
+        "Give the request ID to whoever maintains the code; it finds the full log line."
+        if ops.errors_24h
+        else "",
     )
     add(
         "rate_limit",
@@ -416,4 +434,5 @@ async def system_status(principal: PlatformAdmin, session: Session) -> SystemOut
         app_base_url=s.app_base_url,
         checks=checks,
         admins=admins,
+        ops=ops.model_dump(),
     )

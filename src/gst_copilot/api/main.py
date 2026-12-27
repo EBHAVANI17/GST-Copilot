@@ -34,6 +34,7 @@ from gst_copilot.api.governance import router as governance_router
 from gst_copilot.api.health import router as health_router
 from gst_copilot.api.jobs import router as jobs_router
 from gst_copilot.api.notices import router as notices_router
+from gst_copilot.api.ops import router as ops_router
 from gst_copilot.api.plans import platform_router as plans_platform_router
 from gst_copilot.api.plans import router as plans_router
 from gst_copilot.api.platform import router as platform_router
@@ -48,8 +49,9 @@ from gst_copilot.api.tds_rates import router as tds_rates_router
 from gst_copilot.api.team import router as team_router
 from gst_copilot.api.warmup import warm_up
 from gst_copilot.config import get_settings
-from gst_copilot.db.session import get_engine
+from gst_copilot.db.session import get_engine, get_session, reset_side_source, set_side_source
 from gst_copilot.logging import configure_logging, request_id_var
+from gst_copilot.ops.errors import record_error
 from gst_copilot.workspace.ratelimit import rate_limit_middleware
 
 log = logging.getLogger("gst_copilot.request")
@@ -126,6 +128,7 @@ def create_app() -> FastAPI:
     app.include_router(console_router)  # quick search, firm notes (ADR 0051)
     app.include_router(plans_platform_router)  # plans and trials (ADR 0052)
     app.include_router(plans_router)
+    app.include_router(ops_router)  # email log, jobs, errors (ADR 0053)
     app.include_router(notices_router)  # M13 (ADR 0037)
     app.include_router(filings_router)  # return filing (ADR 0039)
     app.include_router(tds_rates_router)  # TDS/TCS rate tables (ADR 0044)
@@ -154,10 +157,16 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(Exception)
     async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-        request_id = request_id_var.get()
+        # The error handler runs outside request_context, where request_id_var is already
+        # reset; the middleware leaves the ID on the request (ADR 0053).
+        request_id = getattr(request.state, "request_id", None) or request_id_var.get()
         log.exception(
             "unhandled server exception",
             extra={"fields": {"request_id": request_id, "path": request.url.path}},
+        )
+        # ADR 0053: kept for the console's System status, in the request's database.
+        await record_error(
+            request, exc, request_id, request.app.dependency_overrides.get(get_session)
         )
         return JSONResponse(
             status_code=500,
@@ -177,12 +186,16 @@ def create_app() -> FastAPI:
         # otherwise make a new one. It goes into every log line and back to the caller.
         request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
         token = request_id_var.set(request_id)
+        request.state.request_id = request_id
+        # ADR 0053: outbox, job and error records use the request's database.
+        side = set_side_source(request.app.dependency_overrides.get(get_session))
         start = time.perf_counter()
         try:
             response = await call_next(request)
         finally:
             duration_ms = round((time.perf_counter() - start) * 1000, 1)
             request_id_var.reset(token)
+            reset_side_source(side)
         route = request.scope.get("route")
         metrics.observe(
             request.method,
