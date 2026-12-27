@@ -134,6 +134,9 @@ async def sso_callback(
             summary=f"{user.full_name} linked their {p.label} account ({who.email})",
         )
     linked.last_used_at = now
+    # ADR 0054: Google and Microsoft confirmed this address for us.
+    if user.email_verified_at is None and who.email.lower() == user.email:
+        user.email_verified_at = now
     if user.totp_enabled:
         await session.commit()
         token = create_token(user.id, org.id, user.token_version, MFA_TOKEN_SECONDS, "mfa")

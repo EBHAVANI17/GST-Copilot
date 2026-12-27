@@ -10,15 +10,17 @@ Two ways to sign a request (M10, ADR 0034):
 
 import hmac
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.config import get_settings
-from gst_copilot.db.models import Organization, User
+from gst_copilot.db.models import Organization, User, UserSession
 from gst_copilot.db.session import get_session
+from gst_copilot.workspace.devices import SEEN_EVERY, aware
 from gst_copilot.workspace.security import decode_token
 
 # Higher number = more rights. Each role can do everything the roles below it can.
@@ -39,6 +41,7 @@ _UNAUTHORIZED = HTTPException(
 class Principal:
     user: User
     org: Organization
+    sid: str | None = None  # this device's session (ADR 0054)
 
     @property
     def rank(self) -> int:
@@ -56,17 +59,21 @@ async def _principal_for(token: str, session: AsyncSession) -> Principal | None:
     claims = decode_token(token)
     if claims is None:
         return None
-    # One round trip for the user and the firm: every signed-in request pays for it.
-    row = (
-        await session.execute(
-            select(User, Organization)
-            .join(Organization, Organization.id == User.org_id)
-            .where(User.id == claims.user_id)
+    # One round trip for the user, the firm and (ADR 0054) this device's session: every
+    # signed-in request pays for it.
+    stmt = (
+        select(User, Organization, UserSession)
+        .join(Organization, Organization.id == User.org_id)
+        .outerjoin(
+            UserSession,
+            and_(UserSession.sid == (claims.sid or ""), UserSession.user_id == User.id),
         )
-    ).first()
+        .where(User.id == claims.user_id)
+    )
+    row = (await session.execute(stmt)).first()
     if row is None:
         return None
-    user, org = row
+    user, org, device = row
     if (
         not user.is_active
         or user.org_id != claims.org_id
@@ -74,7 +81,15 @@ async def _principal_for(token: str, session: AsyncSession) -> Principal | None:
         or not org.is_active
     ):
         return None
-    return Principal(user=user, org=org)
+    if claims.sid:
+        now = datetime.now(UTC)
+        if device is None or device.revoked_at is not None:
+            return None  # signed out from the account menu
+        seen = aware(device.last_seen_at)
+        if seen is None or now - seen > SEEN_EVERY:
+            device.last_seen_at = now
+            await session.commit()
+    return Principal(user=user, org=org, sid=claims.sid)
 
 
 async def optional_principal(

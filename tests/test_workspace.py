@@ -655,6 +655,9 @@ async def test_email_invite_sets_password_once(client: AsyncClient, outbox: list
 
 async def test_forgot_password(client: AsyncClient, outbox: list[Any]) -> None:
     await signup(client)
+    # With email on, sign-up asks the owner to confirm the address (ADR 0054).
+    assert [m.subject for m in outbox] == ["Confirm your email for GST Copilot"]
+    outbox.clear()
     r = await client.post("/auth/forgot", json={"email": "nobody@sharma.in"})
     assert r.status_code == 202 and outbox == []  # same answer, no email
     r = await client.post("/auth/forgot", json={"email": "Owner@Sharma.in"})

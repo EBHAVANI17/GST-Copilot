@@ -188,6 +188,7 @@
   function signInTags(u) {
     const t = ['Password'];
     if (u.totp_enabled) t.push('2FA');
+    if (u.email_verified === false) t.push('Email not confirmed');
     u.sign_in_with.forEach((p) => t.push(p === 'google' ? 'Google' : 'Microsoft'));
     return `<div class="tags">${t.map((x) => `<span class="tag">${x}</span>`).join('')}</div>`;
   }
@@ -665,6 +666,7 @@
     ['never', 'Invited, not signed in', (u) => u.is_active && !u.last_login_at],
     ['locked', 'Locked out', (u) => u.is_active && u.locked],
     ['no2fa', 'No two-factor', (u) => u.is_active && !u.totp_enabled],
+    ['unverified', 'Email not confirmed', (u) => u.is_active && u.email_verified === false],
     ['deactivated', 'Deactivated', (u) => !u.is_active],
   ];
   async function pageUsers(params) {

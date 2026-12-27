@@ -95,6 +95,7 @@ class TokenClaims:
     org_id: int
     version: int
     expires_at: int
+    sid: str | None = None  # ADR 0054: the signed-in device; None in older tokens
 
 
 def create_token(
@@ -103,6 +104,7 @@ def create_token(
     version: int,
     ttl_seconds: int | None = None,
     purpose: str = "access",
+    sid: str | None = None,
 ) -> str:
     """A signed token. purpose "access" signs a user in; "setpw" only lets them set a
     password once (invite and reset links). Each is refused where the other is expected."""
@@ -114,6 +116,8 @@ def create_token(
         "exp": int(time.time()) + ttl,
         "pur": purpose,
     }
+    if sid:
+        payload["sid"] = sid
     body = _b64(json.dumps(payload, separators=(",", ":")).encode())
     return f"{body}.{_sign(body)}"
 
@@ -132,6 +136,7 @@ def decode_token(token: str, purpose: str = "access") -> TokenClaims | None:
             org_id=int(data["org"]),
             version=int(data["ver"]),
             expires_at=int(data["exp"]),
+            sid=str(data["sid"]) if data.get("sid") else None,
         )
     except (ValueError, KeyError, TypeError):
         return None

@@ -273,3 +273,16 @@
 .ann-text span { color: var(--text-muted); }
 .ann-close { flex: none; border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: var(--text-muted); padding: 2px 6px; border-radius: 6px; }
 .ann-close:hover { background: rgba(0, 0, 0, 0.06); }
+
+/* ADR 0054: confirm-email reminder and signed-in devices */
+.ann-action { flex: none; }
+.device-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.device-row {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border, #e5e7eb);
+  border-radius: 12px; background: var(--surface, #fff); transition: opacity .25s ease, transform .25s ease;
+}
+.device-row.current { border-color: var(--primary, #2563eb); box-shadow: 0 0 0 3px var(--primary-light, rgba(37, 99, 235, .12)); }
+.device-row.leaving { opacity: 0; transform: translateX(16px); }
+.device-icon { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--primary-light, #eef2ff); color: var(--primary, #2563eb); font-size: 18px; }
+.device-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.device-text span { font-size: 13px; color: var(--text-muted, #6b7280); }

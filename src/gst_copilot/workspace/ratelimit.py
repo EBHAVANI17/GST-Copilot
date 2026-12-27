@@ -24,6 +24,8 @@ AUTH_PATHS = {
     "/auth/signup",
     "/auth/forgot",
     "/auth/set-password",
+    "/auth/verify-email",
+    "/auth/verify-email/resend",
 }
 TOOL_PATHS = {
     "/ask",

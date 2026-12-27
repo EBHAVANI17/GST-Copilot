@@ -334,6 +334,7 @@
       try { await api('/auth/logout-all', { method: 'POST' }); } catch (_) { /* signing out anyway */ }
       signOut();
     });
+    document.getElementById('btn-devices').addEventListener('click', () => openDevicesDrawer());
     document.getElementById('btn-change-password').addEventListener('click', () => openPasswordDrawer(false));
     document.getElementById('btn-two-factor').addEventListener('click', () => openTwoFactorDrawer(false));
     document.getElementById('btn-reminders').addEventListener('click', async () => {
@@ -443,6 +444,38 @@
   }
 
   // ------------------------------------------------------- two-factor (M10)
+
+  // ADR 0054: where this person is signed in; sign out any one of them.
+  async function openDevicesDrawer() {
+    openDrawer('Signed-in devices', 'ACCOUNT', '<div class="loading-text">Loading...</div>');
+    const body = document.getElementById('drawer-body');
+    let rows = [];
+    try { rows = await api('/auth/sessions'); } catch (err) {
+      body.innerHTML = `<div class="alert alert-error">${h(err.message)}</div>`;
+      return;
+    }
+    const ago = (iso) => {
+      const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+      return m < 5 ? 'Active now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    };
+    body.innerHTML = `
+      <p class="section-desc">Sign out anywhere you do not recognise. Older sign-ins from before this list existed are not shown; "Sign out on all devices" ends those too.</p>
+      <ul class="device-list" id="device-list">${rows.map((d) => `
+        <li class="device-row${d.current ? ' current' : ''}" data-device="${d.id}">
+          <span class="device-icon" aria-hidden="true">${/iPhone|Android/.test(d.device) ? '&#9744;' : '&#9635;'}</span>
+          <span class="device-text"><strong>${h(d.device)}</strong>
+            <span>${d.current ? 'This device' : h(ago(d.last_seen_at))}${d.ip_hint ? ` &middot; ${h(d.ip_hint)}` : ''} &middot; signed in ${h(new Date(d.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }))}</span></span>
+          ${d.current ? '<span class="badge badge-green">Current</span>' : `<button type="button" class="btn btn-sm btn-outline" data-end="${d.id}">Sign out</button>`}
+        </li>`).join('') || '<li class="empty-state">No other devices.</li>'}</ul>`;
+    body.querySelectorAll('[data-end]').forEach((b) => b.addEventListener('click', async () => {
+      try {
+        await api(`/auth/sessions/${b.dataset.end}`, { method: 'DELETE' });
+        b.closest('li').classList.add('leaving');
+        setTimeout(() => b.closest('li').remove(), 250);
+        toast('Signed out that device.');
+      } catch (err) { toast(err.message, 'error'); }
+    }));
+  }
 
   function openTwoFactorDrawer(forced) {
     const on = ws.me.user.totp_enabled;
@@ -567,6 +600,10 @@
       return;
     }
     renderAnnouncements();
+    if (ws.verifiedNotice) {
+      const n = ws.verifiedNotice; ws.verifiedNotice = null;
+      if (n.startsWith('!')) toast(n.slice(1), 'error'); else toast(n);
+    }
     await Promise.all([loadUsers(), loadClientOptions()]);
     // A link from a support email (/ui/#support) opens Help and support.
     if (window.location.hash === '#support') {
@@ -607,13 +644,26 @@
     let dismissed = [];
     try { dismissed = JSON.parse(localStorage.getItem(DISMISSED_KEY) || '[]').map(String); } catch (_) { dismissed = []; }
     const shown = items.filter((a) => !dismissed.includes(String(a.id)));
+    // ADR 0054: until the address is confirmed, a reminder that cannot be dismissed.
+    if (ws.me && ws.me.user.email_verified === false) {
+      shown.unshift({ id: 'verify', level: 'warning', verify: true,
+        title: `Confirm your email address (${ws.me.user.email}).`,
+        body: 'Open the link we sent you. Invites and password resets go to this address.' });
+    }
     box.hidden = shown.length === 0;
     box.innerHTML = shown.map((a) => `
       <div class="announcement ${h(a.level)}" role="status" data-ann="${a.id}">
         <span class="ann-label">${a.level === 'maintenance' ? 'Maintenance' : a.level === 'warning' ? 'Important' : 'News'}</span>
         <span class="ann-text"><strong>${h(a.title)}</strong>${a.body ? ` <span>${h(a.body)}</span>` : ''}</span>
-        <button type="button" class="ann-close" aria-label="Dismiss announcement" data-ann-close="${a.id}">&times;</button>
+        ${a.verify ? '<button type="button" class="btn btn-sm btn-outline ann-action" id="btn-verify-resend">Send the link again</button>'
+          : `<button type="button" class="ann-close" aria-label="Dismiss announcement" data-ann-close="${a.id}">&times;</button>`}
       </div>`).join('');
+    const resend = document.getElementById('btn-verify-resend');
+    if (resend) resend.addEventListener('click', async () => {
+      resend.disabled = true;
+      try { toast((await api('/auth/verify-email/resend', { method: 'POST' })).detail); }
+      catch (err) { toast(err.message, 'error'); resend.disabled = false; }
+    });
     box.querySelectorAll('[data-ann-close]').forEach((b) => b.addEventListener('click', () => {
       const id = String(b.dataset.annClose);
       localStorage.setItem(DISMISSED_KEY, JSON.stringify([...dismissed, id].slice(-50)));
@@ -1386,6 +1436,15 @@
         showAuth(SSO_ERRORS[back[3]] || SSO_ERRORS.failed);
         return;
       }
+    }
+    const v = window.location.hash.match(/^#verify=([A-Za-z0-9_\-.]+)$/);
+    if (v) {
+      // ADR 0054: the link from the confirmation email.
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      try {
+        await api('/auth/verify-email', { method: 'POST', json: { token: v[1] } });
+        ws.verifiedNotice = 'Thank you. Your email address is confirmed.';
+      } catch (err) { ws.verifiedNotice = `!${err.message}`; }
     }
     const m = window.location.hash.match(/^#setpw=([A-Za-z0-9_\-.]+)$/);
     if (m) {

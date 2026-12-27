@@ -223,6 +223,7 @@ class PlatformUser(BaseModel):
     role: str
     is_active: bool
     totp_enabled: bool
+    email_verified: bool = True  # ADR 0054
     locked: bool
     must_change_password: bool
     sign_in_with: list[str]
@@ -261,6 +262,7 @@ async def _users(session: AsyncSession, stmt: Any) -> list[PlatformUser]:
             role=u.role,
             is_active=u.is_active,
             totp_enabled=bool(u.totp_enabled),
+            email_verified=u.email_verified_at is not None,
             locked=_is_locked(u),
             must_change_password=bool(u.must_change_password),
             sign_in_with=linked.get(u.id, []),

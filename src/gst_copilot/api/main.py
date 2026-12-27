@@ -52,7 +52,8 @@ from gst_copilot.config import get_settings
 from gst_copilot.db.session import get_engine, get_session, reset_side_source, set_side_source
 from gst_copilot.logging import configure_logging, request_id_var
 from gst_copilot.ops.errors import record_error
-from gst_copilot.workspace.ratelimit import rate_limit_middleware
+from gst_copilot.workspace.devices import client_hints
+from gst_copilot.workspace.ratelimit import client_ip, rate_limit_middleware
 
 log = logging.getLogger("gst_copilot.request")
 UI_DIR = Path(__file__).resolve().parent.parent / "ui"
@@ -187,6 +188,8 @@ def create_app() -> FastAPI:
         request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
         token = request_id_var.set(request_id)
         request.state.request_id = request_id
+        # ADR 0054: which browser signs in, for the account's list of devices.
+        hints = client_hints.set((request.headers.get("user-agent", ""), client_ip(request)))
         # ADR 0053: outbox, job and error records use the request's database.
         side = set_side_source(request.app.dependency_overrides.get(get_session))
         start = time.perf_counter()
@@ -196,6 +199,7 @@ def create_app() -> FastAPI:
             duration_ms = round((time.perf_counter() - start) * 1000, 1)
             request_id_var.reset(token)
             reset_side_source(side)
+            client_hints.reset(hints)
         route = request.scope.get("route")
         metrics.observe(
             request.method,

@@ -597,3 +597,32 @@ def test_email_log_and_background_jobs(page: Any, server: str) -> None:
     page.wait_for_selector("#s-jobs tr[data-job='due-reminders']")
     page.wait_for_selector("#s-errors")
     page.wait_for_selector("[data-check='errors']")
+
+
+def test_confirm_email_and_signed_in_devices(page: Any, server: str) -> None:
+    """ADR 0054: the confirm-email reminder, the link, and the list of devices."""
+    from gst_copilot.workspace.security import sign_blob
+
+    tag = uuid.uuid4().hex[:6]
+    email = f"ui-verify-{tag}@example.in"
+    _api_signup(server, f"Verify Firm {tag}", "Neha Joshi", email)
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", email)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.wait_for_selector("#announcements >> text=Confirm your email address")
+    page.click("#btn-verify-resend")
+    page.wait_for_selector(f"text=We sent a new link to {email}")
+    # Signed-in devices: this browser is listed as the current one.
+    page.click("#user-menu-btn")
+    page.click("#btn-devices")
+    page.wait_for_selector(".device-row.current >> text=This device")
+    page.click("#drawer-close")
+    # The link from the email confirms the address and the reminder goes.
+    uid = page.evaluate("fetch('/auth/me').then((r) => r.json()).then((m) => m.user.id)")
+    token = sign_blob({"uid": uid, "email": email}, 3600, "verify-email")
+    page.goto("about:blank")  # an email link opens a fresh page
+    page.goto(f"{server}/ui/#verify={token}")
+    page.wait_for_selector("text=Your email address is confirmed")
+    page.wait_for_selector("#announcements >> text=Confirm your email address", state="detached")

@@ -14,7 +14,15 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.config import get_settings
-from gst_copilot.db.models import Activity, AskLog, EmailOutbox, ErrorEvent, JobRun, Organization
+from gst_copilot.db.models import (
+    Activity,
+    AskLog,
+    EmailOutbox,
+    ErrorEvent,
+    JobRun,
+    Organization,
+    UserSession,
+)
 
 log = logging.getLogger("gst_copilot.retention")
 
@@ -64,6 +72,7 @@ async def purge_expired(session: AsyncSession, now: datetime | None = None) -> d
         ("error_events", ErrorEvent, ErrorEvent.created_at, 30),
         ("job_runs", JobRun, JobRun.started_at, 90),
         ("email_outbox", EmailOutbox, EmailOutbox.created_at, 90),
+        ("user_sessions", UserSession, UserSession.expires_at, 30),
     ]
     for key, table, column, days in ops:
         result = await session.execute(delete(table).where(column < now - timedelta(days=days)))

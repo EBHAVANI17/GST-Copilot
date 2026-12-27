@@ -21,10 +21,10 @@ JOBS = {"Authorization": "Bearer jobs-token-value"}
 @pytest.fixture
 async def admin(client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> str:
     s = get_settings()
-    monkeypatch.setattr(s, "email_backend", "memory")
     monkeypatch.setattr(s, "jobs_token", "jobs-token-value")
+    token = await signup(client)  # owner@sharma.in runs the platform; email off: verified
+    monkeypatch.setattr(s, "email_backend", "memory")
     mailer.OUTBOX.clear()
-    token = await signup(client)  # owner@sharma.in runs the platform
     monkeypatch.setattr(s, "platform_admin_emails", "owner@sharma.in")
     return token
 

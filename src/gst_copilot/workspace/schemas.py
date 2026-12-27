@@ -16,6 +16,7 @@ class UserOut(BaseModel):
     must_change_password: bool
     email_reminders: bool = True
     totp_enabled: bool = False
+    email_verified: bool = True  # ADR 0054
     last_login_at: datetime | None
     created_at: datetime | None
 
@@ -30,6 +31,7 @@ class UserOut(BaseModel):
             must_change_password=u.must_change_password,
             email_reminders=u.email_reminders is not False,
             totp_enabled=bool(u.totp_enabled),
+            email_verified=u.email_verified_at is not None,
             last_login_at=u.last_login_at,
             created_at=u.created_at,
         )

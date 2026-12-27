@@ -5,19 +5,20 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.api.plans import start_on_default_plan
 from gst_copilot.config import get_settings
-from gst_copilot.db.models import Organization, User
+from gst_copilot.db.models import Organization, User, UserSession
 from gst_copilot.db.session import get_session
 from gst_copilot.recon.gstin import is_valid as gstin_is_valid
 from gst_copilot.workspace import sso, twofactor
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CSRF_COOKIE, SESSION_COOKIE, CurrentUser
+from gst_copilot.workspace.devices import aware, open_session, revoke_all, revoke_sid
 from gst_copilot.workspace.mailer import email_enabled, link, reset_body, send_email
 from gst_copilot.workspace.schemas import OrgOut, UserOut
 from gst_copilot.workspace.security import (
@@ -26,6 +27,8 @@ from gst_copilot.workspace.security import (
     hash_password,
     hash_password_async,
     password_problem,
+    read_blob,
+    sign_blob,
     verify_password_async,
 )
 
@@ -145,7 +148,9 @@ async def _session_out(
     session: AsyncSession, user: User, org: Organization, response: Response
 ) -> SessionOut:
     ttl = get_settings().access_token_ttl_minutes * 60
-    token = create_token(user.id, org.id, user.token_version, ttl)
+    sid = await open_session(session, user.id, ttl)  # ADR 0054: a signed-in device
+    await session.commit()
+    token = create_token(user.id, org.id, user.token_version, ttl, sid=sid)
     set_session_cookies(response, token, ttl)
     return SessionOut(
         token=token,
@@ -207,6 +212,8 @@ async def signup(body: SignupRequest, session: Session, response: Response) -> S
         must_change_password=False,
         failed_logins=0,
         last_login_at=datetime.now(UTC),
+        # ADR 0054: with email on, the owner proves the address with a link.
+        email_verified_at=None if email_enabled() else datetime.now(UTC),
     )
     session.add(user)
     await session.flush()
@@ -218,7 +225,10 @@ async def signup(body: SignupRequest, session: Session, response: Response) -> S
         summary=f"{user.full_name} created the firm {org.name}",
     )
     await session.commit()
-    return await _session_out(session, user, org, response)
+    out = await _session_out(session, user, org, response)
+    if user.email_verified_at is None:
+        await send_verification(user)
+    return out
 
 
 async def _count_failure(session: AsyncSession, user: User) -> None:
@@ -354,6 +364,7 @@ async def change_password(
 async def logout_all(principal: CurrentUser, session: Session) -> None:
     """Revoke every token of yours, on every device."""
     principal.user.token_version += 1
+    await revoke_all(session, principal.user.id)
     await session.commit()
 
 
@@ -447,6 +458,8 @@ async def set_password(
     user.failed_logins = 0
     user.locked_until = None
     user.last_login_at = datetime.now(UTC)
+    user.email_verified_at = user.email_verified_at or datetime.now(UTC)  # the link was emailed
+    await revoke_all(session, user.id)
     add_activity(
         session,
         org_id=org.id,
@@ -462,8 +475,15 @@ async def set_password(
 
 
 @router.post("/logout", status_code=204)
-async def logout(response: Response) -> None:
-    """Clear this browser's session cookies. (Use /auth/logout-all to revoke every token.)"""
+async def logout(request: Request, response: Response, session: Session) -> None:
+    """Sign this browser out: clear its cookies and end its session on the server
+    (ADR 0054), so a copied token stops working too. /auth/logout-all ends every one."""
+    auth = request.headers.get("authorization", "")
+    token = auth[7:].strip() if auth.lower().startswith("bearer ") else None
+    claims = decode_token(token or request.cookies.get(SESSION_COOKIE) or "")
+    if claims is not None and claims.sid:
+        await revoke_sid(session, claims.sid)
+        await session.commit()
     response.delete_cookie(SESSION_COOKIE, path="/")
     response.delete_cookie(CSRF_COOKIE, path="/")
 
@@ -621,3 +641,108 @@ async def two_factor_disable(body: DisableIn, principal: CurrentUser, session: S
         summary=f"{user.full_name} turned off two-factor sign-in",
     )
     await session.commit()
+
+
+# --- ADR 0054: email verification and signed-in devices -------------------------------
+
+VERIFY_DAYS = 3
+
+
+async def send_verification(user: User) -> bool:
+    token = sign_blob({"uid": user.id, "email": user.email}, VERIFY_DAYS * 86400, "verify-email")
+    url = link(f"/ui/#verify={token}")
+    return await send_email(
+        user.email,
+        "Confirm your email for GST Copilot",
+        f"Hello {user.full_name},\n\nConfirm that this is your email address:\n\n{url}\n\n"
+        f"The link works for {VERIFY_DAYS} days. If you did not sign up for GST Copilot, "
+        "ignore this email.\n",
+        kind="verify",
+        org_id=user.org_id,
+    )
+
+
+class VerifyIn(BaseModel):
+    token: str = Field(max_length=2000)
+
+
+@router.post("/verify-email", status_code=204)
+async def verify_email(body: VerifyIn, session: Session) -> None:
+    """The link from the confirmation email. Works signed in or not."""
+    data = read_blob(body.token, "verify-email")
+    user = await session.get(User, int(str(data["uid"]))) if data else None
+    # The address must still be the one the link was sent to.
+    if data is None or user is None or user.email != data.get("email"):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This link has expired or is not valid.")
+    if user.email_verified_at is None:
+        user.email_verified_at = datetime.now(UTC)
+        add_activity(
+            session,
+            org_id=user.org_id,
+            user_id=user.id,
+            kind="user.email_verified",
+            summary=f"{user.full_name} confirmed their email address",
+        )
+        await session.commit()
+
+
+@router.post("/verify-email/resend", status_code=202)
+async def resend_verification(principal: CurrentUser) -> dict[str, str]:
+    if principal.user.email_verified_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Your email is already confirmed.")
+    if not email_enabled():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Email is not set up.")
+    await send_verification(principal.user)
+    return {"detail": f"We sent a new link to {principal.user.email}."}
+
+
+class DeviceOut(BaseModel):
+    id: int
+    device: str
+    ip_hint: str
+    created_at: str
+    last_seen_at: str
+    current: bool
+
+
+@router.get("/sessions", response_model=list[DeviceOut])
+async def list_sessions(principal: CurrentUser, session: Session) -> list[DeviceOut]:
+    """Where you are signed in now."""
+    now = datetime.now(UTC)
+    rows = (
+        (
+            await session.execute(
+                select(UserSession)
+                .where(UserSession.user_id == principal.user.id, UserSession.revoked_at.is_(None))
+                .order_by(UserSession.last_seen_at.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    out = []
+    for r in rows:
+        expires = aware(r.expires_at)
+        if expires is not None and expires < now:
+            continue
+        out.append(
+            DeviceOut(
+                id=r.id,
+                device=r.device or "Unknown device",
+                ip_hint=r.ip_hint,
+                created_at=(aware(r.created_at) or now).isoformat(),
+                last_seen_at=(aware(r.last_seen_at) or now).isoformat(),
+                current=r.sid == principal.sid,
+            )
+        )
+    return out
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+async def end_session(session_id: int, principal: CurrentUser, session: Session) -> None:
+    r = await session.get(UserSession, session_id)
+    if r is None or r.user_id != principal.user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such session.")
+    if r.revoked_at is None:
+        r.revoked_at = datetime.now(UTC)
+        await session.commit()
