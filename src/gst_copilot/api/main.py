@@ -26,6 +26,7 @@ from gst_copilot.api.ask import router as ask_router
 from gst_copilot.api.auth import router as auth_router
 from gst_copilot.api.check_invoice import router as check_invoice_router
 from gst_copilot.api.clients import router as clients_router
+from gst_copilot.api.console import router as console_router
 from gst_copilot.api.dashboard import router as dashboard_router
 from gst_copilot.api.feedback import router as feedback_router
 from gst_copilot.api.filings import router as filings_router
@@ -103,6 +104,7 @@ def create_app() -> FastAPI:
     app.include_router(support_router)
     app.include_router(announcements_platform_router)  # ADR 0050
     app.include_router(announcements_router)
+    app.include_router(console_router)  # quick search, firm notes (ADR 0051)
     app.include_router(notices_router)  # M13 (ADR 0037)
     app.include_router(filings_router)  # return filing (ADR 0039)
     app.include_router(tds_rates_router)  # TDS/TCS rate tables (ADR 0044)

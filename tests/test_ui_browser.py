@@ -476,3 +476,35 @@ def test_announcement_and_system_status(page: Any, server: str) -> None:
     firm.wait_for_selector(f"#announcements >> text={title}")
     firm.click(f"[data-ann] >> text={title} >> xpath=.. >> xpath=.. >> .ann-close")
     firm.wait_for_selector(f"#announcements >> text={title}", state="detached")
+
+
+def test_quick_search_and_firm_notes(page: Any, server: str) -> None:
+    _api_signup(server, "Platform Owner Co", "Platform Owner", PLATFORM_EMAIL)
+    firm = f"Kolkata Desk {uuid.uuid4().hex[:6]}"
+    _api_signup(server, firm, "Sourav Ghosh", f"ui-kd-{uuid.uuid4().hex[:8]}@example.in")
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", PLATFORM_EMAIL)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.goto(f"{server}/ui/admin.html#/overview")
+    page.wait_for_selector("body[data-ready='1']", state="attached")
+    # Ctrl+K: type part of the firm's name, Enter opens it.
+    page.keyboard.press("Control+k")
+    page.wait_for_selector("#palette:not([hidden])")
+    page.fill("#palette-q", firm[-6:])
+    page.wait_for_selector(".palette-group >> text=Firms")
+    page.keyboard.press("Enter")
+    page.wait_for_selector(f".hero h1 >> text={firm}")
+    page.click("[data-tab='notes']")
+    page.fill("#fd-note", "Renewal call in March")
+    page.check("#fd-note-pin")
+    page.click("#fd-note-form button[type=submit]")
+    page.wait_for_selector(".note.pinned >> text=Renewal call in March")
+    # "/" opens it too; a page name works.
+    page.keyboard.press("Escape")
+    page.click("body")
+    page.keyboard.press("/")
+    page.fill("#palette-q", "system")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("[data-check='email']")

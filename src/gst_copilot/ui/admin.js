@@ -508,7 +508,7 @@
           <button type="button" class="btn ${f.is_active ? 'btn-danger' : 'btn-primary'}" id="fd-toggle">${f.is_active ? 'Deactivate firm' : 'Reactivate firm'}</button>
         </div>
       </div>
-      <div class="tabs" role="tablist">${[['overview', 'Overview'], ['members', `Members (${f.members})`], ['activity', 'Activity'], ['settings', 'Plan and seats']].map(([k, l]) =>
+      <div class="tabs" role="tablist">${[['overview', 'Overview'], ['members', `Members (${f.members})`], ['activity', 'Activity'], ['notes', 'Notes'], ['settings', 'Plan and seats']].map(([k, l]) =>
         `<button type="button" role="tab" class="tab ${tab === k ? 'on' : ''}" aria-selected="${tab === k}" data-tab="${k}">${l}</button>`).join('')}</div>
       <div id="fd-tab"></div>`;
     $$('[data-tab]').forEach((b) => b.addEventListener('click', () => { location.hash = `#/firms/${f.id}/${b.dataset.tab}`; }));
@@ -559,6 +559,45 @@
       body.innerHTML = `<section class="card"><div class="card-head"><div><h2>People and settings activity</h2><div class="sub">Sign-ins, members, settings and admin changes. Client work is not shown.</div></div></div>
         <div class="card-body">${d.activity.length ? `<ul class="timeline">${d.activity.map((e) => `
           <li><span class="dot ${e.kind.startsWith('platform') ? 'platform' : 'user'}"></span><div>${h(e.summary)}</div><span class="when" title="${h(e.at)}">${when(e.at)}</span></li>`).join('')}</ul>` : '<div class="dim">No activity yet.</div>'}</div></section>`;
+    } else if (tab === 'notes') {
+      const draw = async () => {
+        const notes = await api(`/platform/firms/${f.id}/notes`);
+        $('#fd-notes').innerHTML = notes.length ? `<ul class="notes">${notes.map((n) => `
+          <li class="note ${n.pinned ? 'pinned' : ''}">
+            <div class="note-head">${avatar(n.author_name)}<span class="nm">${h(n.author_name)}</span><span class="dim" title="${h(n.created_at || '')}">${when(n.created_at)}</span>
+              ${n.pinned ? '<span class="tag">Pinned</span>' : ''}
+              <span style="margin-left:auto;display:flex;gap:4px">
+                <button type="button" class="btn btn-sm btn-ghost" data-pin="${n.id}" data-on="${n.pinned ? 1 : 0}">${n.pinned ? 'Unpin' : 'Pin'}</button>
+                <button type="button" class="btn btn-sm btn-ghost btn-danger" data-del-note="${n.id}">Delete</button></span></div>
+            <div class="note-body">${h(n.body)}</div></li>`).join('')}</ul>`
+          : '<div class="dim" style="padding:4px 0">No notes yet. Keep renewal dates, calls and requests here.</div>';
+        $$('[data-pin]').forEach((b) => b.addEventListener('click', async () => {
+          try { await api(`/platform/firms/${f.id}/notes/${b.dataset.pin}`, { method: 'PATCH', json: { pinned: b.dataset.on !== '1' } }); await draw(); } catch (err) { toast(err.message, 'error'); }
+        }));
+        $$('[data-del-note]').forEach((b) => b.addEventListener('click', async () => {
+          if (!(await confirmBox('Delete note?', 'The note is removed for good.', 'Delete', true))) return;
+          try { await api(`/platform/firms/${f.id}/notes/${b.dataset.delNote}`, { method: 'DELETE' }); toast('Note deleted.'); await draw(); } catch (err) { toast(err.message, 'error'); }
+        }));
+      };
+      body.innerHTML = `<section class="card" style="max-width:820px"><div class="card-head"><div><h2>Notes</h2><div class="sub">Private to platform admins. ${h(f.name)} never sees these, and they are not in its data export.</div></div></div>
+        <div class="card-body">
+          <form id="fd-note-form" class="composer note" style="border:0;padding:0 0 16px">
+            <textarea id="fd-note" required maxlength="4000" placeholder="For example: called the owner about renewal; wants GSTR-9 support"></textarea>
+            <div class="composer-foot"><label class="hint" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fd-note-pin"> Pin to the top</label>
+              <button type="submit" class="btn btn-primary">Add note</button></div>
+          </form>
+          <div id="fd-notes"><div class="skel" style="height:80px"></div></div></div></section>`;
+      $('#fd-note-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api(`/platform/firms/${f.id}/notes`, { method: 'POST', json: { body: $('#fd-note').value, pinned: $('#fd-note-pin').checked } });
+          $('#fd-note').value = '';
+          $('#fd-note-pin').checked = false;
+          toast('Note added.');
+          await draw();
+        } catch (err) { toast(err.message, 'error'); }
+      });
+      await draw();
     } else {
       body.innerHTML = `<section class="card" style="max-width:640px"><div class="card-head"><h2>Plan and seats</h2></div>
         <div class="card-body"><form id="fd-form" style="display:grid;gap:14px">
@@ -1052,6 +1091,106 @@
       ['When', 'Firm', 'Change'], events.map((e) => [e.at, e.firm_name, e.summary])));
   }
 
+  // ------------------------------------------------------------------ quick search (Ctrl+K)
+  const PAGES = [
+    ['Overview', '#/overview', 'Growth, active users and what needs attention'],
+    ['Firms', '#/firms', 'Every firm, plans and seats'],
+    ['Users', '#/users', 'Everyone in every firm'],
+    ['Support', '#/support', 'Ticket queue'],
+    ['Admin log', '#/log', 'Changes made from this console'],
+    ['Announcements', '#/announcements', 'Banners in the workspace'],
+    ['System status', '#/system', 'Which settings are working'],
+    ['Users locked out', '#/users?status=locked', 'Filtered list'],
+    ['Users without two-factor', '#/users?status=no2fa', 'Filtered list'],
+    ['Tickets over 24 hours', '#/support?view=overdue', 'Filtered queue'],
+    ['Back to workspace', '/ui/', 'Your firm\'s workspace'],
+  ];
+  const pal = { items: [], active: 0, seq: 0, timer: null };
+  function openPalette(initial = '') {
+    $('#palette').hidden = false;
+    const input = $('#palette-q');
+    input.value = initial;
+    input.focus();
+    input.select();
+    paletteSearch();
+  }
+  function closePalette() { $('#palette').hidden = true; }
+  function paletteDraw() {
+    const list = $('#palette-list');
+    if (!pal.items.length) { list.innerHTML = '<div class="palette-empty">No matches.</div>'; return; }
+    let group = '';
+    list.innerHTML = pal.items.map((it, i) => {
+      const head = it.group !== group ? `<div class="palette-group">${h(it.group)}</div>` : '';
+      group = it.group;
+      return `${head}<a class="palette-item ${i === pal.active ? 'on' : ''}" role="option" aria-selected="${i === pal.active}" href="${it.href}" data-i="${i}">
+        ${it.avatar ? avatar(it.title, it.square ? 'sq' : '') : '<span class="palette-ico">' + ICON.chevron + '</span>'}
+        <span class="palette-text"><span class="t">${h(it.title)}</span><span class="s">${h(it.subtitle)}</span></span></a>`;
+    }).join('');
+    const on = $('.palette-item.on', list);
+    if (on) on.scrollIntoView({ block: 'nearest' });
+    $$('.palette-item', list).forEach((a) => a.addEventListener('mousemove', () => {
+      if (pal.active !== Number(a.dataset.i)) { pal.active = Number(a.dataset.i); paletteDraw(); }
+    }));
+    $$('.palette-item', list).forEach((a) => a.addEventListener('click', () => closePalette()));
+  }
+  function paletteSearch() {
+    const q = $('#palette-q').value.trim();
+    const ql = q.toLowerCase();
+    const pages = PAGES.filter(([t, , d]) => !ql || t.toLowerCase().includes(ql) || d.toLowerCase().includes(ql))
+      .map(([title, href, subtitle]) => ({ group: 'Pages', title, href, subtitle }));
+    pal.items = pages.slice(0, q ? 4 : PAGES.length);
+    pal.active = 0;
+    paletteDraw();
+    clearTimeout(pal.timer);
+    if (!q) return;
+    const mine = ++pal.seq;
+    pal.timer = setTimeout(async () => {
+      let r;
+      try { r = await api(`/platform/search?q=${encodeURIComponent(q)}`); } catch (_) { return; }
+      if (mine !== pal.seq) return; // a newer search is on its way
+      pal.items = [
+        ...r.firms.map((x) => ({ group: 'Firms', title: x.title, subtitle: x.subtitle, href: `#/firms/${x.id}`, avatar: true, square: true })),
+        ...r.users.map((x) => ({ group: 'Users', title: x.title, subtitle: x.subtitle, href: `#/users?q=${encodeURIComponent(x.subtitle.split(' · ')[0])}`, avatar: true })),
+        ...r.tickets.map((x) => ({ group: 'Support tickets', title: x.title, subtitle: x.subtitle, href: `#/support/${x.id}` })),
+        ...pages.slice(0, 3),
+      ];
+      pal.active = 0;
+      paletteDraw();
+    }, 140);
+  }
+  function bindPalette() {
+    const input = $('#palette-q');
+    input.addEventListener('input', paletteSearch);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!pal.items.length) return;
+        pal.active = (pal.active + (e.key === 'ArrowDown' ? 1 : -1) + pal.items.length) % pal.items.length;
+        paletteDraw();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const it = pal.items[pal.active];
+        if (!it) return;
+        closePalette();
+        if (it.href.startsWith('#')) {
+          if (it.href.startsWith('#/users?q=')) { usersUi.q = decodeURIComponent(it.href.slice(10)); usersUi.status = 'all'; }
+          if (location.hash === it.href) route(); else location.hash = it.href;
+        } else {
+          location.href = it.href;
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closePalette();
+      }
+    });
+    $('#palette').addEventListener('mousedown', (e) => { if (e.target.id === 'palette') closePalette(); });
+    const g = $('#global-search');
+    g.readOnly = true;
+    g.addEventListener('focus', () => { g.blur(); openPalette(); });
+    g.addEventListener('click', () => openPalette());
+    if (/Mac|iPhone|iPad/.test(navigator.platform)) $('#search-kbd').textContent = '\u2318 K';
+  }
+
   // ------------------------------------------------------------------ router
   async function route() {
     closePanel();
@@ -1105,19 +1244,18 @@
       document.documentElement.setAttribute('data-theme', next);
       localStorage.setItem('gst_theme', next);
     });
-    $('#global-search').addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      const q = e.target.value.trim();
-      usersUi.q = q;
-      usersUi.status = 'all';
-      location.hash = `#/users?q=${encodeURIComponent(q)}`;
-      if (location.hash === `#/users?q=${encodeURIComponent(q)}`) route();
-    });
+    bindPalette();
     document.addEventListener('keydown', (e) => {
+      if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        if ($('#palette').hidden) openPalette(); else closePalette();
+        return;
+      }
+      if (!$('#palette').hidden) return;
       if (e.key === 'Escape' && !$('#panel').hidden) closePanel();
       if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
         e.preventDefault();
-        $('#global-search').focus();
+        openPalette();
       }
     });
     window.addEventListener('hashchange', route);

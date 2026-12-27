@@ -496,6 +496,21 @@ class Announcement(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class FirmNote(Base):
+    """A platform admin's private note about a firm (ADR 0051). Never shown to the firm."""
+
+    __tablename__ = "firm_notes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    body: Mapped[str] = mapped_column(Text)
+    pinned: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 WORKSPACE_TABLES = [
     Organization.__table__,
     User.__table__,
@@ -512,4 +527,5 @@ WORKSPACE_TABLES = [
     SupportTicket.__table__,
     TicketMessage.__table__,
     Announcement.__table__,
+    FirmNote.__table__,
 ]

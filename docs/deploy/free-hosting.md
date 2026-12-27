@@ -57,6 +57,8 @@ Render URL.
      - **Announcements:** banners in every firm's workspace, for maintenance or news.
      - **System status:** which of these settings are working, and how to fix the rest.
        Open it after changing environment variables.
+     - Press Ctrl+K anywhere in the console to find a firm, user or ticket. Each firm has a
+       private Notes tab for your own records.
      - **Firms:** every firm, its plan, seats and activity.
      - **Users:** every user of every firm, with search and filters. Manage a user to
        reset their password, unlock them, sign them out, turn off two-factor or
