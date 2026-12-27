@@ -14,7 +14,13 @@ from gst_copilot.db.session import get_session
 from gst_copilot.recon.gstin import is_valid as gstin_is_valid
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import ROLE_RANK, Admin, CurrentUser, Owner, Principal
-from gst_copilot.workspace.mailer import email_enabled, invite_body, link, send_email
+from gst_copilot.workspace.mailer import (
+    email_enabled,
+    invite_body,
+    link,
+    send_email,
+    send_email_checked,
+)
 from gst_copilot.workspace.schemas import OrgOut, UserOut
 from gst_copilot.workspace.security import create_token, hash_password_async, temporary_password
 
@@ -381,3 +387,33 @@ async def reset_two_factor(user_id: int, principal: Admin, session: Session) -> 
     )
     await session.commit()
     return UserOut.of(user)
+
+
+class TestEmailOut(BaseModel):
+    sent: bool
+    to: str
+    detail: str
+
+
+@router.post("/test-email", response_model=TestEmailOut)
+async def test_email(principal: Admin) -> TestEmailOut:
+    """Send a test email to yourself, to check the server's email settings."""
+    to = principal.user.email
+    s = get_settings()
+    problem = await send_email_checked(
+        to,
+        "GST Copilot test email",
+        f"Hello {principal.user.full_name},\n\n"
+        f"Email from GST Copilot works for {principal.org.name}. Invites, password resets "
+        f"and due-date reminders will be sent from {s.email_from}.\n\n"
+        f"Links in emails point to {s.app_base_url}. If that is not the address you open "
+        "GST Copilot at, set APP_BASE_URL on the server.\n",
+    )
+    if problem:
+        return TestEmailOut(sent=False, to=to, detail=problem)
+    note = ""
+    if "localhost" in s.app_base_url:
+        note = " APP_BASE_URL still points to localhost: set it to your site's address."
+    return TestEmailOut(
+        sent=True, to=to, detail=f"Sent to {to}. Check the inbox and spam folder.{note}"
+    )

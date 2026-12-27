@@ -41,6 +41,41 @@ def _smtp_send(msg: EmailMessage) -> None:
         smtp.send_message(msg)
 
 
+async def send_email_checked(to: str, subject: str, body: str) -> str | None:
+    """Like send_email, but returns why it failed (None when sent), for the admin's
+    "send a test email" check. The reason names the step, never the password."""
+    s = get_settings()
+    if s.email_backend == "none":
+        return "Email is off: set EMAIL_BACKEND=smtp and the SMTP settings on the server."
+    if s.email_backend != "smtp":
+        return None if await send_email(to, subject, body) else "Sending failed."
+    if not s.smtp_host:
+        return "SMTP_HOST is not set."
+    msg = EmailMessage()
+    msg["From"] = s.email_from
+    msg["To"] = to
+    msg["Subject"] = subject
+    msg.set_content(body)
+    try:
+        await asyncio.to_thread(_smtp_send, msg)
+    except smtplib.SMTPAuthenticationError:
+        return "The SMTP server refused the username or password (SMTP_USERNAME, SMTP_PASSWORD)."
+    except smtplib.SMTPSenderRefused:
+        return (
+            f"The SMTP server refused the sender {s.email_from!r}: use a sender address "
+            "it has verified (EMAIL_FROM)."
+        )
+    except smtplib.SMTPRecipientsRefused:
+        return f"The SMTP server refused the recipient {to}."
+    except (OSError, smtplib.SMTPException) as exc:
+        log.warning("test email failed", extra={"fields": {"error": type(exc).__name__}})
+        return (
+            f"Could not reach or talk to {s.smtp_host}:{s.smtp_port} ({type(exc).__name__}). "
+            "Check SMTP_HOST, SMTP_PORT and SMTP_STARTTLS."
+        )
+    return None
+
+
 async def send_email(to: str, subject: str, body: str) -> bool:
     s = get_settings()
     if s.email_backend == "none":
