@@ -365,9 +365,13 @@ async def system_status(principal: PlatformAdmin, session: Session) -> SystemOut
             "metrics",
             "Security",
             "Metrics endpoint",
-            "ok" if s.metrics_token else ("warn" if live else "info"),
-            "/metrics needs a token." if s.metrics_token else "/metrics is open to anyone.",
-            "" if s.metrics_token else "Set METRICS_TOKEN, or METRICS_ENABLED=false.",
+            "ok" if s.metrics_token or live else "info",
+            "/metrics needs a token."
+            if s.metrics_token
+            else "/metrics is closed: no METRICS_TOKEN is set."
+            if live
+            else "/metrics is open (local or CI only).",
+            "" if s.metrics_token else "To read metrics, set METRICS_TOKEN.",
         )
 
     emails = admin_emails()

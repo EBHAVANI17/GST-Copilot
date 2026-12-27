@@ -58,6 +58,14 @@ UI_DIR = Path(__file__).resolve().parent.parent / "ui"
 mimetypes.add_type("font/woff2", ".woff2")
 
 
+# ADR 0053. Inline styles stay allowed: the UI sets style attributes. Scripts do not.
+CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; "
+    "base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+)
+
+
 def create_app() -> FastAPI:
     """App factory: tests and production build the app the same way."""
     settings = get_settings()
@@ -75,7 +83,16 @@ def create_app() -> FastAPI:
             task.cancel()
         await get_engine().dispose()
 
-    app = FastAPI(title="GST Copilot", version=__version__, lifespan=lifespan)
+    # ADR 0053: the interactive API docs map every endpoint; keep them off where deployed.
+    docs = not settings.is_deployed or settings.api_docs_enabled
+    app = FastAPI(
+        title="GST Copilot",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
+    )
 
     # CORS support for frontend clients, accounting portals and sidecars (ADR 0029)
     app.add_middleware(
@@ -123,6 +140,8 @@ def create_app() -> FastAPI:
             sent = request.headers.get("authorization", "")
             if not hmac.compare_digest(sent, f"Bearer {s.metrics_token}"):
                 return JSONResponse({"detail": "Not Found"}, status_code=404)
+        elif s.is_deployed:  # ADR 0053: no token where deployed means closed, not open
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
         return Response(metrics.render(), media_type="text/plain; version=0.0.4")
 
     if UI_DIR.exists():
@@ -177,6 +196,14 @@ def create_app() -> FastAPI:
         response.headers["x-content-type-options"] = "nosniff"
         response.headers["x-frame-options"] = "DENY"
         response.headers["referrer-policy"] = "strict-origin-when-cross-origin"
+        # ADR 0053: scripts only from this site; the interactive docs (local only) load
+        # their own from a CDN, so they are left out.
+        if not request.url.path.startswith(("/docs", "/redoc")):
+            response.headers["content-security-policy"] = CSP
+        response.headers["permissions-policy"] = "camera=(), microphone=(), geolocation=()"
+        response.headers["cross-origin-opener-policy"] = "same-origin"
+        if settings.is_deployed:
+            response.headers["strict-transport-security"] = "max-age=31536000; includeSubDomains"
 
         log.info(
             "request",

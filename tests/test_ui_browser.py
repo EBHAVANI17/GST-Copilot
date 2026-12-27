@@ -85,11 +85,25 @@ def page(server: str) -> Iterator[Any]:
         page = browser.new_page(viewport={"width": 1400, "height": 1000})
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(str(e)))
+        # ADR 0053: anything the Content-Security-Policy blocks fails the test.
+        page.on(
+            "console",
+            lambda m: errors.append(m.text) if "Content Security Policy" in m.text else None,
+        )
         page.on("dialog", lambda d: d.accept())
         page.goto(f"{server}/ui/")
         yield page
         browser.close()
         assert errors == [], errors
+
+
+def _until(page: Any, fn: str, timeout: float = 10.0) -> None:
+    """Wait until a JS function returns true. Playwright's wait_for_function evaluates a
+    string with eval, which the page's Content-Security-Policy blocks (ADR 0053)."""
+    end = time.monotonic() + timeout
+    while not page.evaluate(fn):
+        assert time.monotonic() < end, f"timed out waiting for {fn}"
+        time.sleep(0.05)
 
 
 def _signup(page: Any, firm: str) -> str:
@@ -179,7 +193,7 @@ def test_gstr1_filing_in_sandbox(page: Any) -> None:
     page.wait_for_selector("#filings-table >> text=No returns prepared")
     page.click("#btn-new-filing")
     page.click("#fn-sample")
-    page.wait_for_function("document.getElementById('fn-file').files.length === 1")
+    _until(page, "() => document.getElementById('fn-file').files.length === 1")
     page.click("#fn-submit")
     page.wait_for_selector("#fd-approve")
     assert "65,160.00" in page.inner_text("#drawer-body")
@@ -208,7 +222,7 @@ def test_gstr3b_prepare_with_sample_registers(page: Any) -> None:
     page.click('[data-tab="tab-returns"]')
     page.click("#btn-new-3b")
     page.click("#f3-sample")
-    page.wait_for_function("document.getElementById('f3-2b').files.length === 1")
+    _until(page, "() => document.getElementById('f3-2b').files.length === 1")
     page.fill("#f3-rcm-igst", "900")
     page.click("#f3-submit")
     page.wait_for_selector("#g3-setoff")
@@ -234,7 +248,7 @@ def test_uae_vat201_prepare(page: Any) -> None:
     page.click('[data-tab="tab-returns"]')
     page.click("#btn-new-vat")
     page.click("#fv-sample")
-    page.wait_for_function("document.getElementById('fv-purchases').files.length === 1")
+    _until(page, "() => document.getElementById('fv-purchases').files.length === 1")
     page.fill("#fv-file-on", "2027-01-20")
     page.click("#fv-submit")
     page.wait_for_selector("#vat-net")
@@ -260,7 +274,7 @@ def test_review_point_and_working_paper(page: Any) -> None:
     page.click('[data-tab="tab-returns"]')
     page.click("#btn-new-filing")
     page.click("#fn-sample")
-    page.wait_for_function("document.getElementById('fn-file').files.length === 1")
+    _until(page, "() => document.getElementById('fn-file').files.length === 1")
     page.click("#fn-submit")
     page.wait_for_selector("#fd-note-form")
     page.fill("#fd-note-text", "Tie the B2B total to the sales ledger")
@@ -296,7 +310,7 @@ def test_tds_statement(page: Any) -> None:
     page.wait_for_selector("#ft-sample")
     assert "BLRA12345B" in page.inner_text("#ft-client")
     page.click("#ft-sample")
-    page.wait_for_function("document.getElementById('ft-file').files.length === 1")
+    _until(page, "() => document.getElementById('ft-file').files.length === 1")
     page.click("#ft-submit")
     page.wait_for_selector("#tds-total")
     assert "25,595.00" in page.inner_text("#tds-total")
@@ -308,7 +322,7 @@ def test_tds_statement(page: Any) -> None:
     page.select_option("#ft-form-kind", "TCS143")
     page.wait_for_selector("text=Collectee register")
     page.click("#ft-sample")
-    page.wait_for_function("document.getElementById('ft-file').files.length === 1")
+    _until(page, "() => document.getElementById('ft-file').files.length === 1")
     page.click("#ft-submit")
     page.wait_for_selector("#tds-total >> text=22,990.00")
     assert "5% applies" in page.inner_text("#tds-exceptions")
@@ -372,7 +386,7 @@ def test_platform_users_super_admin(page: Any, server: str) -> None:
     page.click('.nav-item[data-route="users"]')
     page.wait_for_selector("#u-table tbody tr")
     page.fill("#u-q", other)
-    page.wait_for_function("document.querySelectorAll('#u-table tbody tr').length === 1")
+    _until(page, "() => document.querySelectorAll('#u-table tbody tr').length === 1")
     assert "Rao Associates" in page.inner_text("#u-table")
     page.click("#u-table tbody tr")
     page.wait_for_selector("#panel:not([hidden]) [data-act='reset-password']")

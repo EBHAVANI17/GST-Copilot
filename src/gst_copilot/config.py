@@ -116,6 +116,9 @@ class Settings(BaseSettings):
     # "Authorization: Bearer <token>"; otherwise restrict /metrics at your proxy.
     metrics_enabled: bool = True
     metrics_token: str = ""
+    # In staging and production /metrics without METRICS_TOKEN answers 404 (ADR 0053).
+    # The interactive API docs (/docs, /openapi.json) are off there unless this is true.
+    api_docs_enabled: bool = False
     # Where links in emails point, e.g. https://gst.example.in (no trailing slash).
     app_base_url: str = "http://localhost:8000"
     # "Sign in with Google / Microsoft" (ADR 0047). A provider shows on the sign-in page
@@ -234,6 +237,11 @@ class Settings(BaseSettings):
     judge_timeout_seconds: float = 300.0
     # Which prompt in rag/prompt.py PROMPTS to use. m2-v7 won the ablation.
     prompt_version: Literal["m1-v1", "m2-v2", "m2-v3", "m2-v4", "m2-v5", "m2-v6", "m2-v7"] = "m2-v7"
+
+    @property
+    def is_deployed(self) -> bool:
+        """Staging or production: closed-by-default settings apply (ADR 0053)."""
+        return self.app_env in ("staging", "production")
 
     @property
     def chunker_version(self) -> str:
