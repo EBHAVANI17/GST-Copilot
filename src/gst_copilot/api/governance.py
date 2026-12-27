@@ -32,6 +32,7 @@ from gst_copilot.db.models import (
     RateEntry,
     TaskComment,
     User,
+    UserIdentity,
 )
 from gst_copilot.db.session import get_session
 from gst_copilot.workspace import twofactor
@@ -175,6 +176,7 @@ async def erase_member(user_id: int, principal: Admin, session: Session) -> User
     user.email_reminders = False
     user.last_login_at = None
     await session.execute(delete(ClientMember).where(ClientMember.user_id == user.id))
+    await session.execute(delete(UserIdentity).where(UserIdentity.user_id == user.id))
     add_activity(
         session,
         org_id=principal.org.id,

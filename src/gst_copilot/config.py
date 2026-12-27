@@ -118,6 +118,16 @@ class Settings(BaseSettings):
     metrics_token: str = ""
     # Where links in emails point, e.g. https://gst.example.in (no trailing slash).
     app_base_url: str = "http://localhost:8000"
+    # "Sign in with Google / Microsoft" (ADR 0047). A provider shows on the sign-in page
+    # when both its ID and secret are set. Redirect URI to register with the provider:
+    # {APP_BASE_URL}/auth/sso/google/callback (or /microsoft/callback).
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    microsoft_client_id: str = ""
+    microsoft_client_secret: str = ""
+    # "common": work and personal Microsoft accounts; "organizations": work only;
+    # or one tenant ID to allow only your own Microsoft 365 organisation.
+    microsoft_tenant: str = "common"
 
     # --- Email (M7.1): invites, password reset, due-date reminders ---
     # "none": no email (admins share one-time passwords). "console": print emails to the

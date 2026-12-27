@@ -42,6 +42,11 @@ def server() -> Iterator[str]:
         "EMAIL_BACKEND": "console",
         "RATE_LIMIT_ENABLED": "false",
         "GSP_MODE": "sandbox",
+        # Google sign-in is offered; Microsoft is not (no credentials).
+        "GOOGLE_CLIENT_ID": "ui-test-client",
+        "GOOGLE_CLIENT_SECRET": "ui-test-secret",
+        "MICROSOFT_CLIENT_ID": "",
+        "MICROSOFT_CLIENT_SECRET": "",
     }
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "gst_copilot.api.main:app", "--port", str(port)],
@@ -306,3 +311,20 @@ def test_tds_statement(page: Any) -> None:
     page.click("#tr-save")
     page.wait_for_selector("#tds-rates-table >> text=7.5%")
     assert page.locator("#tds-rates-table .badge").count() == 1
+
+
+def test_sign_in_with_google_button_and_errors(page: Any, server: str) -> None:
+    page.wait_for_selector("#sso-google:not(.hidden)")
+    assert page.locator("#sso-microsoft").is_hidden()
+    assert page.get_attribute("#sso-google", "href") == "/auth/sso/google/start"
+    # The provider redirect itself needs the internet; check where it would go.
+    r = page.request.get(f"{server}/auth/sso/google/start", max_redirects=0)
+    assert r.status == 303 and r.headers["location"].startswith(
+        "https://accounts.google.com/o/oauth2/v2/auth?client_id=ui-test-client"
+    )
+    # Coming back with a refusal explains it on the sign-in screen.
+    page.goto("about:blank")  # a hash-only change would not reload the page
+    page.goto(f"{server}/ui/#sso-error=no-account")
+    page.wait_for_selector("#auth-error:not(.hidden)")
+    assert "Ask your firm's admin to add you" in page.inner_text("#auth-error")
+    assert page.evaluate("window.location.hash") == ""

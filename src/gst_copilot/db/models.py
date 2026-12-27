@@ -195,6 +195,25 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class UserIdentity(Base):
+    """A Google or Microsoft account linked to a user, for single sign-on (ADR 0047).
+    Matched by the provider's stable subject, so a reused email cannot take it over."""
+
+    __tablename__ = "user_identities"
+    __table_args__ = (
+        UniqueConstraint("provider", "subject", name="uq_user_identities_provider_subject"),
+        UniqueConstraint("user_id", "provider", name="uq_user_identities_user_provider"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    provider: Mapped[str] = mapped_column(String(20))  # google | microsoft
+    subject: Mapped[str] = mapped_column(String(255))
+    email: Mapped[str] = mapped_column(String(254))  # as the provider gave it when linked
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Client(Base):
     """A taxpayer the firm files for."""
 
@@ -418,6 +437,7 @@ class FilingNote(Base):
 WORKSPACE_TABLES = [
     Organization.__table__,
     User.__table__,
+    UserIdentity.__table__,
     Client.__table__,
     ClientMember.__table__,
     ComplianceTask.__table__,

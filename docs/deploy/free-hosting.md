@@ -55,6 +55,10 @@ Render URL.
      (your Render URL). A free SMTP service such as Brevo works: step by step in
      [email.md](email.md), with the test button and the daily reminder job. Without
      email, admins share the temporary passwords the app shows.
+   - Sign in with Google or Microsoft: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+     `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT` and
+     `APP_BASE_URL`. Step by step in
+     [sign-in-with-google-microsoft.md](sign-in-with-google-microsoft.md).
    - Written answers in Ask Law: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` for any
      OpenAI-compatible endpoint. Without them Ask Law returns the matching law
      passages (retrieval-only mode).

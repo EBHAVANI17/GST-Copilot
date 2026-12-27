@@ -138,3 +138,25 @@ def decode_token(token: str, purpose: str = "access") -> TokenClaims | None:
     if claims.expires_at < time.time():
         return None
     return claims
+
+
+def sign_blob(data: dict[str, object], ttl_seconds: int, purpose: str) -> str:
+    """A small signed, expiring JSON value (e.g. the sign-in-with-Google state cookie)."""
+    payload = {"d": data, "exp": int(time.time()) + ttl_seconds, "pur": purpose}
+    body = _b64(json.dumps(payload, separators=(",", ":")).encode())
+    return f"{body}.{_sign(body)}"
+
+
+def read_blob(token: str, purpose: str) -> dict[str, object] | None:
+    """The data of a valid, unexpired sign_blob value for `purpose`; else None."""
+    try:
+        body, signature = token.split(".")
+        if not hmac.compare_digest(signature, _sign(body)):
+            return None
+        payload = json.loads(_unb64(body))
+        if payload.get("pur") != purpose or int(payload["exp"]) < time.time():
+            return None
+        data = payload["d"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return data if isinstance(data, dict) else None

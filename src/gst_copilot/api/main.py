@@ -35,6 +35,7 @@ from gst_copilot.api.platform import router as platform_router
 from gst_copilot.api.rates import router as rates_router
 from gst_copilot.api.reconcile import router as reconcile_router
 from gst_copilot.api.returns import router as returns_router
+from gst_copilot.api.sso import router as sso_router
 from gst_copilot.api.tasks import router as tasks_router
 from gst_copilot.api.tds_rates import router as tds_rates_router
 from gst_copilot.api.team import router as team_router
@@ -85,6 +86,7 @@ def create_app() -> FastAPI:
     app.include_router(check_invoice_router)
     # M7: multi-user firm workspace (ADR 0030)
     app.include_router(auth_router)
+    app.include_router(sso_router)  # sign in with Google / Microsoft (ADR 0047)
     app.include_router(team_router)
     app.include_router(clients_router)
     app.include_router(tasks_router)
