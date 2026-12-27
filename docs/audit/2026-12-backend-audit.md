@@ -43,6 +43,14 @@ Severity: **P0** fix now (security, live today), **P1** reliability and operatio
 G1 to G6 are done (version 0.48.0, ADR 0053). While testing G6 a pre-existing bug was
 found and fixed: every 500 response reported its request ID as "-".
 
+G7 and G10 are done (version 0.49.0, ADR 0054): email verification on sign-up, and a
+list of signed-in devices that can be signed out one by one.
+
+G8 and G9 are done (version 0.50.0, ADR 0055): the console Overview counts in SQL,
+and files on support tickets. Attachments are kept in Postgres rather than object
+storage: the free plan has no persistent disk, and the size limits keep the total
+small. Every gap in this audit is now closed; U1, U2 and B1 still need the owner.
+
 ## 3. Plan
 
 1. **This round (P0 and P1):** G1, G2, G3, then G4, G5, G6. One commit for the security

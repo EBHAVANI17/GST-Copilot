@@ -286,3 +286,18 @@
 .device-icon { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--primary-light, #eef2ff); color: var(--primary, #2563eb); font-size: 18px; }
 .device-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .device-text span { font-size: 13px; color: var(--text-muted, #6b7280); }
+
+/* ADR 0055: files on support tickets */
+.file-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.file-chip {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 10px 6px 6px;
+  border: 1px solid var(--border, #e5e7eb); border-radius: 10px; background: var(--surface, #fff);
+  cursor: pointer; font: inherit; font-size: 13px; color: inherit; transition: border-color .15s, transform .15s, box-shadow .15s;
+}
+.file-chip:hover { border-color: var(--primary, #2563eb); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(15, 23, 42, .08); }
+.file-ext { flex: none; padding: 3px 6px; border-radius: 6px; background: var(--primary-light, #eef2ff); color: var(--primary, #2563eb); font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+.file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.file-size { color: var(--text-muted, #6b7280); font-size: 12px; }
+.file-pick { cursor: pointer; }
+.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.file-hint { font-size: 12px; margin-top: 6px; }

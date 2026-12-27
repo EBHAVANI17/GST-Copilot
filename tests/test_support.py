@@ -148,3 +148,106 @@ async def test_assign_and_validation(client: AsyncClient, setup: dict) -> None:
     assert ov["kpis"]["open_tickets"] == 1
     assert ov["attention"][0]["kind"] == "tickets"
     assert (await client.get("/platform/tickets/99999", headers=auth(admin))).status_code == 404
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+
+async def _ticket(client: AsyncClient, token: str) -> int:
+    r = await client.post(
+        "/support/tickets",
+        headers=auth(token),
+        json={"subject": "Upload fails", "category": "bug", "body": "See the screenshot."},
+    )
+    return int(r.json()["id"])
+
+
+async def test_ticket_attachments(client: AsyncClient, setup: dict) -> None:
+    """ADR 0055: files on tickets, checked by content, private to the ticket."""
+    admin, owner, staff, staff2 = setup["admin"], setup["owner"], setup["staff"], setup["staff2"]
+    tid = await _ticket(client, staff)
+    r = await client.post(
+        f"/support/tickets/{tid}/attachments",
+        headers=auth(staff),
+        files={"file": ("../../error screen.png", PNG, "image/png")},
+        data={"note": "The red error"},
+    )
+    assert r.status_code == 201, r.text
+    last = r.json()["thread"][-1]
+    assert last["body"] == "The red error"
+    (f,) = last["attachments"]
+    assert f["filename"] == "error screen.png" and f["content_type"] == "image/png"
+    assert f["size"] == len(PNG)
+    assert "attached error screen.png" in mailer.OUTBOX[-1].body
+    # The requester, the firm's owner and the platform can download it, always as a file.
+    for who, url in (
+        (staff, f"/support/tickets/{tid}/attachments/{f['id']}"),
+        (owner, f"/support/tickets/{tid}/attachments/{f['id']}"),
+        (admin, f"/platform/tickets/{tid}/attachments/{f['id']}"),
+    ):
+        d = await client.get(url, headers=auth(who))
+        assert d.status_code == 200 and d.content == PNG
+        assert d.headers["content-disposition"].startswith("attachment;")
+        assert d.headers["x-content-type-options"] == "nosniff"
+    # Another staff member of the same firm, or another firm, cannot.
+    url = f"/support/tickets/{tid}/attachments/{f['id']}"
+    assert (await client.get(url, headers=auth(staff2))).status_code == 404
+    other = await signup(client, firm="Third Firm", email="owner@third.in")
+    assert (await client.get(url, headers=auth(other))).status_code == 404
+    # A file id from another ticket is not served through this one.
+    tid2 = await _ticket(client, staff2)
+    url2 = f"/support/tickets/{tid2}/attachments/{f['id']}"
+    assert (await client.get(url2, headers=auth(staff2))).status_code == 404
+    # The platform can attach too; the firm sees it.
+    r = await client.post(
+        f"/platform/tickets/{tid}/attachments",
+        headers=auth(admin),
+        files={"file": ("steps.pdf", b"%PDF-1.7\n...", "application/pdf")},
+    )
+    assert r.status_code == 201
+    t = (await client.get(f"/support/tickets/{tid}", headers=auth(staff))).json()
+    assert t["thread"][-1]["body"] == "Attached steps.pdf"
+    assert t["thread"][-1]["from_platform"] is True
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "code"),
+    [
+        ("page.html", b"<html><script>alert(1)</script></html>", 415),
+        ("fake.png", b"<svg onload=alert(1)>", 415),
+        ("notes.csv", b"<script>alert(1)</script>", 415),
+        ("tool.exe", b"MZ\x90\x00", 415),
+        ("empty.txt", b"", 422),
+        ("big.pdf", b"%PDF-" + b"0" * (5 * 1024 * 1024), 413),
+    ],
+)
+async def test_attachment_types_and_sizes(
+    client: AsyncClient, setup: dict, name: str, data: bytes, code: int
+) -> None:
+    tid = await _ticket(client, setup["staff"])
+    r = await client.post(
+        f"/support/tickets/{tid}/attachments",
+        headers=auth(setup["staff"]),
+        files={"file": (name, data, "image/png")},
+    )
+    assert r.status_code == code, r.text
+
+
+async def test_attachment_limits(client: AsyncClient, setup: dict) -> None:
+    from gst_copilot.api import support
+
+    staff = setup["staff"]
+    tid = await _ticket(client, staff)
+    for i in range(support.MAX_FILES_PER_TICKET):
+        r = await client.post(
+            f"/support/tickets/{tid}/attachments",
+            headers=auth(staff),
+            files={"file": (f"rows-{i}.csv", b"gstin,amount\n29ABCDE1234F1Z5,100\n", "text/csv")},
+        )
+        assert r.status_code == 201
+    r = await client.post(
+        f"/support/tickets/{tid}/attachments",
+        headers=auth(staff),
+        files={"file": ("one-more.csv", b"a,b\n", "text/csv")},
+    )
+    assert r.status_code == 409

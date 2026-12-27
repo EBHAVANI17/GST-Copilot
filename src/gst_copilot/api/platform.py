@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import and_, case, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.config import get_settings
@@ -505,16 +505,42 @@ async def overview(principal: PlatformAdmin, session: Session) -> dict[str, Any]
     weeks = 12
     since = _week_start(now) - timedelta(weeks=weeks - 1)
 
+    # Audit G8: firms are few and are loaded; users and activity are counted in the
+    # database, so this page costs the same with 50 users or 50,000.
     orgs = (await session.execute(select(Organization))).scalars().all()
-    users = (await session.execute(select(User))).scalars().all()
     # Weekly active users: anyone who did anything that week (signed in, filed, ...).
-    logins = (
+    # One row per person per day, not per event.
+    active_days = (
         await session.execute(
-            select(Activity.user_id, Activity.created_at).where(
-                Activity.user_id.is_not(None), Activity.created_at >= since
-            )
+            select(Activity.user_id, func.date(Activity.created_at))
+            .where(Activity.user_id.is_not(None), Activity.created_at >= since)
+            .distinct()
         )
     ).all()
+    new_user_days = (
+        await session.execute(
+            select(func.date(User.created_at), func.count())
+            .where(User.created_at >= since)
+            .group_by(func.date(User.created_at))
+        )
+    ).all()
+
+    def n(cond: Any) -> Any:
+        return func.coalesce(func.sum(case((cond, 1), else_=0)), 0)
+
+    active = User.is_active.is_(True)
+    u = (
+        await session.execute(
+            select(
+                n(active),
+                n(User.created_at >= d30),
+                n(and_(User.created_at >= d60, User.created_at < d30)),
+                n(and_(active, User.last_login_at >= d7)),
+                n(and_(active, User.last_login_at >= d30)),
+                n(and_(active, User.totp_enabled.is_(True))),
+            )
+        )
+    ).one()
 
     def created(x: Any) -> datetime | None:
         return _aware(x.created_at)
@@ -522,19 +548,17 @@ async def overview(principal: PlatformAdmin, session: Session) -> dict[str, Any]
     def between(at: datetime | None, a: datetime, b: datetime) -> bool:
         return at is not None and a <= at < b
 
-    active_users = [u for u in users if u.is_active]
-    last_login = {u.id: _aware(u.last_login_at) for u in active_users}
     kpis = {
         "firms": len(orgs),
         "active_firms": sum(1 for o in orgs if o.is_active),
         "new_firms_30d": sum(1 for o in orgs if between(created(o), d30, now + timedelta(1))),
         "new_firms_prev_30d": sum(1 for o in orgs if between(created(o), d60, d30)),
-        "users": len(active_users),
-        "new_users_30d": sum(1 for u in users if between(created(u), d30, now + timedelta(1))),
-        "new_users_prev_30d": sum(1 for u in users if between(created(u), d60, d30)),
-        "active_7d": sum(1 for at in last_login.values() if at is not None and at >= d7),
-        "active_30d": sum(1 for at in last_login.values() if at is not None and at >= d30),
-        "with_2fa": sum(1 for u in active_users if u.totp_enabled),
+        "users": int(u[0]),
+        "new_users_30d": int(u[1]),
+        "new_users_prev_30d": int(u[2]),
+        "active_7d": int(u[3]),
+        "active_30d": int(u[4]),
+        "with_2fa": int(u[5]),
         "clients": int(
             (
                 await session.execute(
@@ -551,28 +575,53 @@ async def overview(principal: PlatformAdmin, session: Session) -> dict[str, Any]
         ),
     }
 
-    starts = [since + timedelta(weeks=i) for i in range(weeks)]
-    growth = []
-    for start in starts:
-        end = start + timedelta(weeks=1)
-        growth.append(
-            {
-                "week": start.date().isoformat(),
-                "new_firms": sum(1 for o in orgs if between(created(o), start, end)),
-                "new_users": sum(1 for u in users if between(created(u), start, end)),
-                "active_users": len(
-                    {
-                        uid
-                        for uid, at in logins
-                        if uid is not None and between(_aware(at), start, end)
-                    }
-                ),
-            }
-        )
+    def week_of(day: Any) -> int:
+        """Which of the 12 weeks a day (a date, or a string from SQLite) falls in."""
+        d = day if isinstance(day, date) else date.fromisoformat(str(day)[:10])
+        return (d - since.date()).days // 7
 
-    members: dict[int, int] = {}
-    for u in active_users:
-        members[u.org_id] = members.get(u.org_id, 0) + 1
+    new_users_by_week = [0] * weeks
+    for day, count in new_user_days:
+        if 0 <= week_of(day) < weeks:
+            new_users_by_week[week_of(day)] += int(count)
+    active_by_week: list[set[int]] = [set() for _ in range(weeks)]
+    for uid, day in active_days:
+        if uid is not None and 0 <= week_of(day) < weeks:
+            active_by_week[week_of(day)].add(int(uid))
+    starts = [since + timedelta(weeks=i) for i in range(weeks)]
+    growth = [
+        {
+            "week": start.date().isoformat(),
+            "new_firms": sum(
+                1 for o in orgs if between(created(o), start, start + timedelta(weeks=1))
+            ),
+            "new_users": new_users_by_week[i],
+            "active_users": len(active_by_week[i]),
+        }
+        for i, start in enumerate(starts)
+    ]
+
+    members: dict[int, int] = {
+        int(org_id): int(count)
+        for org_id, count in (
+            await session.execute(
+                select(User.org_id, func.count()).where(active).group_by(User.org_id)
+            )
+        ).all()
+    }
+
+    async def few(*where: Any) -> tuple[int, list[User]]:
+        """How many active users match, and the first five of them."""
+        total = (
+            await session.execute(select(func.count()).select_from(User).where(active, *where))
+        ).scalar_one()
+        first = (
+            (await session.execute(select(User).where(active, *where).order_by(User.id).limit(5)))
+            .scalars()
+            .all()
+        )
+        return int(total), list(first)
+
     last_activity = dict(
         (
             await session.execute(
@@ -581,7 +630,7 @@ async def overview(principal: PlatformAdmin, session: Session) -> dict[str, Any]
         ).all()
     )
     firm_name = {o.id: o.name for o in orgs}
-    locked = [u for u in active_users if _is_locked(u)]
+    n_locked, locked = await few(User.locked_until > now)
     near_limit = [
         o
         for o in orgs
@@ -593,21 +642,19 @@ async def overview(principal: PlatformAdmin, session: Session) -> dict[str, Any]
         if o.is_active
         and (_aware(last_activity.get(o.id)) or created(o) or now) < now - timedelta(days=14)
     ]
-    never = [
-        u
-        for u in active_users
-        if u.last_login_at is None and (created(u) or now) < now - timedelta(days=7)
-    ]
-    owners_no_2fa = [u for u in active_users if u.role == "owner" and not u.totp_enabled]
+    n_never, never = await few(
+        User.last_login_at.is_(None), User.created_at < now - timedelta(days=7)
+    )
+    n_owners, owners_no_2fa = await few(User.role == "owner", User.totp_enabled.is_not(True))
     attention = []
     if locked:
         attention.append(
             {
                 "kind": "locked",
                 "severity": "high",
-                "count": len(locked),
-                "title": f"{len(locked)} user(s) locked out after wrong passwords",
-                "items": [f"{u.full_name} ({firm_name.get(u.org_id, '')})" for u in locked[:5]],
+                "count": n_locked,
+                "title": f"{n_locked} user(s) locked out after wrong passwords",
+                "items": [f"{x.full_name} ({firm_name.get(x.org_id, '')})" for x in locked],
             }
         )
     if near_limit:
@@ -637,9 +684,9 @@ async def overview(principal: PlatformAdmin, session: Session) -> dict[str, Any]
             {
                 "kind": "never",
                 "severity": "low",
-                "count": len(never),
-                "title": f"{len(never)} user(s) added over a week ago who never signed in",
-                "items": [f"{u.full_name} ({firm_name.get(u.org_id, '')})" for u in never[:5]],
+                "count": n_never,
+                "title": f"{n_never} user(s) added over a week ago who never signed in",
+                "items": [f"{x.full_name} ({firm_name.get(x.org_id, '')})" for x in never],
             }
         )
     if owners_no_2fa:
@@ -647,11 +694,9 @@ async def overview(principal: PlatformAdmin, session: Session) -> dict[str, Any]
             {
                 "kind": "owner_2fa",
                 "severity": "low",
-                "count": len(owners_no_2fa),
-                "title": f"{len(owners_no_2fa)} firm owner(s) without two-factor sign-in",
-                "items": [
-                    f"{u.full_name} ({firm_name.get(u.org_id, '')})" for u in owners_no_2fa[:5]
-                ],
+                "count": n_owners,
+                "title": f"{n_owners} firm owner(s) without two-factor sign-in",
+                "items": [f"{x.full_name} ({firm_name.get(x.org_id, '')})" for x in owners_no_2fa],
             }
         )
     # Trials ending within a week, or over (ADR 0052).

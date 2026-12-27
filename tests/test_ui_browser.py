@@ -34,6 +34,7 @@ def _free_port() -> int:
 
 
 # The platform admin for this run (the test database outlives one run).
+PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 PLATFORM_EMAIL = f"ui-platform-{uuid.uuid4().hex[:8]}@example.in"
 
 
@@ -431,6 +432,12 @@ def test_support_ticket_round_trip(page: Any, server: str) -> None:
     page.fill("#tk-body", "The download button does nothing.")
     page.click("#ticket-form button[type=submit]")
     page.wait_for_selector(".support-thread >> text=The download button does nothing.")
+    # ADR 0055: attach a screenshot to the ticket.
+    page.set_input_files(
+        "#tk-file",
+        {"name": "portal-error.png", "mimeType": "image/png", "buffer": PNG_BYTES},
+    )
+    page.wait_for_selector(".support-thread .file-chip >> text=portal-error.png")
     page.click("#drawer-close")
     page.wait_for_selector("#support-table >> text=Cannot download GSTR-1 JSON")
 
@@ -446,6 +453,15 @@ def test_support_ticket_round_trip(page: Any, server: str) -> None:
     admin.wait_for_selector("#t-table >> text=Cannot download GSTR-1 JSON")
     admin.click("#t-table tbody tr >> text=Cannot download GSTR-1 JSON")
     admin.wait_for_selector("#composer")
+    # The admin sees the firm's file and can download it.
+    with admin.expect_download() as dl:
+        admin.click(".file-chip >> text=portal-error.png")
+    assert dl.value.suggested_filename == "portal-error.png"
+    admin.set_input_files(
+        "#c-file",
+        {"name": "steps.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.7\n%..."},
+    )
+    admin.wait_for_selector(".msg.staff .file-chip >> text=steps.pdf")
     admin.click("[data-mode='note']")
     admin.fill("#c-body", "Check the browser console.")
     admin.click("#c-send")

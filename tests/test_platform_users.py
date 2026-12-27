@@ -1,6 +1,8 @@
 # ruff: noqa: F811  (pytest fixtures imported from test_workspace)
 """Super admin: every user on the platform, and what can be done to them (ADR 0048)."""
 
+from typing import Any
+
 import pytest
 from httpx import AsyncClient
 from test_workspace import PASSWORD, _code, _enable_2fa, add_member, app, auth, client, signup  # noqa: F401
@@ -156,3 +158,51 @@ async def test_overview_and_firm_detail(client: AsyncClient, setup: dict) -> Non
     # People and settings activity only.
     assert all(a["kind"].split(".")[0] in ("user", "org", "platform") for a in d["activity"])
     assert (await client.get("/platform/firms/99999", headers=auth(admin))).status_code == 404
+
+
+async def test_overview_counts_older_weeks_and_long_lists(
+    client: AsyncClient, app: Any, setup: dict
+) -> None:
+    """Audit G8: the counts come from the database; check older weeks and the lists
+    that show five names but count them all."""
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import update
+
+    from gst_copilot.db.models import Activity, User
+    from gst_copilot.db.session import get_session
+
+    admin, other_owner = setup["admin"], setup["other_owner"]
+    for i in range(7):  # invited three weeks ago, never signed in
+        await add_member(client, other_owner, f"new{i}@rao.in", "staff")
+    three_weeks = datetime.now(UTC) - timedelta(weeks=3)
+    async for s in app.dependency_overrides[get_session]():
+        await s.execute(
+            update(User)
+            .where(User.email.like("new%@rao.in"))
+            .values(created_at=three_weeks, last_login_at=None)
+        )
+        ravi = (
+            await s.execute(
+                update(User)
+                .where(User.email == "ravi@rao.in")
+                .values(locked_until=datetime.now(UTC) + timedelta(minutes=10))
+                .returning(User.id)
+            )
+        ).scalar_one()
+        # Ravi was busy three weeks ago too: two events, counted once that week.
+        for _ in range(2):
+            s.add(
+                Activity(
+                    org_id=1, user_id=ravi, kind="user.login", summary="x", created_at=three_weeks
+                )
+            )
+        await s.commit()
+    ov = (await client.get("/platform/overview", headers=auth(admin))).json()
+    assert ov["kpis"]["users"] == 10
+    week = ov["growth"][-4]
+    assert week["new_users"] == 7 and week["active_users"] == 1
+    never = next(a for a in ov["attention"] if a["kind"] == "never")
+    assert never["count"] == 7 and len(never["items"]) == 5
+    locked = next(a for a in ov["attention"] if a["kind"] == "locked")
+    assert locked["count"] == 1 and locked["items"] == ["ravi (Rao Associates)"]

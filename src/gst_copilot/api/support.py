@@ -7,16 +7,34 @@ notes (never shown to the firm), assign, set priority and status. Each side is e
 when the other replies, when email is set up.
 """
 
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.api.platform import PlatformAdmin, admin_emails
-from gst_copilot.db.models import Organization, SupportTicket, TicketMessage, User
+from gst_copilot.db.models import (
+    Organization,
+    SupportTicket,
+    TicketAttachment,
+    TicketMessage,
+    User,
+)
 from gst_copilot.db.session import get_session
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CurrentUser, Principal
@@ -68,6 +86,13 @@ def _clean(v: str) -> str:
 # ---------------------------------------------------------------- shapes
 
 
+class AttachmentOut(BaseModel):
+    id: int
+    filename: str
+    content_type: str
+    size: int
+
+
 class MessageOut(BaseModel):
     id: int
     author_name: str
@@ -75,6 +100,7 @@ class MessageOut(BaseModel):
     internal: bool
     body: str
     created_at: str | None
+    attachments: list[AttachmentOut] = []
 
 
 class TicketRow(BaseModel):
@@ -179,6 +205,23 @@ async def _full(session: AsyncSession, ticket_id: int, *, internal: bool) -> Tic
             .order_by(TicketMessage.id)
         )
     ).all()
+    files: dict[int, list[AttachmentOut]] = {}
+    for a in (
+        await session.execute(
+            select(
+                TicketAttachment.id,
+                TicketAttachment.message_id,
+                TicketAttachment.filename,
+                TicketAttachment.content_type,
+                TicketAttachment.size,
+            )
+            .where(TicketAttachment.ticket_id == ticket_id)
+            .order_by(TicketAttachment.id)
+        )
+    ).all():
+        files.setdefault(a.message_id, []).append(
+            AttachmentOut(id=a.id, filename=a.filename, content_type=a.content_type, size=a.size)
+        )
     thread = [
         MessageOut(
             id=m.id,
@@ -192,6 +235,7 @@ async def _full(session: AsyncSession, ticket_id: int, *, internal: bool) -> Tic
             internal=m.internal,
             body=m.body,
             created_at=_iso(m.created_at),
+            attachments=files.get(m.id, []),
         )
         for m, u in msgs
     ]
@@ -598,3 +642,190 @@ async def change_ticket(
     t.updated_at = _now()
     await session.commit()
     return await _full(session, ticket_id, internal=True)
+
+
+# ------------------------------------------------------------ attachments (ADR 0055)
+
+MAX_FILE_BYTES = 5 * 1024 * 1024
+MAX_FILES_PER_TICKET = 10
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def sniff(name: str, data: bytes) -> str | None:
+    """The type to store, judged from the file's first bytes (not its name), or None.
+    Only these are taken; HTML, SVG and scripts never are."""
+    lower = name.lower()
+    if data.startswith(b"%PDF-"):
+        return "application/pdf"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith(b"PK\x03\x04") and lower.endswith(".xlsx"):
+        return XLSX
+    if lower.endswith((".csv", ".txt", ".json")):
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return None
+        if text.lstrip().startswith("<"):  # markup (HTML, SVG, XML) is never taken
+            return None
+        return "text/csv" if lower.endswith(".csv") else "text/plain"
+    return None
+
+
+def safe_name(name: str | None) -> str:
+    base = re.split(r"[\\/]", name or "")[-1]
+    base = re.sub(r"[^\w .()\-]+", "_", base).strip(" .") or "file"
+    return base[-120:]
+
+
+async def _attach(
+    session: AsyncSession,
+    t: SupportTicket,
+    upload: UploadFile,
+    note: str,
+    *,
+    author_id: int,
+    from_platform: bool,
+) -> str:
+    if t.status == "closed":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This ticket is closed.")
+    count = (
+        await session.execute(
+            select(func.count())
+            .select_from(TicketAttachment)
+            .where(TicketAttachment.ticket_id == t.id)
+        )
+    ).scalar_one()
+    if count >= MAX_FILES_PER_TICKET:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"A ticket can hold {MAX_FILES_PER_TICKET} files."
+        )
+    name = safe_name(upload.filename)
+    data = await upload.read(MAX_FILE_BYTES + 1)
+    if len(data) > MAX_FILE_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"{name}: over 5 MB.")
+    if not data:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"{name}: the file is empty.")
+    kind = sniff(name, data)
+    if kind is None:
+        raise HTTPException(
+            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            f"{name}: attach a PDF, PNG or JPEG image, Excel (.xlsx), CSV or text file.",
+        )
+    msg = TicketMessage(
+        ticket_id=t.id,
+        org_id=t.org_id,
+        author_id=author_id,
+        from_platform=from_platform,
+        internal=False,
+        body=_clean(note) if note.strip() else f"Attached {name}",
+    )
+    session.add(msg)
+    await session.flush()
+    session.add(
+        TicketAttachment(
+            ticket_id=t.id,
+            message_id=msg.id,
+            org_id=t.org_id,
+            filename=name,
+            content_type=kind,
+            size=len(data),
+            data=data,
+        )
+    )
+    now = _now()
+    if from_platform:
+        t.last_staff_at = now
+    else:
+        t.last_customer_at = now
+        if t.status in ("waiting", "resolved"):
+            t.status, t.resolved_at = "open", None
+    t.updated_at = now
+    await session.commit()
+    return name
+
+
+async def _download(
+    session: AsyncSession, ticket_id: int, file_id: int, *, internal: bool
+) -> Response:
+    row = (
+        await session.execute(
+            select(TicketAttachment, TicketMessage.internal)
+            .join(TicketMessage, TicketMessage.id == TicketAttachment.message_id)
+            .where(TicketAttachment.id == file_id, TicketAttachment.ticket_id == ticket_id)
+        )
+    ).first()
+    if row is None or (row[1] and not internal):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such file.")
+    a = row[0]
+    quoted = a.filename.replace('"', "")
+    return Response(
+        content=a.data,
+        media_type=a.content_type,
+        headers={
+            # Always saved, never opened in the page: an uploaded file cannot run here.
+            "Content-Disposition": f'attachment; filename="{quoted}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+Upload = Annotated[UploadFile, File(description="PDF, PNG, JPEG, XLSX, CSV or text; 5 MB")]
+Note = Annotated[str, Form(max_length=2000)]
+
+
+@router.post("/tickets/{ticket_id}/attachments", response_model=TicketOut, status_code=201)
+async def attach_as_firm(
+    ticket_id: int,
+    file: Upload,
+    principal: CurrentUser,
+    session: Session,
+    tasks: BackgroundTasks,
+    note: Note = "",
+) -> TicketOut:
+    t = await _mine(session, principal, ticket_id)
+    subject = t.subject
+    assignee = await session.get(User, t.assignee_id) if t.assignee_id else None
+    name = await _attach(session, t, file, note, author_id=principal.user.id, from_platform=False)
+    to = [assignee.email] if assignee and assignee.is_active else admin_emails()
+    tasks.add_task(
+        _notify,
+        to,
+        f"[Ticket #{ticket_id}] New file: {subject}",
+        f"{principal.user.full_name} ({principal.org.name}) attached {name}.\n\n"
+        f"{link(f'/ui/admin.html#/support/{ticket_id}')}\n",
+    )
+    return await _full(session, ticket_id, internal=False)
+
+
+@router.get("/tickets/{ticket_id}/attachments/{file_id}")
+async def download_as_firm(
+    ticket_id: int, file_id: int, principal: CurrentUser, session: Session
+) -> Response:
+    await _mine(session, principal, ticket_id)
+    return await _download(session, ticket_id, file_id, internal=False)
+
+
+@platform_router.post("/{ticket_id}/attachments", response_model=TicketOut, status_code=201)
+async def attach_as_platform(
+    ticket_id: int,
+    file: Upload,
+    principal: PlatformAdmin,
+    session: Session,
+    note: Note = "",
+) -> TicketOut:
+    t = await session.get(SupportTicket, ticket_id)
+    if t is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such ticket.")
+    await _attach(session, t, file, note, author_id=principal.user.id, from_platform=True)
+    return await _full(session, ticket_id, internal=True)
+
+
+@platform_router.get("/{ticket_id}/attachments/{file_id}")
+async def download_as_platform(
+    ticket_id: int, file_id: int, principal: PlatformAdmin, session: Session
+) -> Response:
+    return await _download(session, ticket_id, file_id, internal=True)

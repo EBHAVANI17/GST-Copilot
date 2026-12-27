@@ -15,6 +15,29 @@
   };
   const PRIORITY = { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent: blocking a filing' };
 
+  // ADR 0055: files on tickets. Downloads go through fetch so the session is sent.
+  const KB = (n) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
+  const files = (m, base) => (m.attachments || []).map((f) => `
+    <button type="button" class="file-chip" data-file="${base}/${f.id}" data-name="${W().h(f.filename)}">
+      <span class="file-ext">${W().h((f.filename.split('.').pop() || 'file').slice(0, 4).toUpperCase())}</span>
+      <span class="file-name">${W().h(f.filename)}</span><span class="file-size">${KB(f.size)}</span>
+    </button>`).join('');
+  async function download(url, name) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Could not download the file.');
+    const href = URL.createObjectURL(await res.blob());
+    const a = Object.assign(document.createElement('a'), { href, download: name });
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(href), 2000);
+  }
+  function bindFiles(root) {
+    root.querySelectorAll('[data-file]').forEach((b) => b.addEventListener('click', async () => {
+      try { await download(b.dataset.file, b.dataset.name); } catch (err) { W().toast(err.message, 'error'); }
+    }));
+  }
+
   function when(iso) {
     if (!iso) return '';
     const d = new Date(iso);
@@ -100,6 +123,7 @@
         <li class="${m.from_platform ? 'from-support' : 'from-firm'}">
           <div class="support-msg-head"><span class="font-bold">${h(m.author_name)}</span><span class="muted">${when(m.created_at)}</span></div>
           <div class="support-msg-body">${h(m.body)}</div>
+          ${m.attachments && m.attachments.length ? `<div class="file-chips">${files(m, `/support/tickets/${t.id}/attachments`)}</div>` : ''}
         </li>`).join('')}</ol>
       ${t.status === 'closed' ? '<p class="muted">This ticket is closed. Raise a new ticket if you need more help.</p>' : `
       <form id="ticket-reply" class="ws-form">
@@ -107,11 +131,28 @@
           <textarea id="tk-reply" class="ask-textarea" rows="4" required maxlength="10000"></textarea></div>
         <div class="support-actions">
           <button type="submit" class="btn btn-primary">Send reply</button>
+          <label class="btn btn-outline file-pick" for="tk-file">Attach a file</label>
+          <input type="file" id="tk-file" class="file-input" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.csv,.txt,.json">
           ${done ? '' : '<button type="button" class="btn btn-secondary" id="tk-resolve">My problem is solved</button>'}
         </div>
+        <p class="muted file-hint">Screenshots, PDFs, Excel or CSV files up to 5 MB.</p>
       </form>`}`);
+    bindFiles(document.getElementById('drawer-body'));
     const form = document.getElementById('ticket-reply');
     if (!form) return;
+    document.getElementById('tk-file').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const { api, toast } = W();
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const fresh = await api(`/support/tickets/${t.id}/attachments`, { method: 'POST', body: fd });
+        toast(`Attached ${file.name}.`);
+        showTicket(fresh);
+        render();
+      } catch (err) { toast(err.message, 'error'); e.target.value = ''; }
+    });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const { api, toast } = W();

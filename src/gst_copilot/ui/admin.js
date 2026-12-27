@@ -24,6 +24,8 @@
     if (opts.json !== undefined) {
       init.headers['content-type'] = 'application/json';
       init.body = JSON.stringify(opts.json);
+    } else if (opts.body) {
+      init.body = opts.body; // FormData: the browser sets the multipart type
     }
     const res = await fetch(path, init);
     if (res.status === 204) return null;
@@ -880,7 +882,12 @@
               <div><div class="msg-head"><span class="nm">${h(m.author_name)}</span>
                 ${m.internal ? '<span class="tag">Internal note</span>' : m.from_platform ? '<span class="tag">Support</span>' : `<span class="tag">${h(t.firm_name)}</span>`}
                 <span class="t" title="${h(m.created_at || '')}">${when(m.created_at)}</span></div>
-                <div class="msg-body">${h(m.body)}</div></div>
+                <div class="msg-body">${h(m.body)}</div>
+                ${(m.attachments || []).length ? `<div class="file-chips">${m.attachments.map((f) => `
+                  <button type="button" class="file-chip" data-file="/platform/tickets/${t.id}/attachments/${f.id}" data-name="${h(f.filename)}">
+                    <span class="file-ext">${h((f.filename.split('.').pop() || 'file').slice(0, 4).toUpperCase())}</span>
+                    <span class="file-name">${h(f.filename)}</span><span class="file-size">${f.size < 1048576 ? `${Math.max(1, Math.round(f.size / 1024))} KB` : `${(f.size / 1048576).toFixed(1)} MB`}</span>
+                  </button>`).join('')}</div>` : ''}</div>
             </li>`).join('')}</ol>
           <form class="composer" id="composer">
             <div class="composer-tabs" role="tablist">
@@ -895,6 +902,8 @@
                 <option value="in_progress">Then: in progress</option>
                 <option value="resolved">Then: resolved</option>
               </select>
+              <label class="btn" for="c-file" id="c-attach" title="PDF, image, Excel or CSV up to 5 MB">Attach</label>
+              <input type="file" id="c-file" hidden accept=".pdf,.png,.jpg,.jpeg,.xlsx,.csv,.txt,.json">
               <button type="submit" class="btn btn-primary" id="c-send">Send reply</button>
             </div>
           </form>
@@ -929,6 +938,30 @@
     $('#p-category').addEventListener('change', (e) => change({ category: e.target.value }, 'Topic changed.'));
     $('#p-assignee').addEventListener('change', (e) => change(e.target.value ? { assignee_id: Number(e.target.value) } : { unassign: true }, e.target.value ? 'Assigned.' : 'Unassigned.'));
     $$('[data-set-status]').forEach((b) => b.addEventListener('click', () => change({ status: b.dataset.setStatus }, b.dataset.setStatus === 'resolved' ? 'Marked resolved.' : 'Reopened.')));
+    $$('[data-file]').forEach((b) => b.addEventListener('click', async () => {
+      try {
+        const name = b.dataset.name;
+        const res = await fetch(b.dataset.file, { credentials: 'same-origin' });
+        if (!res.ok) throw new Error('Could not download the file.');
+        const href = URL.createObjectURL(await res.blob());
+        const a = Object.assign(document.createElement('a'), { href, download: name });
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(href), 2000);
+      } catch (err) { toast(err.message, 'error'); }
+    }));
+    $('#c-file').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        await api(`/platform/tickets/${t.id}/attachments`, { method: 'POST', body: fd });
+        toast(`Attached ${file.name}. ${t.requester_name} can see it.`);
+        await route();
+      } catch (err) { toast(err.message, 'error'); e.target.value = ''; }
+    });
     const form = $('#composer');
     $$('[data-mode]', form).forEach((b) => b.addEventListener('click', () => {
       mode.note = b.dataset.mode === 'note';

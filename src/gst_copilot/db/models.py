@@ -21,6 +21,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -497,6 +498,27 @@ class TicketMessage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class TicketAttachment(Base):
+    """A file on a support ticket (ADR 0055): a screenshot, a PDF or a spreadsheet.
+    Kept in the database, at most 5 MB each and 10 per ticket."""
+
+    __tablename__ = "ticket_attachments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticket_id: Mapped[int] = mapped_column(
+        ForeignKey("support_tickets.id", ondelete="CASCADE"), index=True
+    )
+    message_id: Mapped[int] = mapped_column(
+        ForeignKey("ticket_messages.id", ondelete="CASCADE"), index=True
+    )
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    filename: Mapped[str] = mapped_column(String(120))
+    content_type: Mapped[str] = mapped_column(String(100))
+    size: Mapped[int] = mapped_column(Integer)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Announcement(Base):
     """A message from the people who run the platform, shown as a banner in the workspace
     of every firm, or of one firm (ADR 0050)."""
@@ -633,4 +655,5 @@ WORKSPACE_TABLES = [
     JobRun.__table__,
     ErrorEvent.__table__,
     UserSession.__table__,
+    TicketAttachment.__table__,
 ]
