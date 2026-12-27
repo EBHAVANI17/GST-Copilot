@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gst_copilot.api.plans import start_on_default_plan
 from gst_copilot.config import get_settings
 from gst_copilot.db.models import Organization, User
 from gst_copilot.db.session import get_session
@@ -192,6 +193,7 @@ async def signup(body: SignupRequest, session: Session, response: Response) -> S
         seat_limit=s.default_seat_limit,
         is_active=True,
     )
+    await start_on_default_plan(session, org)  # ADR 0052: plan, seats and trial
     session.add(org)
     await session.flush()
     user = User(

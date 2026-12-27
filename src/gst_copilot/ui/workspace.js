@@ -587,9 +587,26 @@
     if (!box) return;
     let items = [];
     try { items = await api('/announcements/current'); } catch (_) { items = []; }
+    // ADR 0052: owners and admins get a reminder in a trial's last week and after it ends.
+    if (can('manage_firm')) {
+      try {
+        const plan = await api('/org/plan');
+        if (plan.trial_state === 'ending' || plan.trial_state === 'ended') {
+          const until = new Date(`${plan.trial_ends_at}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+          const left = plan.trial_days_left;
+          items.unshift({
+            id: `trial-${plan.trial_ends_at}`,
+            level: 'warning',
+            title: plan.trial_state === 'ended' ? `Your free trial ended on ${until}.`
+              : left === 0 ? 'Your free trial ends today.' : `Your free trial ends in ${left} day${left === 1 ? '' : 's'} (${until}).`,
+            body: 'To keep going on your plan, raise a ticket in Support and we will set it up.',
+          });
+        }
+      } catch (_) { /* plan is optional */ }
+    }
     let dismissed = [];
-    try { dismissed = JSON.parse(localStorage.getItem(DISMISSED_KEY) || '[]'); } catch (_) { dismissed = []; }
-    const shown = items.filter((a) => !dismissed.includes(a.id));
+    try { dismissed = JSON.parse(localStorage.getItem(DISMISSED_KEY) || '[]').map(String); } catch (_) { dismissed = []; }
+    const shown = items.filter((a) => !dismissed.includes(String(a.id)));
     box.hidden = shown.length === 0;
     box.innerHTML = shown.map((a) => `
       <div class="announcement ${h(a.level)}" role="status" data-ann="${a.id}">
@@ -598,7 +615,7 @@
         <button type="button" class="ann-close" aria-label="Dismiss announcement" data-ann-close="${a.id}">&times;</button>
       </div>`).join('');
     box.querySelectorAll('[data-ann-close]').forEach((b) => b.addEventListener('click', () => {
-      const id = Number(b.dataset.annClose);
+      const id = String(b.dataset.annClose);
       localStorage.setItem(DISMISSED_KEY, JSON.stringify([...dismissed, id].slice(-50)));
       renderAnnouncements();
     }));
@@ -1051,10 +1068,11 @@
 
   async function renderTeam() {
     await loadUsers();
-    const org = await api('/org');
-    document.getElementById('team-seats').textContent = org.seat_limit
+    const [org, plan] = await Promise.all([api('/org'), api('/org/plan').catch(() => null)]);
+    const planText = plan ? `${plan.name} plan${plan.trial_ends_at ? (plan.trial_state === 'ended' ? ', trial ended' : `, free trial until ${new Date(`${plan.trial_ends_at}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`) : ''}. ` : '';
+    document.getElementById('team-seats').textContent = planText + (org.seat_limit
       ? `${org.seats_used} of ${org.seat_limit} seats in use. Deactivated members do not use a seat.`
-      : `${org.seats_used} active members. Your plan has unlimited seats.`;
+      : `${org.seats_used} active members. Your plan has unlimited seats.`);
     const scopeBox = document.getElementById('team-scope');
     scopeBox.classList.toggle('hidden', !can('manage_firm'));
     document.getElementById('team-scope-select').value = org.staff_client_scope || 'all';

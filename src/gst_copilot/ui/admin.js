@@ -377,7 +377,7 @@
           <div class="card-body">${ov.attention.length ? `<ul class="attention">${ov.attention.map((a) => `
             <li><span class="sev ${a.severity}"></span><div><div class="t">${h(a.title)}</div>
               <div class="items">${a.items.map(h).join(' · ')}${a.count > a.items.length ? ` and ${a.count - a.items.length} more` : ''}</div>
-              <div style="margin-top:6px">${({ tickets: '<a class="link" href="#/support?view=overdue">Open the support queue</a>', locked: '<a class="link" href="#/users?status=locked">Review locked users</a>', never: '<a class="link" href="#/users?status=never">Review invited users</a>', owner_2fa: '<a class="link" href="#/users?status=no2fa">Review users without two-factor</a>', seats: '<a class="link" href="#/firms?sort=seats">Review seat use</a>', quiet: '<a class="link" href="#/firms?sort=quiet">Review quiet firms</a>' })[a.kind] || ''}</div>
+              <div style="margin-top:6px">${({ tickets: '<a class="link" href="#/support?view=overdue">Open the support queue</a>', locked: '<a class="link" href="#/users?status=locked">Review locked users</a>', never: '<a class="link" href="#/users?status=never">Review invited users</a>', owner_2fa: '<a class="link" href="#/users?status=no2fa">Review users without two-factor</a>', seats: '<a class="link" href="#/firms?sort=seats">Review seat use</a>', quiet: '<a class="link" href="#/firms?sort=quiet">Review quiet firms</a>', trials: '<a class="link" href="#/firms?status=trial">Review trials</a>' })[a.kind] || ''}</div>
             </div></li>`).join('')}</ul>` : `<div class="all-clear">${ICON.check}Nothing needs attention right now.</div>`}</div>
         </section>
       </div>
@@ -446,17 +446,21 @@
         </div>
         <div id="f-table"><div class="skel" style="height:200px;margin:16px"></div></div>
       </section>`;
-    state.firms = (await api('/platform/firms')).map((f) => ({
-      ...f, seat_use: f.seat_limit ? f.members / f.seat_limit : 0,
+    if (params.get('status') === 'trial') firmsUi.status = 'trial';
+    const [firmRows, planRows] = await Promise.all([api('/platform/firms'), api('/platform/plans')]);
+    const planName = Object.fromEntries(planRows.map((p) => [p.key, p.name]));
+    state.firms = firmRows.map((f) => ({
+      ...f, seat_use: f.seat_limit ? f.members / f.seat_limit : 0, plan_name: planName[f.plan] || `${f.plan} (custom)`,
     }));
     const render = () => {
       const q = firmsUi.q.toLowerCase();
       const base = state.firms.filter((f) => !q || f.name.toLowerCase().includes(q) || f.slug.includes(q));
-      const counts = { all: base.length, active: base.filter((f) => f.is_active).length, off: base.filter((f) => !f.is_active).length };
-      $('#f-chips').innerHTML = [['all', 'All'], ['active', 'Active'], ['off', 'Deactivated']].map(([k, l]) =>
+      const counts = { all: base.length, active: base.filter((f) => f.is_active).length, trial: base.filter((f) => f.trial_ends_at).length, off: base.filter((f) => !f.is_active).length };
+      $('#f-chips').innerHTML = [['all', 'All'], ['active', 'Active'], ['trial', 'On trial'], ['off', 'Deactivated']].map(([k, l]) =>
         `<button type="button" class="chip ${firmsUi.status === k ? 'on' : ''}" data-chip="${k}">${l} <span class="n">${counts[k]}</span></button>`).join('');
       $$('[data-chip]').forEach((b) => b.addEventListener('click', () => { firmsUi.status = b.dataset.chip; render(); }));
-      const list = sortBy(base.filter((f) => firmsUi.status === 'all' || (firmsUi.status === 'active' ? f.is_active : !f.is_active)), firmsUi.sort.key, firmsUi.sort.dir);
+      const keep = { all: () => true, active: (f) => f.is_active, trial: (f) => !!f.trial_ends_at, off: (f) => !f.is_active }[firmsUi.status] || (() => true);
+      const list = sortBy(base.filter(keep), firmsUi.sort.key, firmsUi.sort.dir);
       state.firmsView = list;
       const root = $('#f-table');
       root.innerHTML = list.length ? `<div class="table-wrap"><table class="data">
@@ -465,7 +469,7 @@
           const pct = f.seat_limit ? Math.min(100, Math.round((f.members / f.seat_limit) * 100)) : 0;
           return `<tr class="click" data-id="${f.id}">
             <td><div class="who">${avatar(f.name, 'sq')}<div><div class="nm">${h(f.name)}</div><div class="em">${h(f.slug)}</div></div></div></td>
-            <td><span class="pill plain">${h(f.plan)}</span></td>
+            <td><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill plain">${h(f.plan_name)}</span>${trialPill(f.trial_ends_at)}</div></td>
             <td>${f.seat_limit ? `<div class="meter"><div class="meter-bar"><span class="${pct >= 100 ? 'bad' : pct >= 90 ? 'warn' : ''}" style="width:${pct}%"></span></div><span class="num dim">${f.members}/${f.seat_limit}</span></div>` : '<span class="dim">Unlimited</span>'}</td>
             <td class="r num">${num(f.members)}</td><td class="r num">${num(f.clients)}</td><td class="r num">${num(f.open_tasks)}</td>
             <td class="num">${f.last_activity_at ? when(f.last_activity_at) : '<span class="dim">Never</span>'}</td>
@@ -490,7 +494,8 @@
   async function pageFirm(id, tab) {
     setNav('firms');
     skeleton();
-    const d = await api(`/platform/firms/${id}`);
+    const [d, planList] = await Promise.all([api(`/platform/firms/${id}`), api('/platform/plans')]);
+    const planLabel = (planList.find((p) => p.key === d.firm.plan) || { name: `${d.firm.plan} (custom)` }).name;
     const f = d.firm;
     setCrumbs([{ label: 'Firms', href: '#/firms' }, { label: f.name }]);
     tab = tab || 'overview';
@@ -500,7 +505,7 @@
         ${avatar(f.name, 'lg')}
         <div><h1>${h(f.name)}</h1>
           <div class="meta">${f.is_active ? '<span class="pill ok">Active</span>' : '<span class="pill">Deactivated</span>'}
-            <span class="pill plain">${h(f.plan)} plan</span><span>Customer since ${date(f.created_at)}</span>
+            <span class="pill plain">${h(planLabel)} plan</span>${trialPill(f.trial_ends_at)}<span>Customer since ${date(f.created_at)}</span>
             ${f.last_activity_at ? `<span>Last active ${when(f.last_activity_at)}</span>` : ''}</div></div>
         <div class="page-actions">
           <a class="btn" href="#/users?firm=${f.id}&firm_name=${encodeURIComponent(f.name)}">View users</a>
@@ -599,20 +604,51 @@
       });
       await draw();
     } else {
-      body.innerHTML = `<section class="card" style="max-width:640px"><div class="card-head"><h2>Plan and seats</h2></div>
+      const plans = await api('/platform/plans');
+      const known = plans.some((p) => p.key === f.plan);
+      body.innerHTML = `<section class="card" style="max-width:680px"><div class="card-head"><h2>Plan and seats</h2></div>
         <div class="card-body"><form id="fd-form" style="display:grid;gap:14px">
-          <label><div class="kpi-label" style="margin-bottom:6px">Plan</div><input class="field" id="fd-plan" value="${h(f.plan)}" maxlength="30" required style="width:100%"></label>
-          <label><div class="kpi-label" style="margin-bottom:6px">Seat limit (0 = unlimited)</div><input class="field num" type="number" min="0" max="100000" id="fd-seats" value="${f.seat_limit}" required style="width:160px"></label>
-          <div class="dim" style="font-size:12.5px">The firm uses ${f.members} seat${f.members === 1 ? '' : 's'}. A lower limit stops new members being added; nobody is removed.</div>
-          <div><button type="submit" class="btn btn-primary">Save changes</button></div>
-        </form></div></section>`;
+          <label class="field-row"><span>Plan</span><select class="field" id="fd-plan">
+            ${plans.map((p) => `<option value="${h(p.key)}" ${p.key === f.plan ? 'selected' : ''}>${h(p.name)} - ${p.seat_limit ? `${p.seat_limit} seats` : 'unlimited seats'}, ${h(rupees(p.price_month))}</option>`).join('')}
+            ${known ? '' : `<option value="${h(f.plan)}" selected>${h(f.plan)} (custom, not in the catalog)</option>`}
+          </select></label>
+          <label class="field-row"><span>Seat limit (0 = unlimited)</span><input class="field num" type="number" min="0" max="100000" id="fd-seats" value="${f.seat_limit}" required style="width:160px"></label>
+          <div class="dim" style="font-size:12.5px">Picking a plan fills in its seats; you can still set a different limit for this firm. The firm uses ${f.members} seat${f.members === 1 ? '' : 's'}. A lower limit stops new members being added; nobody is removed.</div>
+          <div><button type="submit" class="btn btn-primary">Save plan and seats</button></div>
+        </form></div></section>
+        <section class="card" style="max-width:680px;margin-top:16px"><div class="card-head"><div><h2>Free trial</h2><div class="sub">${f.trial_ends_at ? `${trialPill(f.trial_ends_at)} <span class="dim">until ${date(f.trial_ends_at)}</span>` : 'Not on a trial. Set an end date to start one.'}</div></div></div>
+        <div class="card-body"><form id="fd-trial-form" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+          <label class="field-row"><span>Trial ends on</span><input class="field" type="date" id="fd-trial" value="${h(f.trial_ends_at || '')}" required style="width:180px"></label>
+          <button type="button" class="btn" data-extend="7">+7 days</button><button type="button" class="btn" data-extend="30">+30 days</button>
+          <button type="submit" class="btn btn-primary">${f.trial_ends_at ? 'Save date' : 'Start trial'}</button>
+          ${f.trial_ends_at ? '<button type="button" class="btn" id="fd-trial-end">End trial, keep plan</button>' : ''}
+        </form><p class="dim" style="font-size:12.5px;margin:12px 0 0">The firm's owners and admins see the trial in their workspace, with a reminder in the last week. Nothing is switched off when it ends; you decide what to do from here.</p></div></section>`;
+      $('#fd-plan').addEventListener('change', () => {
+        const p = plans.find((x) => x.key === $('#fd-plan').value);
+        if (p) $('#fd-seats').value = p.seat_limit;
+      });
       $('#fd-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
-          await api(`/platform/firms/${f.id}`, { method: 'PATCH', json: { plan: $('#fd-plan').value.trim(), seat_limit: Number($('#fd-seats').value) } });
+          await api(`/platform/firms/${f.id}`, { method: 'PATCH', json: { plan: $('#fd-plan').value, seat_limit: Number($('#fd-seats').value) } });
           toast('Saved.');
           route();
         } catch (err) { toast(err.message, 'error'); }
+      });
+      $$('[data-extend]').forEach((b) => b.addEventListener('click', () => {
+        const base = $('#fd-trial').value ? new Date(`${$('#fd-trial').value}T00:00:00`) : new Date();
+        const today = new Date(new Date().toDateString());
+        const from = base < today ? today : base;
+        from.setDate(from.getDate() + Number(b.dataset.extend));
+        $('#fd-trial').value = `${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, '0')}-${String(from.getDate()).padStart(2, '0')}`;
+      }));
+      const saveTrial = async (value, msg) => {
+        try { await api(`/platform/firms/${f.id}`, { method: 'PATCH', json: { trial_ends_at: value } }); toast(msg); route(); } catch (err) { toast(err.message, 'error'); }
+      };
+      $('#fd-trial-form').addEventListener('submit', (e) => { e.preventDefault(); saveTrial($('#fd-trial').value, 'Trial saved.'); });
+      if ($('#fd-trial-end')) $('#fd-trial-end').addEventListener('click', async () => {
+        if (!(await confirmBox('End trial?', `${h(f.name)} stays on its plan and the trial reminder goes away.`, 'End trial'))) return;
+        saveTrial(null, 'Trial ended.');
       });
     }
   }
@@ -923,6 +959,90 @@
     const p = (n) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
   };
+  // ---- Plans and trials (ADR 0052)
+  const rupees = (n) => (n === null || n === undefined ? 'On request' : n === 0 ? 'Free' : `\u20b9${num(n)} / month`);
+  const daysLeft = (iso) => Math.round((new Date(`${iso}T00:00:00`) - new Date(new Date().toDateString())) / 86400000);
+  function trialPill(iso) {
+    if (!iso) return '';
+    const d = daysLeft(iso);
+    if (d < 0) return `<span class="pill bad" title="Trial ended ${h(iso)}">Trial ended</span>`;
+    return `<span class="pill ${d <= 7 ? 'warn' : 'plain'}" title="Trial ends ${h(iso)}">Trial: ${d === 0 ? 'ends today' : `${d} day${d === 1 ? '' : 's'} left`}</span>`;
+  }
+
+  async function pagePlans() {
+    setNav('plans');
+    setCrumbs([{ label: 'Plans' }]);
+    content().innerHTML = `
+      <div class="page-head">
+        <div><h1>Plans</h1><p>What you sell: seats, a monthly price to show, and a free trial for new sign-ups. New firms start on the default plan. Prices are for display; no payments are taken here.</p></div>
+        <div class="page-actions"><button type="button" class="btn btn-primary" id="pl-new">New plan</button></div>
+      </div>
+      <div class="plan-grid" id="pl-grid"><div class="skel" style="height:180px"></div></div>`;
+    const plans = await api('/platform/plans');
+    $('#pl-new').addEventListener('click', () => editPlan(null));
+    $('#pl-grid').innerHTML = plans.map((p) => `
+      <button type="button" class="plan-card ${p.is_default ? 'default' : ''}" data-plan="${p.id}">
+        <div class="plan-top"><span class="plan-name">${h(p.name)}</span>${p.is_default ? '<span class="pill ok">Default for sign-ups</span>' : ''}</div>
+        <div class="plan-price">${rupees(p.price_month)}</div>
+        ${p.description ? `<div class="plan-desc">${h(p.description)}</div>` : ''}
+        <ul class="plan-facts">
+          <li>${p.seat_limit ? `${num(p.seat_limit)} seats` : 'Unlimited seats'}</li>
+          <li>${p.trial_days ? `${p.trial_days}-day free trial` : 'No trial'}</li>
+          <li><span class="dim">Key</span> <code>${h(p.key)}</code></li>
+        </ul>
+        <div class="plan-foot">${num(p.firms)} firm${p.firms === 1 ? '' : 's'} on this plan</div>
+      </button>`).join('') || '<div class="empty"><div class="t">No plans yet</div>Add the plans you sell.</div>';
+    $$('[data-plan]').forEach((b) => b.addEventListener('click', () => editPlan(plans.find((p) => p.id === Number(b.dataset.plan)))));
+  }
+
+  function editPlan(p) {
+    openPanel('Plan', p ? p.name : 'New plan', `
+      <form id="pl-form" style="display:grid;gap:14px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <label class="field-row"><span>Name</span><input class="field" id="pl-name" required maxlength="60" value="${h(p ? p.name : '')}" placeholder="Pro"></label>
+          <label class="field-row"><span>Key</span><input class="field" id="pl-key" required maxlength="30" pattern="[a-z0-9][a-z0-9\-]*" value="${h(p ? p.key : '')}" ${p ? 'disabled' : ''} placeholder="pro"></label>
+        </div>
+        <label class="field-row"><span>Description (optional)</span><input class="field" id="pl-desc" maxlength="300" value="${h(p ? p.description : '')}" placeholder="For growing practices"></label>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+          <label class="field-row"><span>Seats (0 = unlimited)</span><input class="field num" type="number" min="0" max="100000" id="pl-seats" required value="${p ? p.seat_limit : 10}"></label>
+          <label class="field-row"><span>Price a month, \u20b9</span><input class="field num" type="number" min="0" id="pl-price" value="${p && p.price_month !== null ? p.price_month : ''}" placeholder="On request"></label>
+          <label class="field-row"><span>Trial days</span><input class="field num" type="number" min="0" max="365" id="pl-trial" value="${p ? p.trial_days : 0}"></label>
+        </div>
+        <label class="field-row"><span>Order on this page</span><input class="field num" type="number" min="0" max="1000" id="pl-sort" value="${p ? p.sort : 0}" style="width:120px"></label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pl-default" ${p && p.is_default ? 'checked' : ''} ${p && p.is_default ? 'disabled' : ''}> New sign-ups start on this plan</label>
+        <p class="dim" style="font-size:12.5px;margin:0">${p ? `The key cannot change: ${num(p.firms)} firm(s) point at it. Changing seats here applies to new sign-ups and when you move a firm to this plan; firms already on it keep their own seat limit.` : 'The key is how firms point at the plan. Lower-case letters, digits and dashes.'}</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="submit" class="btn btn-primary">${p ? 'Save changes' : 'Add plan'}</button>
+          ${p && !p.is_default ? '<button type="button" class="btn btn-danger" id="pl-delete">Delete</button>' : ''}
+        </div>
+      </form>`);
+    if (!p) $('#pl-name').addEventListener('input', () => {
+      if (!$('#pl-key').dataset.touched) $('#pl-key').value = $('#pl-name').value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
+    });
+    $('#pl-key').addEventListener('input', () => { $('#pl-key').dataset.touched = '1'; });
+    const after = async (msg) => { toast(msg); closePanel(); await route(); };
+    $('#pl-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const price = $('#pl-price').value;
+      const json = {
+        name: $('#pl-name').value, description: $('#pl-desc').value,
+        seat_limit: Number($('#pl-seats').value), price_month: price === '' ? null : Number(price),
+        trial_days: Number($('#pl-trial').value || 0), sort: Number($('#pl-sort').value || 0),
+        is_default: $('#pl-default').checked,
+      };
+      if (!p) json.key = $('#pl-key').value;
+      try {
+        await api(p ? `/platform/plans/${p.id}` : '/platform/plans', { method: p ? 'PUT' : 'POST', json });
+        await after(p ? 'Saved.' : 'Plan added.');
+      } catch (err) { toast(err.message, 'error'); }
+    });
+    if ($('#pl-delete')) $('#pl-delete').addEventListener('click', async () => {
+      if (!(await confirmBox('Delete plan?', `"${h(p.name)}" is removed. Firms must be moved off it first.`, 'Delete', true))) return;
+      try { await api(`/platform/plans/${p.id}`, { method: 'DELETE' }); await after('Deleted.'); } catch (err) { toast(err.message, 'error'); }
+    });
+    $('#pl-name').focus();
+  }
+
   async function pageAnnouncements() {
     setNav('announcements');
     setCrumbs([{ label: 'Announcements' }]);
@@ -1098,6 +1218,8 @@
     ['Users', '#/users', 'Everyone in every firm'],
     ['Support', '#/support', 'Ticket queue'],
     ['Admin log', '#/log', 'Changes made from this console'],
+    ['Plans', '#/plans', 'Seats, prices and trials'],
+    ['Trials', '#/firms?status=trial', 'Firms on a free trial'],
     ['Announcements', '#/announcements', 'Banners in the workspace'],
     ['System status', '#/system', 'Which settings are working'],
     ['Users locked out', '#/users?status=locked', 'Filtered list'],
@@ -1205,6 +1327,7 @@
       else if (parts[0] === 'support' && parts[1]) await pageTicket(Number(parts[1]));
       else if (parts[0] === 'support') await pageSupport(params);
       else if (parts[0] === 'log') await pageLog();
+      else if (parts[0] === 'plans') await pagePlans();
       else if (parts[0] === 'announcements') await pageAnnouncements();
       else if (parts[0] === 'system') await pageSystem();
       else await pageOverview();

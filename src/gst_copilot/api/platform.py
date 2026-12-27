@@ -5,7 +5,7 @@ Platform admins are named in PLATFORM_ADMIN_EMAILS. They see every firm with its
 Outside local/ci they must have two-factor sign-in on.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -67,6 +67,7 @@ class FirmRow(BaseModel):
     seat_limit: int
     is_active: bool
     created_at: str | None
+    trial_ends_at: str | None = None  # ADR 0052
     members: int
     clients: int
     open_tasks: int
@@ -116,6 +117,7 @@ async def _firms(
                 seat_limit=org.seat_limit,
                 is_active=org.is_active,
                 created_at=org.created_at.isoformat() if org.created_at else None,
+                trial_ends_at=org.trial_ends_at.isoformat() if org.trial_ends_at else None,
                 members=m or 0,
                 clients=c or 0,
                 open_tasks=t or 0,
@@ -166,6 +168,9 @@ class FirmUpdate(BaseModel):
     plan: str | None = Field(default=None, min_length=1, max_length=30)
     seat_limit: int | None = Field(default=None, ge=0, le=100_000)  # 0 = unlimited
     is_active: bool | None = None
+    # ADR 0052: a date sets or moves the trial's end; null ends the trial (the firm is
+    # then on its plan). Leave it out to keep the trial as it is.
+    trial_ends_at: date | None = None
 
 
 @router.patch("/firms/{org_id}", response_model=FirmRow)
@@ -187,6 +192,11 @@ async def update_firm(
     if body.is_active is not None and body.is_active != org.is_active:
         changes.append("activated" if body.is_active else "deactivated")
         org.is_active = body.is_active
+    if "trial_ends_at" in body.model_fields_set and body.trial_ends_at != org.trial_ends_at:
+        changes.append(
+            f"trial until {body.trial_ends_at.isoformat()}" if body.trial_ends_at else "trial ended"
+        )
+        org.trial_ends_at = body.trial_ends_at
     if changes:
         # Shown in the firm's own activity trail, so changes by the platform are visible.
         add_activity(
@@ -640,6 +650,40 @@ async def overview(principal: PlatformAdmin, session: Session) -> dict[str, Any]
                 "items": [
                     f"{u.full_name} ({firm_name.get(u.org_id, '')})" for u in owners_no_2fa[:5]
                 ],
+            }
+        )
+    # Trials ending within a week, or over (ADR 0052).
+    today = now.date()
+    trials = sorted(
+        (
+            o
+            for o in orgs
+            if o.is_active
+            and o.trial_ends_at is not None
+            and o.trial_ends_at <= today + timedelta(days=7)
+        ),
+        key=lambda o: o.trial_ends_at or today,
+    )
+    if trials:
+
+        def _trial(o: Organization) -> str:
+            ends = o.trial_ends_at or today
+            left = (ends - today).days
+            return f"{o.name}: " + (
+                f"ended {-left} day(s) ago"
+                if left < 0
+                else "ends today"
+                if left == 0
+                else f"{left} day(s) left"
+            )
+
+        attention.append(
+            {
+                "kind": "trials",
+                "severity": "medium",
+                "count": len(trials),
+                "title": f"{len(trials)} trial(s) ending within a week or over",
+                "items": [_trial(o) for o in trials[:5]],
             }
         )
     # Support: tickets waiting on the platform, oldest first.

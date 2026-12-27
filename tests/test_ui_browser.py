@@ -508,3 +508,52 @@ def test_quick_search_and_firm_notes(page: Any, server: str) -> None:
     page.fill("#palette-q", "system")
     page.keyboard.press("Enter")
     page.wait_for_selector("[data-check='email']")
+
+
+def test_plans_and_trial_reminder(page: Any, server: str) -> None:
+    _api_signup(server, "Platform Owner Co", "Platform Owner", PLATFORM_EMAIL)
+    tag = uuid.uuid4().hex[:6]
+    firm, owner = f"Trial Firm {tag}", f"ui-trial-{tag}@example.in"
+    _api_signup(server, firm, "Kavya Rao", owner)
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", PLATFORM_EMAIL)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    # Add a plan in the console.
+    page.goto(f"{server}/ui/admin.html#/plans")
+    page.wait_for_selector("#pl-new")
+    page.click("#pl-new")
+    page.fill("#pl-name", f"Growth {tag}")
+    assert page.input_value("#pl-key") == f"growth-{tag}"
+    page.fill("#pl-seats", "12")
+    page.fill("#pl-price", "2499")
+    page.click("#pl-form button[type=submit]")
+    page.wait_for_selector(f".plan-card >> text=Growth {tag}")
+    # Move the firm to it and give it a week's trial.
+    page.keyboard.press("Control+k")
+    page.fill("#palette-q", firm)
+    page.wait_for_selector(".palette-group >> text=Firms")
+    page.keyboard.press("Enter")
+    page.wait_for_selector(f".hero h1 >> text={firm}")
+    page.click("[data-tab='settings']")
+    page.select_option("#fd-plan", f"growth-{tag}")
+    assert page.input_value("#fd-seats") == "12"
+    page.click("#fd-form button[type=submit]")
+    page.wait_for_selector(f".hero >> text=Growth {tag} plan")
+    page.click("[data-tab='settings']")
+    page.click("[data-extend='7']")
+    page.click("#fd-trial-form button[type=submit]")
+    page.wait_for_selector(".hero >> text=Trial: 7 days left")
+    # The firm's owner sees the reminder and their plan.
+    page.context.clear_cookies()
+    page.goto(f"{server}/ui/")
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", owner)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector(".announcement >> text=Your free trial ends in 7 days")
+    page.click("[data-ann-close^='trial-']")
+    page.wait_for_selector("[data-ann^='trial-']", state="detached")
+    page.click("#nav-team")
+    page.wait_for_selector(f"#team-seats >> text=Growth {tag} plan, free trial until")

@@ -163,6 +163,8 @@ class Organization(Base):
     # The firm's own TDS/TCS rates and thresholds over the built-in table (ADR 0044):
     # {"TDS140": {"CONTRACT": {"rate": "1", "single": "30000", ...}}, ...}
     tds_rates: Mapped[dict[str, dict[str, dict[str, str | None]]] | None] = mapped_column(JSONType)
+    # ADR 0052: when a free trial ends, set by the platform; None = not on trial.
+    trial_ends_at: Mapped[date | None] = mapped_column(Date)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -511,6 +513,25 @@ class FirmNote(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class Plan(Base):
+    """A plan the platform sells (ADR 0052). Firms point at it by key in Organization.plan."""
+
+    __tablename__ = "plans"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(30), unique=True)
+    name: Mapped[str] = mapped_column(String(60))
+    description: Mapped[str] = mapped_column(String(300), default="")
+    seat_limit: Mapped[int] = mapped_column(Integer, default=25)  # 0 = unlimited
+    price_month: Mapped[int | None] = mapped_column(
+        Integer
+    )  # rupees, shown only; None = on request
+    trial_days: Mapped[int] = mapped_column(Integer, default=0)  # for new sign-ups on this plan
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False)  # new sign-ups get it
+    sort: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 WORKSPACE_TABLES = [
     Organization.__table__,
     User.__table__,
@@ -528,4 +549,5 @@ WORKSPACE_TABLES = [
     TicketMessage.__table__,
     Announcement.__table__,
     FirmNote.__table__,
+    Plan.__table__,
 ]
