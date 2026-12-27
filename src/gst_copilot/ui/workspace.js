@@ -567,7 +567,13 @@
       return;
     }
     await Promise.all([loadUsers(), loadClientOptions()]);
-    goto('tab-dashboard');
+    // A link from a support email (/ui/#support) opens Help and support.
+    if (window.location.hash === '#support') {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      goto('tab-support');
+    } else {
+      goto('tab-dashboard');
+    }
     document.body.dataset.wsReady = '1'; // the workspace has loaded: browser tests wait for this
     if (user.must_change_password) openPasswordDrawer(true);
   }
@@ -609,6 +615,7 @@
         'tab-platform': renderPlatform,
         'tab-notices': () => (window.gstcNotices ? window.gstcNotices.render() : Promise.resolve()),
         'tab-returns': () => (window.gstcFilings ? window.gstcFilings.render() : Promise.resolve()),
+        'tab-support': () => (window.gstcSupport ? window.gstcSupport.render() : Promise.resolve()),
         'tab-invoice': renderRates,
       };
       const fn = loaders[tab.dataset.tab];

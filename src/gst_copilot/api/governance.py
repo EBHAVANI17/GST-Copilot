@@ -30,7 +30,9 @@ from gst_copilot.db.models import (
     Notice,
     Organization,
     RateEntry,
+    SupportTicket,
     TaskComment,
+    TicketMessage,
     User,
     UserIdentity,
 )
@@ -90,6 +92,11 @@ async def export_firm(principal: Owner, session: Session) -> Response:
         "filings": await rows(Filing, Filing.org_id == oid),
         "filing_notes": await rows(FilingNote, FilingNote.org_id == oid),
         "rates": await rows(RateEntry, RateEntry.org_id == oid),
+        "support_tickets": await rows(SupportTicket, SupportTicket.org_id == oid),
+        # The platform's internal notes are not the firm's data.
+        "support_messages": await rows(
+            TicketMessage, TicketMessage.org_id == oid, TicketMessage.internal.is_(False)
+        ),
         "activity": await rows(Activity, Activity.org_id == oid),
     }
     try:

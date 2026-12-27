@@ -363,6 +363,7 @@
         <a class="card kpi" href="#/users"><div class="kpi-label">Users</div><div class="kpi-value">${num(k.users)}</div><div class="kpi-foot">${delta(k.new_users_30d, k.new_users_prev_30d).replace('vs previous 30 days', 'new vs previous 30 days')}</div></a>
         <div class="card kpi"><div class="kpi-label">Active users, 7 days</div><div class="kpi-value">${num(k.active_7d)}</div><div class="kpi-foot">${share(k.active_7d, k.users)}; ${num(k.active_30d)} in 30 days</div></div>
         <div class="card kpi"><div class="kpi-label">Two-factor sign-in</div><div class="kpi-value">${k.users ? Math.round((k.with_2fa / k.users) * 100) : 0}%</div><div class="kpi-foot">${num(k.with_2fa)} of ${num(k.users)} users</div></div>
+        <a class="card kpi" href="#/support"><div class="kpi-label">Open support tickets</div><div class="kpi-value">${num(k.open_tickets)}</div><div class="kpi-foot">waiting on you</div></a>
         <div class="card kpi"><div class="kpi-label">Clients managed</div><div class="kpi-value">${num(k.clients)}</div><div class="kpi-foot">${num(k.filings_30d)} filings prepared in 30 days</div></div>
       </div>
       <div class="grid two">
@@ -376,7 +377,7 @@
           <div class="card-body">${ov.attention.length ? `<ul class="attention">${ov.attention.map((a) => `
             <li><span class="sev ${a.severity}"></span><div><div class="t">${h(a.title)}</div>
               <div class="items">${a.items.map(h).join(' · ')}${a.count > a.items.length ? ` and ${a.count - a.items.length} more` : ''}</div>
-              <div style="margin-top:6px">${({ locked: '<a class="link" href="#/users?status=locked">Review locked users</a>', never: '<a class="link" href="#/users?status=never">Review invited users</a>', owner_2fa: '<a class="link" href="#/users?status=no2fa">Review users without two-factor</a>', seats: '<a class="link" href="#/firms?sort=seats">Review seat use</a>', quiet: '<a class="link" href="#/firms?sort=quiet">Review quiet firms</a>' })[a.kind] || ''}</div>
+              <div style="margin-top:6px">${({ tickets: '<a class="link" href="#/support?view=overdue">Open the support queue</a>', locked: '<a class="link" href="#/users?status=locked">Review locked users</a>', never: '<a class="link" href="#/users?status=never">Review invited users</a>', owner_2fa: '<a class="link" href="#/users?status=no2fa">Review users without two-factor</a>', seats: '<a class="link" href="#/firms?sort=seats">Review seat use</a>', quiet: '<a class="link" href="#/firms?sort=quiet">Review quiet firms</a>' })[a.kind] || ''}</div>
             </div></li>`).join('')}</ul>` : `<div class="all-clear">${ICON.check}Nothing needs attention right now.</div>`}</div>
         </section>
       </div>
@@ -503,6 +504,7 @@
             ${f.last_activity_at ? `<span>Last active ${when(f.last_activity_at)}</span>` : ''}</div></div>
         <div class="page-actions">
           <a class="btn" href="#/users?firm=${f.id}&firm_name=${encodeURIComponent(f.name)}">View users</a>
+          <a class="btn" href="#/support?view=all&firm=${f.id}&firm_name=${encodeURIComponent(f.name)}">Tickets</a>
           <button type="button" class="btn ${f.is_active ? 'btn-danger' : 'btn-primary'}" id="fd-toggle">${f.is_active ? 'Deactivate firm' : 'Reactivate firm'}</button>
         </div>
       </div>
@@ -673,6 +675,206 @@
       (state.usersView || []).map((u) => [u.full_name, u.email, u.firm_name, ROLE[u.role], userStatus(u).key, u.totp_enabled ? 'Yes' : 'No', u.sign_in_with.join(' '), u.last_login_at || '', u.created_at || ''])));
   }
 
+  // ---- Support
+  const T_STATUS = { open: 'Open', in_progress: 'In progress', waiting: 'Waiting on customer', resolved: 'Resolved', closed: 'Closed' };
+  const T_PILL = { open: 'info', in_progress: 'info', waiting: 'warn', resolved: 'ok', closed: 'plain' };
+  const T_CAT = { question: 'How do I', bug: 'Not working', filing: 'Returns and filing', account: 'Sign-in and account', billing: 'Plan and billing', feature: 'Feature request' };
+  const T_PRIO = { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' };
+  const T_VIEWS = [
+    ['open', 'All open'], ['unassigned', 'Unassigned'], ['mine', 'Assigned to me'], ['urgent', 'High and urgent'],
+    ['overdue', 'Over 24 h'], ['waiting', 'Waiting on customer'], ['resolved', 'Resolved'], ['all', 'All'],
+  ];
+  const ticketsUi = { view: 'open', q: '', firm: null, sort: { key: 'updated_at', dir: 'desc' } };
+  const statusPill = (st) => `<span class="pill ${T_PILL[st] || 'plain'}">${T_STATUS[st] || h(st)}</span>`;
+  const prio = (p) => `<span class="prio ${p}">${T_PRIO[p] || h(p)}</span>`;
+  const isLate = (t) => (t.status === 'open' || t.status === 'in_progress') && t.last_customer_at
+    && (Date.now() - new Date(t.last_customer_at).getTime()) > 24 * 3600 * 1000;
+
+  async function refreshSupportCount() {
+    try {
+      const c = await api('/platform/tickets/counts');
+      const n = c.open - c.waiting;
+      const el = $('#nav-support-count');
+      el.textContent = n;
+      el.hidden = n <= 0;
+      return c;
+    } catch (_) { return null; }
+  }
+
+  async function pageSupport(params) {
+    setNav('support');
+    setCrumbs([{ label: 'Support' }]);
+    if (params.has('view')) ticketsUi.view = params.get('view');
+    if (params.has('firm')) ticketsUi.firm = { id: Number(params.get('firm')), name: params.get('firm_name') || 'Firm' };
+    content().innerHTML = `
+      <div class="page-head">
+        <div><h1>Support</h1><p>Tickets raised by firms from their workspace. Reply, add internal notes, assign and resolve. The requester is emailed when you reply.</p></div>
+        <div class="page-actions"><button type="button" class="btn" id="t-export">${ICON.download}Export CSV</button></div>
+      </div>
+      <div class="grid kpis" id="t-kpis">${'<div class="card kpi"><div class="skel" style="height:52px"></div></div>'.repeat(4)}</div>
+      <section class="card">
+        <div class="toolbar">
+          <input type="search" class="field search-field" id="t-q" placeholder="Search subject, firm or #number" value="${h(ticketsUi.q)}" aria-label="Search tickets">
+          <span id="t-firm"></span>
+          <div class="chips" id="t-chips"></div>
+        </div>
+        <div id="t-table"><div class="skel" style="height:220px;margin:16px"></div></div>
+      </section>`;
+    let rows = [];
+    let seq = 0;
+    const counts = await refreshSupportCount();
+    if (counts) {
+      $('#t-kpis').innerHTML = `
+        <div class="card kpi"><div class="kpi-label">Waiting on you</div><div class="kpi-value">${num(counts.open - counts.waiting)}</div><div class="kpi-foot">${num(counts.unassigned)} unassigned</div></div>
+        <div class="card kpi"><div class="kpi-label">Over 24 hours</div><div class="kpi-value" style="${counts.overdue ? 'color:var(--bad)' : ''}">${num(counts.overdue)}</div><div class="kpi-foot">without an answer</div></div>
+        <div class="card kpi"><div class="kpi-label">High and urgent</div><div class="kpi-value">${num(counts.urgent)}</div><div class="kpi-foot">open</div></div>
+        <div class="card kpi"><div class="kpi-label">Resolved, 7 days</div><div class="kpi-value">${num(counts.resolved_7d)}</div><div class="kpi-foot">${num(counts.waiting)} waiting on customers</div></div>`;
+    }
+    const load = async () => {
+      const mine = ++seq;
+      const p = new URLSearchParams({ view: ticketsUi.view });
+      if (ticketsUi.q) p.set('q', ticketsUi.q);
+      if (ticketsUi.firm) p.set('firm_id', ticketsUi.firm.id);
+      const data = await api(`/platform/tickets?${p}`);
+      if (mine !== seq) return; // a newer search has started
+      rows = data.map((x) => ({ ...x, prio_rank: { urgent: 0, high: 1, normal: 2, low: 3 }[x.priority] }));
+      draw();
+    };
+    const draw = () => {
+      $('#t-chips').innerHTML = T_VIEWS.map(([k, l]) => `<button type="button" class="chip ${ticketsUi.view === k ? 'on' : ''}" data-chip="${k}">${l}</button>`).join('');
+      $$('#t-chips [data-chip]').forEach((b) => b.addEventListener('click', () => { ticketsUi.view = b.dataset.chip; load(); }));
+      $('#t-firm').innerHTML = ticketsUi.firm ? `<span class="filter-tag">Firm: ${h(ticketsUi.firm.name)}<button type="button" id="t-firm-x" aria-label="Show all firms">${ICON.x}</button></span>` : '';
+      if (ticketsUi.firm) $('#t-firm-x').addEventListener('click', () => { ticketsUi.firm = null; history.replaceState(null, '', '#/support'); load(); });
+      const list = sortBy(rows, ticketsUi.sort.key, ticketsUi.sort.dir);
+      const root = $('#t-table');
+      root.innerHTML = list.length ? `<div class="table-wrap"><table class="data">
+        <thead><tr>${th('Ticket', 'subject', ticketsUi.sort)}${th('Firm', 'firm_name', ticketsUi.sort)}${th('Priority', 'prio_rank', ticketsUi.sort)}${th('Assignee', 'assignee_name', ticketsUi.sort)}${th('Customer last wrote', 'last_customer_at', ticketsUi.sort)}${th('Updated', 'updated_at', ticketsUi.sort)}<th>Status</th></tr></thead>
+        <tbody>${list.map((t) => `<tr class="click" data-id="${t.id}">
+          <td><div class="nm" style="font-weight:600">${h(t.subject)}</div><div class="dim" style="font-size:12.5px">#${t.id} · ${h(T_CAT[t.category] || t.category)} · ${h(t.requester_name)}</div></td>
+          <td><a class="link" href="#/firms/${t.firm_id}" data-stop>${h(t.firm_name)}</a></td>
+          <td>${prio(t.priority)}</td>
+          <td>${t.assignee_name ? `<div class="who">${avatar(t.assignee_name)}<span>${h(t.assignee_name)}</span></div>` : '<span class="dim">Unassigned</span>'}</td>
+          <td class="num"><span class="age ${isLate(t) ? 'late' : ''}">${when(t.last_customer_at)}</span></td>
+          <td class="num">${when(t.updated_at)}</td>
+          <td>${statusPill(t.status)}</td></tr>`).join('')}</tbody></table></div>
+        <div class="table-foot"><span>${num(list.length)} ticket${list.length === 1 ? '' : 's'}</span></div>`
+        : `<div class="empty"><div class="t">${ticketsUi.view === 'open' ? 'Inbox zero' : 'No tickets here'}</div>${ticketsUi.view === 'open' ? 'No firm is waiting on support.' : 'Try another view or search.'}</div>`;
+      bindSort(root, ticketsUi.sort, draw);
+      $$('tbody tr', root).forEach((tr) => tr.addEventListener('click', (e) => {
+        if (e.target.closest('[data-stop]')) return;
+        location.hash = `#/support/${tr.dataset.id}`;
+      }));
+    };
+    await load();
+    let t;
+    $('#t-q').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { ticketsUi.q = e.target.value.trim(); load(); }, 200); });
+    $('#t-export').addEventListener('click', () => downloadCsv(`tickets-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['Number', 'Subject', 'Firm', 'Requester', 'Topic', 'Priority', 'Status', 'Assignee', 'Created', 'First response', 'Updated'],
+      rows.map((x) => [x.id, x.subject, x.firm_name, x.requester_name, T_CAT[x.category] || x.category, x.priority, T_STATUS[x.status], x.assignee_name || '', x.created_at, x.first_response_at || '', x.updated_at])));
+  }
+
+  async function pageTicket(id) {
+    setNav('support');
+    skeleton();
+    const [t, admins] = await Promise.all([api(`/platform/tickets/${id}`), api('/platform/tickets/admins')]);
+    setCrumbs([{ label: 'Support', href: '#/support' }, { label: `#${t.id}` }]);
+    const opt = (o, sel) => Object.entries(o).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${v}</option>`).join('');
+    const mode = { note: false };
+    content().innerHTML = `
+      <div class="page-head">
+        <div><h1 style="font-size:22px">${h(t.subject)}</h1>
+          <p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px">${statusPill(t.status)} ${prio(t.priority)}
+            <span class="dim">#${t.id} · opened ${when(t.created_at)} by ${h(t.requester_name)}, <a class="link" href="#/firms/${t.firm_id}">${h(t.firm_name)}</a></span></p></div>
+        <div class="page-actions">
+          ${t.status === 'resolved' || t.status === 'closed'
+            ? '<button type="button" class="btn" data-set-status="open">Reopen</button>'
+            : '<button type="button" class="btn btn-primary" data-set-status="resolved">Mark resolved</button>'}
+        </div>
+      </div>
+      <div class="ticket-layout">
+        <section class="card">
+          <ol class="thread">${t.thread.map((m) => `
+            <li class="msg ${m.internal ? 'note' : m.from_platform ? 'staff' : ''}">
+              ${avatar(m.author_name)}
+              <div><div class="msg-head"><span class="nm">${h(m.author_name)}</span>
+                ${m.internal ? '<span class="tag">Internal note</span>' : m.from_platform ? '<span class="tag">Support</span>' : `<span class="tag">${h(t.firm_name)}</span>`}
+                <span class="t" title="${h(m.created_at || '')}">${when(m.created_at)}</span></div>
+                <div class="msg-body">${h(m.body)}</div></div>
+            </li>`).join('')}</ol>
+          <form class="composer" id="composer">
+            <div class="composer-tabs" role="tablist">
+              <button type="button" class="on" data-mode="reply" role="tab" aria-selected="true">Reply to customer</button>
+              <button type="button" data-mode="note" role="tab" aria-selected="false">Internal note</button>
+            </div>
+            <textarea id="c-body" required maxlength="10000" placeholder="Write your reply. ${h(t.requester_name)} is emailed."></textarea>
+            <div class="composer-foot">
+              <span class="hint" id="c-hint">Sending sets the ticket to "Waiting on customer".</span>
+              <select class="field" id="c-status" aria-label="Status after sending">
+                <option value="">Then: waiting on customer</option>
+                <option value="in_progress">Then: in progress</option>
+                <option value="resolved">Then: resolved</option>
+              </select>
+              <button type="submit" class="btn btn-primary" id="c-send">Send reply</button>
+            </div>
+          </form>
+        </section>
+        <div class="side-stack">
+          <section class="card"><div class="card-head"><h2>Properties</h2></div><div class="card-body">
+            <label class="field-row"><span>Status</span><select class="field" id="p-status">${opt(T_STATUS, t.status)}</select></label>
+            <label class="field-row"><span>Priority</span><select class="field" id="p-priority">${opt(T_PRIO, t.priority)}</select></label>
+            <label class="field-row"><span>Topic</span><select class="field" id="p-category">${opt(T_CAT, t.category)}</select></label>
+            <label class="field-row"><span>Assignee</span><select class="field" id="p-assignee">
+              <option value="">Unassigned</option>${admins.map((a) => `<option value="${a.id}" ${a.id === t.assignee_id ? 'selected' : ''}>${h(a.name)}${state.me && a.id === state.me.user.id ? ' (you)' : ''}</option>`).join('')}</select></label>
+          </div></section>
+          <section class="card"><div class="card-head"><h2>Requester</h2></div><div class="card-body">
+            <div class="who" style="margin-bottom:12px">${avatar(t.requester_name)}<div><div class="nm">${h(t.requester_name)}</div><div class="em">${h(t.requester_email || '')}</div></div></div>
+            <dl class="props">
+              <dt>Firm</dt><dd><a class="link" href="#/firms/${t.firm_id}">${h(t.firm_name)}</a></dd>
+              <dt>Opened</dt><dd>${date(t.created_at)}</dd>
+              <dt>First reply</dt><dd>${t.first_response_at ? when(t.first_response_at) : '<span class="dim">Not yet</span>'}</dd>
+            </dl>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+              ${t.requester_email ? `<a class="btn btn-sm" href="#/users?q=${encodeURIComponent(t.requester_email)}">Open user</a>` : ''}
+              <a class="btn btn-sm" href="#/support?view=all&firm=${t.firm_id}&firm_name=${encodeURIComponent(t.firm_name)}">Firm's tickets</a>
+            </div>
+          </div></section>
+        </div>
+      </div>`;
+    const change = async (json, msg) => {
+      try { await api(`/platform/tickets/${t.id}`, { method: 'PATCH', json }); toast(msg); await route(); refreshSupportCount(); } catch (err) { toast(err.message, 'error'); }
+    };
+    $('#p-status').addEventListener('change', (e) => change({ status: e.target.value }, `Status: ${T_STATUS[e.target.value]}.`));
+    $('#p-priority').addEventListener('change', (e) => change({ priority: e.target.value }, `Priority: ${T_PRIO[e.target.value]}.`));
+    $('#p-category').addEventListener('change', (e) => change({ category: e.target.value }, 'Topic changed.'));
+    $('#p-assignee').addEventListener('change', (e) => change(e.target.value ? { assignee_id: Number(e.target.value) } : { unassign: true }, e.target.value ? 'Assigned.' : 'Unassigned.'));
+    $$('[data-set-status]').forEach((b) => b.addEventListener('click', () => change({ status: b.dataset.setStatus }, b.dataset.setStatus === 'resolved' ? 'Marked resolved.' : 'Reopened.')));
+    const form = $('#composer');
+    $$('[data-mode]', form).forEach((b) => b.addEventListener('click', () => {
+      mode.note = b.dataset.mode === 'note';
+      $$('[data-mode]', form).forEach((x) => { x.classList.toggle('on', x === b); x.classList.toggle('note', x === b && mode.note); x.setAttribute('aria-selected', String(x === b)); });
+      form.classList.toggle('note', mode.note);
+      $('#c-body').placeholder = mode.note ? 'Only platform admins see internal notes. The firm is not told.' : `Write your reply. ${t.requester_name} is emailed.`;
+      $('#c-hint').textContent = mode.note ? 'Not shown to the firm, not emailed.' : 'Sending sets the ticket to "Waiting on customer".';
+      $('#c-status').hidden = mode.note;
+      $('#c-send').textContent = mode.note ? 'Add note' : 'Send reply';
+      $('#c-body').focus();
+    }));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('#c-send');
+      btn.disabled = true;
+      try {
+        const json = { body: $('#c-body').value, internal: mode.note };
+        if (!mode.note && $('#c-status').value) json.status = $('#c-status').value;
+        await api(`/platform/tickets/${t.id}/messages`, { method: 'POST', json });
+        toast(mode.note ? 'Note added.' : 'Reply sent.');
+        await route();
+        refreshSupportCount();
+      } catch (err) { toast(err.message, 'error'); btn.disabled = false; }
+    });
+    $('#c-body').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) form.requestSubmit(); });
+  }
+
   // ---- Admin log
   async function pageLog() {
     setNav('log');
@@ -705,6 +907,8 @@
       if (parts[0] === 'firms' && parts[1]) await pageFirm(Number(parts[1]), parts[2]);
       else if (parts[0] === 'firms') await pageFirms(params);
       else if (parts[0] === 'users') await pageUsers(params);
+      else if (parts[0] === 'support' && parts[1]) await pageTicket(Number(parts[1]));
+      else if (parts[0] === 'support') await pageSupport(params);
       else if (parts[0] === 'log') await pageLog();
       else await pageOverview();
       document.body.dataset.ready = '1';
@@ -759,6 +963,7 @@
       }
     });
     window.addEventListener('hashchange', route);
+    refreshSupportCount();
     await route();
   }
 

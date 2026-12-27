@@ -36,6 +36,8 @@ from gst_copilot.api.rates import router as rates_router
 from gst_copilot.api.reconcile import router as reconcile_router
 from gst_copilot.api.returns import router as returns_router
 from gst_copilot.api.sso import router as sso_router
+from gst_copilot.api.support import platform_router as support_platform_router
+from gst_copilot.api.support import router as support_router
 from gst_copilot.api.tasks import router as tasks_router
 from gst_copilot.api.tds_rates import router as tds_rates_router
 from gst_copilot.api.team import router as team_router
@@ -94,7 +96,9 @@ def create_app() -> FastAPI:
     app.include_router(rates_router)
     app.include_router(returns_router)  # M9 (ADR 0033)
     app.include_router(governance_router)  # M11 (ADR 0035)
+    app.include_router(support_platform_router)  # before /platform/{...} routes (ADR 0049)
     app.include_router(platform_router)
+    app.include_router(support_router)
     app.include_router(notices_router)  # M13 (ADR 0037)
     app.include_router(filings_router)  # return filing (ADR 0039)
     app.include_router(tds_rates_router)  # TDS/TCS rate tables (ADR 0044)

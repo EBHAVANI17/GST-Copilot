@@ -11,6 +11,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 import uuid
 from collections.abc import Iterator
@@ -387,3 +388,62 @@ def test_platform_users_super_admin(page: Any, server: str) -> None:
     page.wait_for_selector("#fd-tab >> text=reset the password for Rao Owner")
     page.click('.nav-item[data-route="log"]')
     page.wait_for_selector("#l-card >> text=reset the password for Rao Owner")
+
+
+def _api_signup(server: str, firm: str, name: str, email: str) -> None:
+    req = urllib.request.Request(
+        f"{server}/auth/signup",
+        data=json.dumps(
+            {"firm_name": firm, "full_name": name, "email": email, "password": PASSWORD}
+        ).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req):  # noqa: S310 (local test server)
+            pass
+    except urllib.error.HTTPError as err:  # already signed up by another test
+        assert err.code == 409, err.code
+
+
+def test_support_ticket_round_trip(page: Any, server: str) -> None:
+    _api_signup(server, "Platform Owner Co", "Platform Owner", PLATFORM_EMAIL)
+    # A firm raises a ticket from Help and support.
+    _signup(page, "Ticket Firm")
+    page.click("#nav-support")
+    page.wait_for_selector("#support-table tbody")
+    page.click("#btn-new-ticket")
+    page.fill("#tk-subject", "Cannot download GSTR-1 JSON")
+    page.select_option("#tk-category", "filing")
+    page.fill("#tk-body", "The download button does nothing.")
+    page.click("#ticket-form button[type=submit]")
+    page.wait_for_selector(".support-thread >> text=The download button does nothing.")
+    page.click("#drawer-close")
+    page.wait_for_selector("#support-table >> text=Cannot download GSTR-1 JSON")
+
+    # The platform admin answers in the console (a second browser session).
+    admin = page.context.browser.new_page(viewport={"width": 1400, "height": 1000})
+    admin.goto(f"{server}/ui/")
+    admin.wait_for_selector("#login-form:not(.hidden)")
+    admin.fill("#login-email", PLATFORM_EMAIL)
+    admin.fill("#login-password", PASSWORD)
+    admin.click("#login-form button[type=submit]")
+    admin.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    admin.goto(f"{server}/ui/admin.html#/support")
+    admin.wait_for_selector("#t-table >> text=Cannot download GSTR-1 JSON")
+    admin.click("#t-table tbody tr >> text=Cannot download GSTR-1 JSON")
+    admin.wait_for_selector("#composer")
+    admin.click("[data-mode='note']")
+    admin.fill("#c-body", "Check the browser console.")
+    admin.click("#c-send")
+    admin.wait_for_selector(".msg.note >> text=Check the browser console.")
+    admin.fill("#c-body", "Fixed: please try again.")
+    admin.click("#c-send")
+    admin.wait_for_selector(".msg.staff >> text=Fixed: please try again.")
+    assert "Waiting on customer" in admin.inner_text(".page-head")
+
+    # The firm sees the reply, never the internal note, and marks it solved.
+    page.click("#support-table tbody tr")
+    page.wait_for_selector(".support-thread >> text=Fixed: please try again.")
+    assert "browser console" not in page.inner_text(".support-thread")
+    page.click("#tk-resolve")
+    page.wait_for_selector(".support-meta >> text=Resolved")

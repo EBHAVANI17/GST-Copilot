@@ -21,6 +21,7 @@ from gst_copilot.db.models import (
     Filing,
     Notice,
     Organization,
+    SupportTicket,
     User,
     UserIdentity,
 )
@@ -33,10 +34,15 @@ router = APIRouter(prefix="/platform", tags=["platform"])
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
+def admin_emails() -> list[str]:
+    """The platform admins named in PLATFORM_ADMIN_EMAILS, lower case."""
+    raw = get_settings().platform_admin_emails.split(",")
+    return sorted({e.strip().lower() for e in raw if e.strip()})
+
+
 def is_platform_admin(principal: Principal) -> bool:
     s = get_settings()
-    emails = {e.strip().lower() for e in s.platform_admin_emails.split(",") if e.strip()}
-    if principal.user.email.lower() not in emails:
+    if principal.user.email.lower() not in admin_emails():
         return False
     return bool(principal.user.totp_enabled) or s.app_env in ("local", "ci")
 
@@ -636,10 +642,41 @@ async def overview(principal: PlatformAdmin, session: Session) -> dict[str, Any]
                 ],
             }
         )
+    # Support: tickets waiting on the platform, oldest first.
+    waiting = (
+        await session.execute(
+            select(
+                SupportTicket.id,
+                SupportTicket.subject,
+                SupportTicket.priority,
+                SupportTicket.org_id,
+                SupportTicket.last_customer_at,
+            )
+            .where(SupportTicket.status.in_(("open", "in_progress")))
+            .order_by(SupportTicket.last_customer_at)
+        )
+    ).all()
+    kpis["open_tickets"] = len(waiting)
+    late = [
+        t
+        for t in waiting
+        if (_aware(t.last_customer_at) or now) < now - timedelta(hours=24) or t.priority == "urgent"
+    ]
+    if late:
+        attention.insert(
+            0,
+            {
+                "kind": "tickets",
+                "severity": "high",
+                "count": len(late),
+                "title": f"{len(late)} support ticket(s) urgent or unanswered for a day",
+                "items": [f"#{t.id} {t.subject} ({firm_name.get(t.org_id, '')})" for t in late[:5]],
+            },
+        )
     return {"kpis": kpis, "growth": growth, "attention": attention}
 
 
-_PEOPLE_KINDS = ("user.", "org.", "platform.")
+_PEOPLE_KINDS = ("user.", "org.", "platform.", "support.")
 
 
 @router.get("/firms/{org_id}")

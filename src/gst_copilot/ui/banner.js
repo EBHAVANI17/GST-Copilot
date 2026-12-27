@@ -15,6 +15,7 @@
     'tab-invoice': { eyebrow: 'Pre-booking review', title: 'Invoice validation', sub: 'Verify GSTIN, tax computation, place of supply and applicable rate before the invoice is booked.', img: 'photo-invoice.jpg' },
     'tab-team': { eyebrow: 'Firm administration', title: 'Team and access', sub: 'Manage users, assign roles and control which clients each staff member can access.', img: 'photo-signin.jpg' },
     'tab-activity': { eyebrow: 'Governance', title: 'Audit trail', sub: 'A complete, time-stamped record of actions taken across the firm.', img: 'photo-team-quote.jpg' },
+    'tab-support': { eyebrow: 'Help and support', title: 'Support', sub: 'Ask the GST Copilot team for help and follow every conversation in one place.', img: 'photo-team-quote.jpg' },
     'tab-platform': { eyebrow: 'Platform administration', title: 'Platform', sub: 'Firms, subscription plans and seat usage across this installation.', img: 'photo-platform.jpg' },
   };
 
