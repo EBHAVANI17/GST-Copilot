@@ -5,11 +5,13 @@ a migrated database in DATABASE_URL, and no other server on the chosen port).
 Set PLAYWRIGHT_CHROMIUM_PATH to use an already-installed Chromium.
 """
 
+import json
 import os
 import socket
 import subprocess
 import sys
 import time
+import urllib.request
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -30,6 +32,10 @@ def _free_port() -> int:
         return int(s.getsockname()[1])
 
 
+# The platform admin for this run (the test database outlives one run).
+PLATFORM_EMAIL = f"ui-platform-{uuid.uuid4().hex[:8]}@example.in"
+
+
 @pytest.fixture(scope="module")
 def server() -> Iterator[str]:
     port = _free_port()
@@ -47,6 +53,7 @@ def server() -> Iterator[str]:
         "GOOGLE_CLIENT_SECRET": "ui-test-secret",
         "MICROSOFT_CLIENT_ID": "",
         "MICROSOFT_CLIENT_SECRET": "",
+        "PLATFORM_ADMIN_EMAILS": PLATFORM_EMAIL,
     }
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "gst_copilot.api.main:app", "--port", str(port)],
@@ -328,3 +335,45 @@ def test_sign_in_with_google_button_and_errors(page: Any, server: str) -> None:
     page.wait_for_selector("#auth-error:not(.hidden)")
     assert "Ask your firm's admin to add you" in page.inner_text("#auth-error")
     assert page.evaluate("window.location.hash") == ""
+
+
+def test_platform_users_super_admin(page: Any, server: str) -> None:
+    # Another firm signs up on its own (outside this browser).
+    other = f"ui-rao-{uuid.uuid4().hex[:8]}@example.in"
+    req = urllib.request.Request(
+        f"{server}/auth/signup",
+        data=json.dumps(
+            {
+                "firm_name": "Rao Associates",
+                "full_name": "Rao Owner",
+                "email": other,
+                "password": PASSWORD,
+            }
+        ).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req) as r:  # noqa: S310 (local test server)
+        assert r.status == 201
+    # The platform admin signs up and opens Platform > Users.
+    page.click('[data-auth-mode="signup"]')
+    page.fill("#signup-firm", "Platform Owner Co")
+    page.fill("#signup-name", "Platform Owner")
+    page.fill("#signup-email", PLATFORM_EMAIL)
+    page.fill("#signup-password", PASSWORD)
+    page.click("#signup-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.click("#nav-platform")
+    page.wait_for_selector("#platform-table tbody tr")
+    page.click("#pview-users")
+    page.fill("#pu-search", other)
+    page.wait_for_function("document.querySelectorAll('#pu-table [data-pu-manage]').length === 1")
+    assert other in page.inner_text("#pu-table")
+    assert "Rao Associates" in page.inner_text("#pu-table")
+    page.click("[data-pu-manage]")
+    page.wait_for_selector("[data-pu-do='reset-password']")
+    page.click("[data-pu-do='reset-password']")
+    page.wait_for_selector("#pu-result .pu-temp")
+    assert len(page.inner_text("#pu-result .pu-temp").strip()) >= 10
+    page.click("#drawer-close")
+    page.click("#pview-audit")
+    page.wait_for_selector("#pa-feed >> text=reset the password for Rao Owner")

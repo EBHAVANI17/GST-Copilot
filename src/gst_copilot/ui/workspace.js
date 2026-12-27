@@ -432,7 +432,141 @@
     });
   }
 
+  const ROLE_NAMES = { staff: 'Staff', manager: 'Manager', admin: 'Admin', owner: 'Owner' };
+
+  function platformView(view) {
+    ws.pview = view;
+    ['firms', 'users', 'audit'].forEach((v) => {
+      document.getElementById(`pv-${v}`).classList.toggle('hidden', v !== view);
+      document.getElementById(`pview-${v}`).classList.toggle('active', v === view);
+    });
+    const run = { firms: renderPlatform, users: renderPlatformUsers, audit: renderPlatformAudit }[view];
+    run().catch((err) => toast(err.message, 'error'));
+  }
+
+  async function renderPlatformUsers() {
+    const q = document.getElementById('pu-search').value.trim();
+    const params = new URLSearchParams({ status: document.getElementById('pu-status').value });
+    if (q) params.set('q', q);
+    if (ws.puFirm) params.set('firm_id', ws.puFirm.id);
+    const badge = document.getElementById('pu-firm');
+    badge.classList.toggle('hidden', !ws.puFirm);
+    if (ws.puFirm) badge.innerHTML = `${h(ws.puFirm.name)} <button type="button" class="text-link" id="pu-firm-clear" aria-label="Show all firms">x</button>`;
+    const clear = document.getElementById('pu-firm-clear');
+    if (clear) clear.addEventListener('click', () => { ws.puFirm = null; renderPlatformUsers().catch(() => {}); });
+    const seq = (ws.puSeq = (ws.puSeq || 0) + 1);
+    const users = await api(`/platform/users?${params}`);
+    if (seq !== ws.puSeq) return; // a newer search has started; drop this older answer
+    ws.puUsers = users;
+    const status = (u) => {
+      if (!u.is_active) return '<span class="badge badge-gray">Deactivated</span>';
+      if (!u.firm_active) return '<span class="badge badge-gray">Firm deactivated</span>';
+      if (u.locked) return '<span class="badge badge-red">Locked out</span>';
+      if (!u.last_login_at) return '<span class="badge badge-amber">Never signed in</span>';
+      return '<span class="badge badge-green">Active</span>';
+    };
+    const table = document.getElementById('pu-table');
+    table.innerHTML = users.length ? `
+      <thead><tr><th>Name</th><th>Firm</th><th>Role</th><th>Sign-in</th><th>Last sign-in</th><th>Status</th><th></th></tr></thead>
+      <tbody>${users.map((u) => `
+        <tr class="${u.is_active ? '' : 'ws-muted'}">
+          <td><strong>${h(u.full_name)}</strong><div class="ws-task-sub">${h(u.email)}</div></td>
+          <td><button type="button" class="text-link" data-pu-firm="${u.firm_id}" data-pu-firm-name="${h(u.firm_name)}">${h(u.firm_name)}</button></td>
+          <td>${h(ROLE_NAMES[u.role] || u.role)}</td>
+          <td>${['Password', u.totp_enabled ? '2FA' : null, ...u.sign_in_with.map((p) => (p === 'google' ? 'Google' : 'Microsoft'))].filter(Boolean).map(h).join(', ')}</td>
+          <td>${u.last_login_at ? fmtWhen(u.last_login_at) : '-'}</td>
+          <td>${status(u)}</td>
+          <td><button type="button" class="btn btn-outline btn-sm" data-pu-manage="${u.id}">Manage</button></td>
+        </tr>`).join('')}</tbody>`
+      : '<tbody><tr><td class="ws-empty">No users match.</td></tr></tbody>';
+    table.querySelectorAll('[data-pu-firm]').forEach((b) => b.addEventListener('click', () => {
+      ws.puFirm = { id: Number(b.dataset.puFirm), name: b.dataset.puFirmName };
+      renderPlatformUsers().catch((err) => toast(err.message, 'error'));
+    }));
+    table.querySelectorAll('[data-pu-manage]').forEach((b) => b.addEventListener('click', () => {
+      openPlatformUser(users.find((u) => u.id === Number(b.dataset.puManage)));
+    }));
+  }
+
+  function openPlatformUser(u) {
+    if (!u) return;
+    const self = ws.me && ws.me.user.id === u.id;
+    openDrawer(u.full_name, 'PLATFORM USER', `
+      <dl class="ws-dl">
+        <dt>Email</dt><dd>${h(u.email)}</dd>
+        <dt>Firm</dt><dd>${h(u.firm_name)}${u.firm_active ? '' : ' (deactivated)'}</dd>
+        <dt>Joined</dt><dd>${u.created_at ? h(fmtDate(u.created_at.slice(0, 10))) : '-'}</dd>
+        <dt>Last sign-in</dt><dd>${u.last_login_at ? fmtWhen(u.last_login_at) : 'Never'}</dd>
+        <dt>Two-factor</dt><dd>${u.totp_enabled ? 'On' : 'Off'}</dd>
+        <dt>Google / Microsoft</dt><dd>${u.sign_in_with.length ? u.sign_in_with.map(h).join(', ') : 'Not linked'}</dd>
+      </dl>
+      ${self ? '<div class="alert alert-info">This is you. Change your own account from the account menu.</div>' : `
+      <form id="pu-role-form" class="ws-form">
+        <div class="form-group"><label for="pu-role">Role in ${h(u.firm_name)}</label>
+          <select id="pu-role" class="select-input">${Object.entries(ROLE_NAMES).map(([k, v]) => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      </form>
+      <div class="pu-actions">
+        <button type="button" class="btn btn-outline" data-pu-do="reset-password">Reset password (one-time password)</button>
+        ${u.locked ? '<button type="button" class="btn btn-outline" data-pu-do="unlock">Unlock sign-in</button>' : ''}
+        <button type="button" class="btn btn-outline" data-pu-do="sign-out">Sign out of every device</button>
+        ${u.totp_enabled ? '<button type="button" class="btn btn-outline" data-pu-do="reset-2fa">Turn off two-factor (lost phone)</button>' : ''}
+        ${u.sign_in_with.length ? '<button type="button" class="btn btn-outline" data-pu-do="unlink-sign-in">Remove Google / Microsoft sign-in</button>' : ''}
+        <button type="button" class="btn ${u.is_active ? 'btn-danger' : 'btn-primary'}" data-pu-do="${u.is_active ? 'deactivate' : 'reactivate'}">${u.is_active ? 'Deactivate user' : 'Reactivate user'}</button>
+      </div>
+      <div id="pu-result" class="hidden"></div>`}`);
+    if (self) return;
+    const done = async (fresh, message) => {
+      toast(message);
+      await renderPlatformUsers().catch(() => {});
+      openPlatformUser(ws.puUsers.find((x) => x.id === u.id) || fresh);
+    };
+    document.getElementById('pu-role').addEventListener('change', async (e) => {
+      try {
+        const fresh = await api(`/platform/users/${u.id}`, { method: 'PATCH', json: { role: e.target.value } });
+        await done(fresh, `Role changed to ${ROLE_NAMES[e.target.value]}.`);
+      } catch (err) { toast(err.message, 'error'); e.target.value = u.role; }
+    });
+    const CONFIRM = {
+      'reset-password': `Give ${u.full_name} a one-time password? Their current password stops working and they are signed out.`,
+      'reset-2fa': `Turn off two-factor sign-in for ${u.full_name}? Only do this after confirming who they are.`,
+      deactivate: `Deactivate ${u.full_name}? They are signed out and cannot sign in.`,
+      'unlink-sign-in': `Remove ${u.full_name}'s Google / Microsoft sign-in?`,
+    };
+    document.querySelectorAll('[data-pu-do]').forEach((b) => b.addEventListener('click', async () => {
+      const act = b.dataset.puDo;
+      if (CONFIRM[act] && !confirm(CONFIRM[act])) return;
+      b.disabled = true;
+      try {
+        if (act === 'reset-password') {
+          const r = await api(`/platform/users/${u.id}/reset-password`, { method: 'POST' });
+          await renderPlatformUsers().catch(() => {});
+          const box = document.getElementById('pu-result');
+          box.className = 'alert alert-success';
+          box.innerHTML = `One-time password for ${h(u.email)}: <div class="pu-temp">${h(r.temporary_password)}</div>Pass it on privately. They choose a new password when they sign in. It is not shown again.`;
+          b.disabled = false;
+          return;
+        }
+        const fresh = act === 'deactivate' || act === 'reactivate'
+          ? await api(`/platform/users/${u.id}`, { method: 'PATCH', json: { is_active: act === 'reactivate' } })
+          : await api(`/platform/users/${u.id}/${act}`, { method: 'POST' });
+        await done(fresh, {
+          deactivate: 'User deactivated.', reactivate: 'User reactivated.', unlock: 'Sign-in unlocked.',
+          'sign-out': 'Signed out everywhere.', 'reset-2fa': 'Two-factor turned off.',
+          'unlink-sign-in': 'Google / Microsoft sign-in removed.',
+        }[act]);
+      } catch (err) { toast(err.message, 'error'); b.disabled = false; }
+    }));
+  }
+
+  async function renderPlatformAudit() {
+    const events = await api('/platform/audit');
+    document.getElementById('pa-feed').innerHTML = events.length
+      ? events.map((e) => `<div class="ws-feed-item pa-item"><div>${h(e.summary)}</div><div class="ws-task-sub">${h(e.firm_name)} · ${fmtWhen(e.at)}</div></div>`).join('')
+      : '<p class="ws-empty">No platform changes yet.</p>';
+  }
+
   async function renderPlatform() {
+    if (ws.pview && ws.pview !== 'firms') { platformView(ws.pview); return; }
     const q = document.getElementById('platform-search').value.trim();
     const [stats, firms] = await Promise.all([
       api('/platform/stats'),
@@ -440,7 +574,9 @@
     ]);
     document.getElementById('platform-stats').innerHTML = [
       ['Firms', `${stats.active_firms} active of ${stats.firms}`],
-      ['Members', stats.members],
+      ['New firms, 30 days', stats.new_firms_30d],
+      ['Users', stats.members],
+      ['Signed in, 30 days', stats.signed_in_30d],
       ['With 2FA', stats.members_with_2fa],
       ['Clients', stats.clients],
     ].map(([k, v]) => `<div class="ws-stat"><span class="ws-stat-label">${h(k)}</span><span class="ws-stat-value">${h(v)}</span></div>`).join('');
@@ -452,7 +588,7 @@
           <td><strong>${h(f.name)}</strong><div class="ws-task-sub">${h(f.slug)}</div></td>
           <td><input type="text" class="text-input ws-inline-select" value="${h(f.plan)}" data-plan="${f.id}" maxlength="30" aria-label="Plan"></td>
           <td><input type="number" class="text-input ws-inline-select ws-seat-input" value="${f.seat_limit}" min="0" data-seats="${f.id}" aria-label="Seat limit (0 = unlimited)"></td>
-          <td>${f.members}</td><td>${f.clients}</td><td>${f.open_tasks}</td>
+          <td><button type="button" class="text-link" data-firm-users="${f.id}" data-firm-name="${h(f.name)}" title="Show this firm's users">${f.members}</button></td><td>${f.clients}</td><td>${f.open_tasks}</td>
           <td>${f.last_activity_at ? fmtWhen(f.last_activity_at) : '-'}</td>
           <td><button type="button" class="text-link" data-firm-active="${f.id}" data-active="${f.is_active}">${f.is_active ? 'Active: deactivate' : 'Deactivated: activate'}</button></td>
         </tr>`).join('')}</tbody>`;
@@ -460,6 +596,10 @@
       try { await api(`/platform/firms/${id}`, { method: 'PATCH', json: body }); toast(message); } catch (err) { toast(err.message, 'error'); }
       renderPlatform().catch(() => {});
     };
+    table.querySelectorAll('[data-firm-users]').forEach((b) => b.addEventListener('click', () => {
+      ws.puFirm = { id: Number(b.dataset.firmUsers), name: b.dataset.firmName };
+      platformView('users');
+    }));
     table.querySelectorAll('[data-plan]').forEach((el) => el.addEventListener('change', () => save(el.dataset.plan, { plan: el.value.trim() }, 'Plan saved.')));
     table.querySelectorAll('[data-seats]').forEach((el) => el.addEventListener('change', () => save(el.dataset.seats, { seat_limit: Number(el.value) }, 'Seat limit saved.')));
     table.querySelectorAll('[data-firm-active]').forEach((b) => b.addEventListener('click', () => {
@@ -1320,6 +1460,16 @@
       } catch (err) { toast(err.message, 'error'); }
     });
     document.getElementById('btn-delete-firm').addEventListener('click', openDeleteFirm);
+    document.querySelectorAll('[data-pview]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.pview === 'users') ws.puFirm = null;
+      platformView(b.dataset.pview);
+    }));
+    let puTimer;
+    document.getElementById('pu-search').addEventListener('input', () => {
+      clearTimeout(puTimer);
+      puTimer = setTimeout(() => renderPlatformUsers().catch((err) => toast(err.message, 'error')), 250);
+    });
+    document.getElementById('pu-status').addEventListener('change', () => renderPlatformUsers().catch((err) => toast(err.message, 'error')));
     let platformTimer;
     document.getElementById('platform-search').addEventListener('input', () => {
       clearTimeout(platformTimer);

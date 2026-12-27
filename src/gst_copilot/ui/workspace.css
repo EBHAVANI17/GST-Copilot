@@ -245,3 +245,12 @@
 #tds-exceptions td:first-child { min-width: 0; width: 36px; }
 #tds-exceptions td:nth-child(2), #tds-exceptions td:nth-child(3) { white-space: normal; min-width: 140px; }
 #tds-rates-table th.num, #tds-rates-table td.num { text-align: right; }
+
+/* Platform super admin (ADR 0048) */
+.platform-switch { max-width: 420px; margin: 18px 0 6px; }
+.pu-actions { display: flex; flex-direction: column; gap: 10px; }
+.pu-actions .btn { justify-content: flex-start; }
+.pu-temp { font-family: var(--font-mono, monospace); font-size: 1.05rem; user-select: all; }
+
+.pa-item { flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+#pu-role-form { margin-bottom: 14px; }
