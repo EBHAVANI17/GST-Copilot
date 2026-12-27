@@ -566,6 +566,7 @@
       else openTwoFactorDrawer(true);
       return;
     }
+    renderAnnouncements();
     await Promise.all([loadUsers(), loadClientOptions()]);
     // A link from a support email (/ui/#support) opens Help and support.
     if (window.location.hash === '#support') {
@@ -576,6 +577,31 @@
     }
     document.body.dataset.wsReady = '1'; // the workspace has loaded: browser tests wait for this
     if (user.must_change_password) openPasswordDrawer(true);
+  }
+
+  // Banners from the people who run the platform (ADR 0050). Closing one hides it on
+  // this browser; a new announcement shows again.
+  const DISMISSED_KEY = 'gst_dismissed_announcements';
+  async function renderAnnouncements() {
+    const box = document.getElementById('announcements');
+    if (!box) return;
+    let items = [];
+    try { items = await api('/announcements/current'); } catch (_) { items = []; }
+    let dismissed = [];
+    try { dismissed = JSON.parse(localStorage.getItem(DISMISSED_KEY) || '[]'); } catch (_) { dismissed = []; }
+    const shown = items.filter((a) => !dismissed.includes(a.id));
+    box.hidden = shown.length === 0;
+    box.innerHTML = shown.map((a) => `
+      <div class="announcement ${h(a.level)}" role="status" data-ann="${a.id}">
+        <span class="ann-label">${a.level === 'maintenance' ? 'Maintenance' : a.level === 'warning' ? 'Important' : 'News'}</span>
+        <span class="ann-text"><strong>${h(a.title)}</strong>${a.body ? ` <span>${h(a.body)}</span>` : ''}</span>
+        <button type="button" class="ann-close" aria-label="Dismiss announcement" data-ann-close="${a.id}">&times;</button>
+      </div>`).join('');
+    box.querySelectorAll('[data-ann-close]').forEach((b) => b.addEventListener('click', () => {
+      const id = Number(b.dataset.annClose);
+      localStorage.setItem(DISMISSED_KEY, JSON.stringify([...dismissed, id].slice(-50)));
+      renderAnnouncements();
+    }));
   }
 
   function goto(tabId) {

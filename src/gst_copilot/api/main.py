@@ -20,6 +20,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from gst_copilot import __version__, metrics
+from gst_copilot.api.announcements import platform_router as announcements_platform_router
+from gst_copilot.api.announcements import router as announcements_router
 from gst_copilot.api.ask import router as ask_router
 from gst_copilot.api.auth import router as auth_router
 from gst_copilot.api.check_invoice import router as check_invoice_router
@@ -99,6 +101,8 @@ def create_app() -> FastAPI:
     app.include_router(support_platform_router)  # before /platform/{...} routes (ADR 0049)
     app.include_router(platform_router)
     app.include_router(support_router)
+    app.include_router(announcements_platform_router)  # ADR 0050
+    app.include_router(announcements_router)
     app.include_router(notices_router)  # M13 (ADR 0037)
     app.include_router(filings_router)  # return filing (ADR 0039)
     app.include_router(tds_rates_router)  # TDS/TCS rate tables (ADR 0044)

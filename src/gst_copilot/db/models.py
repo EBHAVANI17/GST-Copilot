@@ -477,6 +477,25 @@ class TicketMessage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class Announcement(Base):
+    """A message from the people who run the platform, shown as a banner in the workspace
+    of every firm, or of one firm (ADR 0050)."""
+
+    __tablename__ = "announcements"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(Text, default="")
+    level: Mapped[str] = mapped_column(String(12), default="info")  # info | warning | maintenance
+    org_id: Mapped[int | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 WORKSPACE_TABLES = [
     Organization.__table__,
     User.__table__,
@@ -492,4 +511,5 @@ WORKSPACE_TABLES = [
     FilingNote.__table__,
     SupportTicket.__table__,
     TicketMessage.__table__,
+    Announcement.__table__,
 ]

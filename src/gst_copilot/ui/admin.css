@@ -482,3 +482,13 @@ dl.props dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .field-row > span { font-size: 12px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.04em; }
 .field-row select { width: 100%; }
 @media (max-width: 1080px) { .ticket-layout { grid-template-columns: 1fr; } }
+
+/* Announcements and system status (ADR 0050) */
+.nav-count.bad { background: var(--warn); }
+.sev.ok { background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.sev.none { background: var(--line-strong); box-shadow: 0 0 0 4px var(--surface-2); }
+textarea.field { font: inherit; }
+.field-row { min-width: 0; }
+.field-row .field { width: 100%; min-width: 0; box-sizing: border-box; }
+textarea.field { height: auto; min-height: 72px; padding: 8px 10px; line-height: 1.5; }
+#a-form { min-width: 0; }

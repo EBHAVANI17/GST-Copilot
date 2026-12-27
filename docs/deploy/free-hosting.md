@@ -54,6 +54,9 @@ Render URL.
      - **Overview:** growth, active users and a "needs attention" list.
      - **Support:** tickets firms raise from the Support tab in their workspace. With
        email set up, you are emailed about new tickets and replies.
+     - **Announcements:** banners in every firm's workspace, for maintenance or news.
+     - **System status:** which of these settings are working, and how to fix the rest.
+       Open it after changing environment variables.
      - **Firms:** every firm, its plan, seats and activity.
      - **Users:** every user of every firm, with search and filters. Manage a user to
        reset their password, unlock them, sign them out, turn off two-factor or

@@ -447,3 +447,32 @@ def test_support_ticket_round_trip(page: Any, server: str) -> None:
     assert "browser console" not in page.inner_text(".support-thread")
     page.click("#tk-resolve")
     page.wait_for_selector(".support-meta >> text=Resolved")
+
+
+def test_announcement_and_system_status(page: Any, server: str) -> None:
+    _api_signup(server, "Platform Owner Co", "Platform Owner", PLATFORM_EMAIL)
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", PLATFORM_EMAIL)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    title = f"Maintenance {uuid.uuid4().hex[:6]}"
+    page.goto(f"{server}/ui/admin.html#/system")
+    page.wait_for_selector("[data-check='email']")
+    assert "Platform admins" in page.inner_text("#content")
+    page.goto(f"{server}/ui/admin.html#/announcements")
+    page.click("#a-new")
+    page.fill("#a-title", title)
+    page.fill("#a-body", "Sunday 10 pm to 11 pm IST")
+    page.select_option("#a-level", "maintenance")
+    page.click("#a-form button[type=submit]")
+    page.wait_for_selector(f"#a-card >> text={title}")
+    assert "Live" in page.inner_text("#a-card")
+
+    # Any firm sees the banner, and can close it.
+    firm = page.context.browser.new_page(viewport={"width": 1400, "height": 1000})
+    firm.goto(f"{server}/ui/")
+    _signup(firm, "Banner Firm")
+    firm.wait_for_selector(f"#announcements >> text={title}")
+    firm.click(f"[data-ann] >> text={title} >> xpath=.. >> xpath=.. >> .ann-close")
+    firm.wait_for_selector(f"#announcements >> text={title}", state="detached")

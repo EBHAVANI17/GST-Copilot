@@ -255,3 +255,21 @@
 .support-msg-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 6px; }
 .support-msg-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
 .support-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Announcements (ADR 0050) */
+.announcements { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; }
+.announcement {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px;
+  background: var(--primary-light); color: var(--text-main, inherit); border: 1px solid transparent; font-size: 14px;
+}
+.announcement.warning { background: var(--warning-light); }
+.announcement.maintenance { background: var(--warning-light); border-color: rgba(180, 83, 9, 0.25); }
+.ann-label {
+  flex: none; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--primary); padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.6);
+}
+.announcement.warning .ann-label, .announcement.maintenance .ann-label { color: #b45309; }
+.ann-text { flex: 1; min-width: 0; line-height: 1.45; }
+.ann-text span { color: var(--text-muted); }
+.ann-close { flex: none; border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: var(--text-muted); padding: 2px 6px; border-radius: 6px; }
+.ann-close:hover { background: rgba(0, 0, 0, 0.06); }

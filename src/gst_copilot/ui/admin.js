@@ -875,6 +875,162 @@
     $('#c-body').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) form.requestSubmit(); });
   }
 
+  // ---- Announcements
+  const A_LEVEL = { info: 'News', warning: 'Important', maintenance: 'Maintenance' };
+  const A_PILL = { scheduled: 'info', live: 'ok', ended: 'plain' };
+  const localInput = (iso) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  };
+  async function pageAnnouncements() {
+    setNav('announcements');
+    setCrumbs([{ label: 'Announcements' }]);
+    content().innerHTML = `
+      <div class="page-head">
+        <div><h1>Announcements</h1><p>A banner at the top of the workspace, for every firm or one firm. Use it for planned maintenance, new features or changes people need to know about. People can close a banner on their own browser.</p></div>
+        <div class="page-actions"><button type="button" class="btn btn-primary" id="a-new">New announcement</button></div>
+      </div>
+      <section class="card" id="a-card"><div class="skel" style="height:180px;margin:16px"></div></section>`;
+    const [items, firms] = await Promise.all([api('/platform/announcements'), api('/platform/firms')]);
+    $('#a-new').addEventListener('click', () => editAnnouncement(null, firms));
+    $('#a-card').innerHTML = items.length ? `<div class="table-wrap"><table class="data">
+      <thead><tr><th>Announcement</th><th>Shown to</th><th>From</th><th>Until</th><th>Status</th></tr></thead>
+      <tbody>${items.map((a) => `<tr class="click" data-id="${a.id}">
+        <td><div style="display:flex;gap:8px;align-items:center"><span class="tag">${A_LEVEL[a.level] || h(a.level)}</span><span style="font-weight:600">${h(a.title)}</span></div>${a.body ? `<div class="dim" style="font-size:12.5px;margin-top:4px">${h(a.body)}</div>` : ''}</td>
+        <td>${a.firm_id ? `<a class="link" href="#/firms/${a.firm_id}" data-stop>${h(a.firm_name)}</a>` : 'Every firm'}</td>
+        <td class="num">${new Date(a.starts_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+        <td class="num">${a.ends_at ? new Date(a.ends_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '<span class="dim">Until ended</span>'}</td>
+        <td><span class="pill ${A_PILL[a.state]}">${a.state === 'live' ? 'Live' : a.state === 'scheduled' ? 'Scheduled' : 'Ended'}</span></td>
+      </tr>`).join('')}</tbody></table></div>`
+      : '<div class="empty"><div class="t">No announcements yet</div>Post one to show a banner in every firm\'s workspace.</div>';
+    $$('#a-card tbody tr').forEach((tr) => tr.addEventListener('click', (e) => {
+      if (e.target.closest('[data-stop]')) return;
+      editAnnouncement(items.find((a) => a.id === Number(tr.dataset.id)), firms);
+    }));
+  }
+
+  function editAnnouncement(a, firms) {
+    const ended = a && a.state === 'ended';
+    openPanel('Announcement', a ? a.title : 'New announcement', `
+      <form id="a-form" style="display:grid;gap:14px">
+        <label class="field-row"><span>Title</span><input class="field" id="a-title" required minlength="3" maxlength="120" value="${h(a ? a.title : '')}" placeholder="Planned maintenance on Sunday"></label>
+        <label class="field-row"><span>Details (optional)</span><textarea class="field" id="a-body" maxlength="1000" rows="3" style="resize:vertical;padding:8px 10px">${h(a ? a.body : '')}</textarea></label>
+        <label class="field-row"><span>Type</span><select class="field" id="a-level">${Object.entries(A_LEVEL).map(([k, v]) => `<option value="${k}" ${a && a.level === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label class="field-row"><span>Shown to</span><select class="field" id="a-firm"><option value="">Every firm</option>${firms.map((f) => `<option value="${f.id}" ${a && a.firm_id === f.id ? 'selected' : ''}>${h(f.name)}</option>`).join('')}</select></label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <label class="field-row"><span>Starts</span><input class="field" type="datetime-local" id="a-start" value="${localInput(a ? a.starts_at : null)}"></label>
+          <label class="field-row"><span>Ends (optional)</span><input class="field" type="datetime-local" id="a-end" value="${localInput(a ? a.ends_at : null)}"></label>
+        </div>
+        <p class="dim" style="font-size:12.5px;margin:0">Leave Starts empty to show it now. Times are in your computer's time zone.</p>
+        <section><h3 class="section-title">Preview</h3><div id="a-preview"></div></section>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="submit" class="btn btn-primary">${a ? 'Save changes' : 'Publish'}</button>
+          ${a && !ended ? '<button type="button" class="btn" id="a-end-now">End now</button>' : ''}
+          ${a ? '<button type="button" class="btn btn-danger" id="a-delete">Delete</button>' : ''}
+        </div>
+      </form>`);
+    const preview = () => {
+      const lvl = $('#a-level').value;
+      const bg = lvl === 'info' ? 'var(--accent-soft)' : 'var(--warn-soft)';
+      const fg = lvl === 'info' ? 'var(--accent-strong)' : 'var(--warn)';
+      $('#a-preview').innerHTML = `<div style="display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:9px;background:${bg}">
+        <span style="font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:${fg}">${A_LEVEL[lvl]}</span>
+        <span><b>${h($('#a-title').value || 'Title')}</b> <span class="dim">${h($('#a-body').value)}</span></span></div>`;
+    };
+    ['#a-title', '#a-body', '#a-level'].forEach((sel) => $(sel).addEventListener('input', preview));
+    preview();
+    const after = async (msg) => { toast(msg); closePanel(); await route(); };
+    $('#a-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const start = $('#a-start').value;
+      const end = $('#a-end').value;
+      const json = {
+        title: $('#a-title').value, body: $('#a-body').value, level: $('#a-level').value,
+        firm_id: $('#a-firm').value ? Number($('#a-firm').value) : null,
+        starts_at: start ? new Date(start).toISOString() : null,
+        ends_at: end ? new Date(end).toISOString() : null,
+      };
+      try {
+        await api(a ? `/platform/announcements/${a.id}` : '/platform/announcements', { method: a ? 'PUT' : 'POST', json });
+        await after(a ? 'Saved.' : 'Published.');
+      } catch (err) { toast(err.message, 'error'); }
+    });
+    if ($('#a-end-now')) $('#a-end-now').addEventListener('click', async () => {
+      try { await api(`/platform/announcements/${a.id}/end`, { method: 'POST' }); await after('Ended.'); } catch (err) { toast(err.message, 'error'); }
+    });
+    if ($('#a-delete')) $('#a-delete').addEventListener('click', async () => {
+      if (!(await confirmBox('Delete announcement?', `"${h(a.title)}" is removed for good. To stop showing it but keep a record, use End now.`, 'Delete', true))) return;
+      try { await api(`/platform/announcements/${a.id}`, { method: 'DELETE' }); await after('Deleted.'); } catch (err) { toast(err.message, 'error'); }
+    });
+    $('#a-title').focus();
+  }
+
+  // ---- System status
+  const S_PILL = { ok: ['ok', 'Working'], warn: ['warn', 'Needs attention'], bad: ['bad', 'Problem'], info: ['plain', 'Optional'] };
+  async function refreshSystemCount() {
+    try {
+      const sys = await api('/platform/system');
+      const n = sys.checks.filter((c) => c.status === 'bad' || c.status === 'warn').length;
+      const el = $('#nav-system-count');
+      el.textContent = n;
+      el.hidden = n === 0;
+      return sys;
+    } catch (_) { return null; }
+  }
+  async function pageSystem() {
+    setNav('system');
+    setCrumbs([{ label: 'System status' }]);
+    skeleton();
+    const sys = await refreshSystemCount();
+    if (!sys) throw new Error('Could not read the system status.');
+    const bad = sys.checks.filter((c) => c.status === 'bad').length;
+    const warn = sys.checks.filter((c) => c.status === 'warn').length;
+    const groups = [...new Set(sys.checks.map((c) => c.group))];
+    content().innerHTML = `
+      <div class="page-head">
+        <div><h1>System status</h1><p>What this deployment is set up to do, read from the server's settings. Values such as passwords are never shown, only whether they are set. Change settings under Environment in your Render dashboard; the service restarts by itself.</p></div>
+        <div class="page-actions"><button type="button" class="btn" id="s-refresh">${ICON.refresh}Check again</button></div>
+      </div>
+      <div class="callout ${bad ? '' : warn ? '' : 'ok'}" style="margin-bottom:16px;${bad ? 'background:var(--bad-soft);border-color:transparent' : warn ? 'background:var(--warn-soft);border-color:transparent' : ''}">
+        <b>${bad ? `${bad} problem${bad === 1 ? '' : 's'} to fix` : warn ? `${warn} setting${warn === 1 ? '' : 's'} need${warn === 1 ? 's' : ''} attention` : 'Everything needed is set up.'}</b>
+        <span class="dim"> · Version ${h(sys.version)} · ${h(sys.environment)} · ${h(sys.app_base_url)}</span>
+      </div>
+      <div class="grid two">
+        <section class="card"><div class="card-head"><h2>Settings</h2></div>
+          <div class="card-body" style="padding-top:0">${groups.map((g) => `
+            <h3 class="section-title" style="margin-top:16px">${h(g)}</h3>
+            <ul class="attention">${sys.checks.filter((c) => c.group === g).map((c) => `
+              <li data-check="${h(c.key)}"><span class="sev ${c.status === 'ok' ? 'ok' : c.status === 'bad' ? 'high' : c.status === 'warn' ? 'medium' : 'none'}"></span>
+                <div style="flex:1"><div class="t" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${h(c.label)} <span class="pill ${S_PILL[c.status][0]}">${S_PILL[c.status][1]}</span></div>
+                  <div class="items">${h(c.detail)}</div>
+                  ${c.fix ? `<div class="items" style="margin-top:4px;color:var(--text-2)"><b>How:</b> ${h(c.fix)}</div>` : ''}
+                  ${c.key === 'email' && (c.status === 'ok') ? '<div style="margin-top:8px"><button type="button" class="btn btn-sm" id="s-test-email">Send me a test email</button> <span class="dim" id="s-test-result" style="font-size:12.5px"></span></div>' : ''}
+                </div></li>`).join('')}</ul>`).join('')}
+          </div></section>
+        <section class="card"><div class="card-head"><div><h2>Platform admins</h2><div class="sub">From PLATFORM_ADMIN_EMAILS</div></div></div>
+          <div class="card-body">${sys.admins.length ? sys.admins.map((a) => `
+            <div class="who" style="margin-bottom:12px">${avatar(a.name || a.email)}<div style="flex:1"><div class="nm">${h(a.name || 'No account yet')}</div><div class="em">${h(a.email)}</div></div>
+              ${!a.has_account ? '<span class="pill warn">Not signed up</span>' : a.two_factor ? '<span class="pill ok">Two-factor on</span>' : '<span class="pill bad">No two-factor</span>'}</div>`).join('')
+            : '<div class="dim">None named.</div>'}
+            <p class="dim" style="font-size:12.5px;margin:4px 0 0">To add an admin, add their email to PLATFORM_ADMIN_EMAILS (comma separated). They sign up or sign in as usual, then turn on two-factor sign-in.</p>
+          </div></section>
+      </div>`;
+    $('#s-refresh').addEventListener('click', () => route());
+    const tb = $('#s-test-email');
+    if (tb) tb.addEventListener('click', async () => {
+      tb.disabled = true;
+      $('#s-test-result').textContent = 'Sending...';
+      try {
+        const r = await api('/org/test-email', { method: 'POST' });
+        $('#s-test-result').textContent = r.detail;
+        $('#s-test-result').style.color = r.sent ? 'var(--accent-strong)' : 'var(--bad)';
+      } catch (err) { $('#s-test-result').textContent = err.message; }
+      tb.disabled = false;
+    });
+  }
+
   // ---- Admin log
   async function pageLog() {
     setNav('log');
@@ -910,6 +1066,8 @@
       else if (parts[0] === 'support' && parts[1]) await pageTicket(Number(parts[1]));
       else if (parts[0] === 'support') await pageSupport(params);
       else if (parts[0] === 'log') await pageLog();
+      else if (parts[0] === 'announcements') await pageAnnouncements();
+      else if (parts[0] === 'system') await pageSystem();
       else await pageOverview();
       document.body.dataset.ready = '1';
     } catch (err) {
@@ -964,6 +1122,7 @@
     });
     window.addEventListener('hashchange', route);
     refreshSupportCount();
+    refreshSystemCount();
     await route();
   }
 
