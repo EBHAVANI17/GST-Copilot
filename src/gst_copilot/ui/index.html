@@ -81,6 +81,12 @@
           <div class="pw-field"><input type="password" id="login-password" class="text-input" autocomplete="current-password" required><button type="button" class="pw-toggle" data-pw-toggle aria-label="Show password" title="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
         </div>
         <button type="submit" class="btn btn-primary auth-submit">Sign in</button>
+        <div id="sso-buttons" class="sso-buttons hidden">
+          <div class="sso-divider"><span>or</span></div>
+          <a href="/auth/sso/google/start" class="btn btn-outline sso-btn hidden" id="sso-google">Continue with Google</a>
+          <a href="/auth/sso/microsoft/start" class="btn btn-outline sso-btn hidden" id="sso-microsoft">Continue with Microsoft</a>
+          <p class="sso-note">For people your firm has already added, with the same email address.</p>
+        </div>
       </form>
       <form id="mfa-form" class="auth-form hidden">
         <p class="section-desc">Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>

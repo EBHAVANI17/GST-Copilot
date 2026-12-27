@@ -14,7 +14,7 @@ from gst_copilot.config import get_settings
 from gst_copilot.db.models import Organization, User
 from gst_copilot.db.session import get_session
 from gst_copilot.recon.gstin import is_valid as gstin_is_valid
-from gst_copilot.workspace import twofactor
+from gst_copilot.workspace import sso, twofactor
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CSRF_COOKIE, SESSION_COOKIE, CurrentUser
 from gst_copilot.workspace.mailer import email_enabled, link, reset_body, send_email
@@ -159,6 +159,7 @@ class AuthConfig(BaseModel):
     allow_signup: bool
     min_password_chars: int
     email_enabled: bool  # "Forgot password?" and email invites are available
+    sso_providers: list[str] = []  # "google", "microsoft": buttons on the sign-in page
 
 
 @router.get("/config", response_model=AuthConfig)
@@ -172,6 +173,7 @@ async def auth_config() -> AuthConfig:
         allow_signup=s.allow_signup,
         min_password_chars=MIN_PASSWORD_CHARS,
         email_enabled=email_enabled(),
+        sso_providers=list(sso.providers()),
     )
 
 
@@ -278,7 +280,7 @@ async def login(
 
 
 async def _finish_login(
-    session: AsyncSession, user: User, org: Organization, response: Response
+    session: AsyncSession, user: User, org: Organization, response: Response, via: str = ""
 ) -> SessionOut:
     now = datetime.now(UTC)
     user.failed_logins = 0
@@ -289,7 +291,7 @@ async def _finish_login(
         org_id=org.id,
         user_id=user.id,
         kind="user.login",
-        summary=f"{user.full_name} signed in",
+        summary=f"{user.full_name} signed in{f' with {via}' if via else ''}",
     )
     await session.commit()
     return await _session_out(session, user, org, response)

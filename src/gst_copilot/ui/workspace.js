@@ -161,6 +161,17 @@
 
   function hideAuth() { document.getElementById('auth-screen').classList.add('hidden'); }
 
+  const SSO_ERRORS = {
+    cancelled: 'Sign-in was cancelled.',
+    expired: 'That sign-in took too long or was started in another tab. Try again.',
+    failed: 'Could not complete the sign-in. Try again, or use your email and password.',
+    unverified: 'That account did not give a verified email address. Use your email and password, or ask your admin.',
+    'no-account': 'No one with that email address is on a firm here. Ask your firm\'s admin to add you first.',
+    'other-account': 'Your account is already linked to a different account at that provider. Use that one, or your email and password.',
+    deactivated: 'This account is deactivated.',
+    locked: 'Too many failed sign-ins. Try again later or ask your admin to reset your password.',
+  };
+
   const AUTH_TITLES = {
     login: ['Welcome back', 'Sign in to your firm\'s workspace.'],
     signup: ['Register your firm', 'You will be the account owner and can then add your team and clients.'],
@@ -1336,6 +1347,27 @@
     try { ws.config = await api('/auth/config'); } catch (_) { ws.config = { auth_required: true, allow_signup: true }; }
     if (!ws.config.allow_signup) document.getElementById('auth-signup-tab').classList.add('hidden');
     document.getElementById('auth-forgot-link').classList.toggle('hidden', !ws.config.email_enabled);
+    const ssoList = ws.config.sso_providers || [];
+    ssoList.forEach((p) => { const b = document.getElementById(`sso-${p}`); if (b) b.classList.remove('hidden'); });
+    document.getElementById('sso-buttons').classList.toggle('hidden', ssoList.length === 0);
+    // Back from Google or Microsoft (/auth/sso/.../callback).
+    const back = window.location.hash.match(/^#(signedin|mfa=([A-Za-z0-9_\-.]+)|sso-error=([a-z-]+))$/);
+    if (back) {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      if (back[1] === 'signedin') {
+        markSignedIn();
+      } else if (back[2]) {
+        ws.mfaToken = back[2];
+        setAuthMode('mfa');
+        showAuth();
+        document.getElementById('mfa-code').focus();
+        return;
+      } else {
+        setAuthMode('login');
+        showAuth(SSO_ERRORS[back[3]] || SSO_ERRORS.failed);
+        return;
+      }
+    }
     const m = window.location.hash.match(/^#setpw=([A-Za-z0-9_\-.]+)$/);
     if (m) {
       // An invite or reset link from an email: choose a password first.
