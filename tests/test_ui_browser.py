@@ -687,3 +687,117 @@ def test_sidebar_collapses_and_slides_in(page: Any, server: str) -> None:
     page.wait_for_selector("#console.mini", state="attached")
     page.click("#collapse-btn")
     page.wait_for_selector("#console:not(.mini)", state="attached")
+
+
+def _api(server: str, path: str, body: dict[str, Any], token: str | None = None) -> Any:
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(
+        f"{server}{path}", data=json.dumps(body).encode(), headers=headers, method="POST"
+    )
+    with urllib.request.urlopen(req) as r:  # noqa: S310 (local test server)
+        return json.loads(r.read() or b"null")
+
+
+def test_bell_shows_and_opens_an_assigned_task(page: Any, server: str) -> None:
+    """ADR 0057: a teammate assigns a task; the bell counts it and opens it."""
+    from gst_copilot.recon.gstin import check_char
+
+    tag = uuid.uuid4().hex[:6]
+    owner_email, kavya = f"ui-bell-{tag}@example.in", f"ui-kavya-{tag}@example.in"
+    owner = _api(
+        server,
+        "/auth/signup",
+        {
+            "firm_name": f"Bell Firm {tag}",
+            "full_name": "Arun Iyer",
+            "email": owner_email,
+            "password": PASSWORD,
+        },
+    )["token"]
+    # The admin sets the password (this server emails invites instead of showing one).
+    member = _api(
+        server,
+        "/org/users",
+        {"email": kavya, "full_name": "Kavya Rao", "password": PASSWORD},
+        owner,
+    )
+    g = "29AABCB1234K1Z"
+    client = _api(server, "/clients", {"name": "Bharat Mills", "gstin": g + check_char(g)}, owner)
+    _api(
+        server,
+        "/tasks",
+        {
+            "client_id": client["id"],
+            "title": "Reply to ASMT-10",
+            "assignee_id": member["user"]["id"],
+        },
+        owner,
+    )
+
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", kavya)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.wait_for_selector("#bell-count:not([hidden]) >> text=1")
+    page.click("#bell-btn")
+    item = page.locator('.bell-item.unread:has-text("Arun Iyer assigned you")')
+    item.wait_for()
+    assert "Bharat Mills" in page.inner_text("#bell-list")
+    item.click()
+    page.wait_for_selector("#drawer-title >> text=Reply to ASMT-10")
+    page.wait_for_selector("#bell-count", state="hidden")
+    page.click("#drawer-close")
+    page.click("#bell-btn")
+    page.click("[data-bell-filter='unread']")
+    page.wait_for_selector(".bell-empty >> text=You are all caught up.")
+
+
+def test_quick_search_finds_and_opens(page: Any, server: str) -> None:
+    """ADR 0057: Ctrl+K finds a client by GSTIN and jumps to sections."""
+    from gst_copilot.recon.gstin import check_char
+
+    tag = uuid.uuid4().hex[:6]
+    email = f"ui-qs-{tag}@example.in"
+    owner = _api(
+        server,
+        "/auth/signup",
+        {
+            "firm_name": f"Search Firm {tag}",
+            "full_name": "Isha Menon",
+            "email": email,
+            "password": PASSWORD,
+        },
+    )["token"]
+    g = "33AACCK7890R1Z"
+    gstin = g + check_char(g)
+    _api(server, "/clients", {"name": f"Kaveri Exports {tag}", "gstin": gstin}, owner)
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", email)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.keyboard.press("Control+k")
+    page.wait_for_selector("#qs:not([hidden])")
+    page.fill("#qs-input", gstin[2:10].lower())
+    page.wait_for_selector(f".qs-hit.on >> text=Kaveri Exports {tag}")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#qs", state="hidden")
+    page.wait_for_selector(f"#drawer-title >> text=Kaveri Exports {tag}")
+    page.click("#drawer-close")
+    # Sections by name: arrow down to the second match and open it.
+    page.click("#qs-open")
+    page.fill("#qs-input", "re")
+    page.wait_for_selector(".qs-group >> text=Go to")
+    page.wait_for_selector(".qs-title >> text=Dashboard", state="detached")  # filtered
+    titles = page.locator(".qs-hit .qs-title").all_inner_texts()
+    assert titles[:3] == ["Research", "Reconciliation", "Returns"]
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#tab-reconcile.active", state="attached")
+    # Escape closes without moving.
+    page.keyboard.press("Control+k")
+    page.keyboard.press("Escape")
+    page.wait_for_selector("#qs", state="hidden")

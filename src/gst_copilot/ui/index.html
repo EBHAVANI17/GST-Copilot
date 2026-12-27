@@ -278,6 +278,30 @@
               <option value="">No client selected</option>
             </select>
           </div>
+          <button type="button" class="qs-trigger ws-only hidden" id="qs-open" aria-haspopup="dialog" title="Search clients, tasks and notices (Ctrl+K)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.25"/><path d="m16.5 16.5-4-4" stroke-linecap="round"/></svg>
+            <span class="qs-trigger-text">Search</span><kbd>Ctrl K</kbd>
+          </button>
+          <div class="bell ws-only hidden" id="bell">
+            <button type="button" class="bell-btn" id="bell-btn" aria-haspopup="true" aria-expanded="false" aria-label="Notifications" title="Notifications">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <path d="M10 2.75a4.75 4.75 0 0 0-4.75 4.75v2.6L3.9 12.9a.75.75 0 0 0 .67 1.1h10.86a.75.75 0 0 0 .67-1.1l-1.35-2.8V7.5A4.75 4.75 0 0 0 10 2.75z" stroke-linejoin="round"/>
+                <path d="M8 16.25a2.1 2.1 0 0 0 4 0" stroke-linecap="round"/>
+              </svg>
+              <span class="bell-count" id="bell-count" hidden></span>
+            </button>
+            <div class="bell-panel" id="bell-panel" role="dialog" aria-label="Notifications" hidden>
+              <div class="bell-head">
+                <strong>Notifications</strong>
+                <button type="button" class="text-link" id="bell-read-all">Mark all as read</button>
+              </div>
+              <div class="bell-tabs" role="tablist">
+                <button type="button" class="on" data-bell-filter="all" role="tab" aria-selected="true">All</button>
+                <button type="button" data-bell-filter="unread" role="tab" aria-selected="false">Unread</button>
+              </div>
+              <ul class="bell-list" id="bell-list"></ul>
+            </div>
+          </div>
           <div class="user-menu hidden" id="user-menu">
             <button type="button" class="user-menu-btn" id="user-menu-btn" aria-haspopup="true" aria-expanded="false">
               <span class="avatar" id="user-avatar">--</span>
@@ -954,6 +978,19 @@
     </main>
     </div><!-- /app-main -->
 
+    <!-- Quick search (Ctrl+K, ADR 0057) -->
+    <div class="qs-backdrop" id="qs" hidden>
+      <div class="qs-box" role="dialog" aria-modal="true" aria-label="Quick search">
+        <div class="qs-input-row">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.25"/><path d="m16.5 16.5-4-4" stroke-linecap="round"/></svg>
+          <input type="text" id="qs-input" placeholder="Search clients, GSTINs, tasks, notices or go to a section" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="qs-results" aria-autocomplete="list">
+          <kbd>Esc</kbd>
+        </div>
+        <div class="qs-results" id="qs-results" role="listbox"></div>
+        <div class="qs-foot"><span><kbd>&uarr;</kbd><kbd>&darr;</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div>
+      </div>
+    </div>
+
     <!-- Side Slide-over Drawer (Passage / Explanation Inspection) -->
     <aside id="detail-drawer" class="detail-drawer" aria-hidden="true">
       <div class="drawer-overlay" id="drawer-overlay"></div>
@@ -983,5 +1020,7 @@
   <script src="/ui/support.js"></script>
   <script src="/ui/banner.js"></script>
   <script src="/ui/shell.js"></script>
+  <script src="/ui/notifications.js"></script>
+  <script src="/ui/quicksearch.js"></script>
 </body>
 </html>

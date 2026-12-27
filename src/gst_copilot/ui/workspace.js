@@ -1407,7 +1407,7 @@
   }
 
   // Shared with notices.js (M13).
-  window.gstcWs = { ws, api, h, fmtDate, toast, can, userOptions, userName, goto };
+  window.gstcWs = { ws, api, h, fmtDate, toast, can, userOptions, userName, goto, openTask, openClient };
 
   async function boot() {
     bindAuth();

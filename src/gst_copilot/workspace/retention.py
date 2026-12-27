@@ -20,6 +20,7 @@ from gst_copilot.db.models import (
     EmailOutbox,
     ErrorEvent,
     JobRun,
+    Notification,
     Organization,
     UserSession,
 )
@@ -73,6 +74,7 @@ async def purge_expired(session: AsyncSession, now: datetime | None = None) -> d
         ("job_runs", JobRun, JobRun.started_at, 90),
         ("email_outbox", EmailOutbox, EmailOutbox.created_at, 90),
         ("user_sessions", UserSession, UserSession.expires_at, 30),
+        ("notifications", Notification, Notification.created_at, 90),
     ]
     for key, table, column, days in ops:
         result = await session.execute(delete(table).where(column < now - timedelta(days=days)))

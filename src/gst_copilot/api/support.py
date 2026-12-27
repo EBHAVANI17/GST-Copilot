@@ -39,6 +39,7 @@ from gst_copilot.db.session import get_session
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CurrentUser, Principal
 from gst_copilot.workspace.mailer import link, send_email
+from gst_copilot.workspace.notify import notify
 
 router = APIRouter(prefix="/support", tags=["support"])
 platform_router = APIRouter(prefix="/platform/tickets", tags=["platform"])
@@ -584,6 +585,16 @@ async def reply_as_platform(
             kind="support.replied",
             summary=f"GST Copilot support replied to ticket #{t.id}: {subject}",
             details={"ticket_id": t.id, "platform_admin_id": principal.user.id},
+        )
+        await notify(
+            session,
+            org_id=t.org_id,
+            to=[t.created_by],
+            actor_id=None,
+            kind="support.reply",
+            title=f"GST Copilot support replied to ticket #{t.id}",
+            body=subject,
+            link=f"support:{t.id}",
         )
     await session.commit()
     if not body.internal and requester and requester.is_active:

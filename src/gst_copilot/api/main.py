@@ -34,6 +34,7 @@ from gst_copilot.api.governance import router as governance_router
 from gst_copilot.api.health import router as health_router
 from gst_copilot.api.jobs import router as jobs_router
 from gst_copilot.api.notices import router as notices_router
+from gst_copilot.api.notifications import router as notifications_router
 from gst_copilot.api.ops import router as ops_router
 from gst_copilot.api.plans import platform_router as plans_platform_router
 from gst_copilot.api.plans import router as plans_router
@@ -41,6 +42,7 @@ from gst_copilot.api.platform import router as platform_router
 from gst_copilot.api.rates import router as rates_router
 from gst_copilot.api.reconcile import router as reconcile_router
 from gst_copilot.api.returns import router as returns_router
+from gst_copilot.api.search import router as search_router
 from gst_copilot.api.sso import router as sso_router
 from gst_copilot.api.support import platform_router as support_platform_router
 from gst_copilot.api.support import router as support_router
@@ -134,6 +136,8 @@ def create_app() -> FastAPI:
     app.include_router(filings_router)  # return filing (ADR 0039)
     app.include_router(tds_rates_router)  # TDS/TCS rate tables (ADR 0044)
     app.include_router(jobs_router)  # scheduled jobs without a worker (Cloud Run)
+    app.include_router(notifications_router)  # the bell (ADR 0057)
+    app.include_router(search_router)  # workspace quick search (ADR 0057)
 
     @app.get("/metrics", include_in_schema=False)
     async def metrics_endpoint(request: Request) -> Response:

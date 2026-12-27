@@ -216,6 +216,25 @@ class UserSession(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class Notification(Base):
+    """Something for one person to look at (ADR 0057): a task assigned to them, a comment,
+    a return to review, a support reply. Shown under the bell; kept 90 days."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (Index("ix_notifications_user_unread", "user_id", "read_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(String(40))
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(String(300), default="")
+    link: Mapped[str] = mapped_column(String(60), default="")  # "task:12", "filing:3", ...
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class UserIdentity(Base):
     """A Google or Microsoft account linked to a user, for single sign-on (ADR 0047).
     Matched by the provider's stable subject, so a reused email cannot take it over."""
@@ -656,4 +675,5 @@ WORKSPACE_TABLES = [
     ErrorEvent.__table__,
     UserSession.__table__,
     TicketAttachment.__table__,
+    Notification.__table__,
 ]
