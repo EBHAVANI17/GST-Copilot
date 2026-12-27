@@ -132,3 +132,27 @@ async def test_reset_two_factor_for_lost_phone(client: AsyncClient, setup: dict)
     assert r.status_code == 200 and r.json()["totp_enabled"] is False
     login = await client.post("/auth/login", json={"email": "owner@rao.in", "password": PASSWORD})
     assert login.status_code == 200 and "token" in login.json()  # no code asked now
+
+
+async def test_overview_and_firm_detail(client: AsyncClient, setup: dict) -> None:
+    admin, other_owner = setup["admin"], setup["other_owner"]
+    assert (await client.get("/platform/overview", headers=auth(other_owner))).status_code == 404
+    ov = (await client.get("/platform/overview", headers=auth(admin))).json()
+    k = ov["kpis"]
+    assert k["firms"] == 2 and k["users"] == 3 and k["new_firms_30d"] == 2
+    assert k["active_7d"] == 3 and k["with_2fa"] == 0
+    assert len(ov["growth"]) == 12
+    last = ov["growth"][-1]
+    assert last["new_firms"] == 2 and last["new_users"] == 3 and last["active_users"] == 3
+    kinds = {a["kind"] for a in ov["attention"]}
+    assert "owner_2fa" in kinds and "locked" not in kinds
+
+    firms = (await client.get("/platform/firms", headers=auth(admin))).json()
+    rao = next(f for f in firms if f["name"] == "Rao Associates")
+    d = (await client.get(f"/platform/firms/{rao['id']}", headers=auth(admin))).json()
+    assert d["firm"]["members"] == 2
+    assert d["owners"] == [{"name": "Priya Sharma", "email": "owner@rao.in"}]
+    assert d["usage_30d"]["sign_ins"] == 1  # Ravi; the owner only signed up
+    # People and settings activity only.
+    assert all(a["kind"].split(".")[0] in ("user", "org", "platform") for a in d["activity"])
+    assert (await client.get("/platform/firms/99999", headers=auth(admin))).status_code == 404

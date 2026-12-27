@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Admin console - GST Copilot</title>
+  <link rel="icon" type="image/svg+xml" href="/ui/favicon.svg">
+  <link rel="stylesheet" href="/ui/admin.css">
+  <script>
+    document.documentElement.setAttribute('data-theme', localStorage.getItem('gst_theme') || 'light');
+  </script>
+</head>
+<body>
+  <div class="console" id="console" hidden>
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Admin navigation">
+      <a class="brand" href="#/overview">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        </span>
+        <span class="brand-text">GST Copilot<span class="brand-sub">Admin console</span></span>
+      </a>
+      <nav class="nav">
+        <a class="nav-item" href="#/overview" data-route="overview">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          Overview
+        </a>
+        <div class="nav-group">Customers</div>
+        <a class="nav-item" href="#/firms" data-route="firms">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 9h1M14 9h1M9 13h1M14 13h1M9 17h1M14 17h1"/></svg>
+          Firms
+        </a>
+        <a class="nav-item" href="#/users" data-route="users">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14a6.5 6.5 0 0 1 3.5 6"/></svg>
+          Users
+        </a>
+        <div class="nav-group">Governance</div>
+        <a class="nav-item" href="#/log" data-route="log">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>
+          Admin log
+        </a>
+      </nav>
+      <div class="sidebar-foot">
+        <a class="nav-item" href="/ui/">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+          Back to workspace
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <div class="main">
+      <header class="topbar">
+        <button type="button" class="icon-btn menu-btn" id="menu-btn" aria-label="Open navigation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
+        <div class="topbar-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" id="global-search" placeholder="Search users and firms" aria-label="Search users and firms">
+          <kbd>/</kbd>
+        </div>
+        <button type="button" class="icon-btn" id="theme-btn" aria-label="Switch light or dark">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </button>
+        <div class="me" id="me"></div>
+      </header>
+      <main class="content" id="content" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <!-- Not allowed -->
+  <div class="gate" id="gate" hidden>
+    <div class="gate-card">
+      <h1>Admin console</h1>
+      <p id="gate-msg">This console is for the people who run this GST Copilot deployment.</p>
+      <a class="btn btn-primary" href="/ui/">Go to your workspace</a>
+    </div>
+  </div>
+
+  <!-- Side panel -->
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title" hidden>
+    <header class="panel-head">
+      <div>
+        <div class="panel-kicker" id="panel-kicker"></div>
+        <h2 id="panel-title"></h2>
+      </div>
+      <button type="button" class="icon-btn" id="panel-close" aria-label="Close panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <div class="panel-body" id="panel-body"></div>
+  </aside>
+
+  <!-- Confirm dialog -->
+  <dialog class="dialog" id="dialog">
+    <form method="dialog">
+      <h2 id="dialog-title"></h2>
+      <div id="dialog-body" class="dialog-body"></div>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn" id="dialog-cancel">Cancel</button>
+        <button type="submit" value="ok" class="btn btn-primary" id="dialog-ok">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script src="/ui/admin.js"></script>
+</body>
+</html>

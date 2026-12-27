@@ -12,7 +12,19 @@ Examples: locked out, lost phone, forgotten password, left the firm but still ac
 
 ## Decision
 
-The Platform tab gets three views: **Firms**, **Users** and **Admin log**.
+A separate **admin console** at `/ui/admin.html`, laid out like other operator consoles: a left sidebar, breadcrumbs, a search box (`/` focuses it), light and dark themes. The workspace's Platform tab shows four figures and an "Open admin console" button. Pages:
+
+- **Overview** (`GET /platform/overview`): firms, new firms and new users against the previous 30 days, users active in 7 and 30 days, two-factor coverage, clients, filings. A 12-week chart of new firms, new users and weekly active users (anyone who did anything that week). A "Needs attention" list: locked-out users, firms at 90% of their seats, active firms quiet for 14 days, users invited over a week ago who never signed in, owners without two-factor. Each links to the matching filtered list.
+- **Firms**: a sortable table with a seat meter, status chips and CSV export.
+- **Firm detail** (`GET /platform/firms/{id}`):
+  - Overview: 30-day usage counts (sign-ins, filings, tasks done, notices, research questions, reconciliations), owners and seats.
+  - Members.
+  - Activity: people and settings events only, never client work.
+  - Plan and seats.
+  - Deactivate or reactivate the firm.
+- **Users** and **Admin log**, as below. Users adds status chips with counts, sortable columns, paging, multi-select bulk actions (sign out, deactivate, reactivate; a firm's only owner is skipped and reported) and CSV export. CSV cells that start like a spreadsheet formula are made safe.
+
+Confirmations use a dialog that names the person and the effect. A one-time password is shown once, with a copy button.
 
 - `GET /platform/users`: every user of every firm.
   - Search by name, email or firm.

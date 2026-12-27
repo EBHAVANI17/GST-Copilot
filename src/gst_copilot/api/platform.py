@@ -18,6 +18,8 @@ from gst_copilot.db.models import (
     Activity,
     Client,
     ComplianceTask,
+    Filing,
+    Notice,
     Organization,
     User,
     UserIdentity,
@@ -460,3 +462,264 @@ async def platform_audit(
         )
         for a, name in rows
     ]
+
+
+# --- admin console: overview and firm detail (ADR 0048) ---------------------------
+
+
+def _aware(at: datetime | None) -> datetime | None:
+    if at is not None and at.tzinfo is None:  # SQLite
+        return at.replace(tzinfo=UTC)
+    return at
+
+
+def _week_start(at: datetime) -> datetime:
+    day = at.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    return day - timedelta(days=day.weekday())
+
+
+@router.get("/overview")
+async def overview(principal: PlatformAdmin, session: Session) -> dict[str, Any]:
+    """Figures for the admin console's first page: totals with the change over the last
+    30 days, 12 weeks of growth, and what needs attention. Counts only, no client data."""
+    now = datetime.now(UTC)
+    d30, d60, d7 = now - timedelta(days=30), now - timedelta(days=60), now - timedelta(days=7)
+    weeks = 12
+    since = _week_start(now) - timedelta(weeks=weeks - 1)
+
+    orgs = (await session.execute(select(Organization))).scalars().all()
+    users = (await session.execute(select(User))).scalars().all()
+    # Weekly active users: anyone who did anything that week (signed in, filed, ...).
+    logins = (
+        await session.execute(
+            select(Activity.user_id, Activity.created_at).where(
+                Activity.user_id.is_not(None), Activity.created_at >= since
+            )
+        )
+    ).all()
+
+    def created(x: Any) -> datetime | None:
+        return _aware(x.created_at)
+
+    def between(at: datetime | None, a: datetime, b: datetime) -> bool:
+        return at is not None and a <= at < b
+
+    active_users = [u for u in users if u.is_active]
+    last_login = {u.id: _aware(u.last_login_at) for u in active_users}
+    kpis = {
+        "firms": len(orgs),
+        "active_firms": sum(1 for o in orgs if o.is_active),
+        "new_firms_30d": sum(1 for o in orgs if between(created(o), d30, now + timedelta(1))),
+        "new_firms_prev_30d": sum(1 for o in orgs if between(created(o), d60, d30)),
+        "users": len(active_users),
+        "new_users_30d": sum(1 for u in users if between(created(u), d30, now + timedelta(1))),
+        "new_users_prev_30d": sum(1 for u in users if between(created(u), d60, d30)),
+        "active_7d": sum(1 for at in last_login.values() if at is not None and at >= d7),
+        "active_30d": sum(1 for at in last_login.values() if at is not None and at >= d30),
+        "with_2fa": sum(1 for u in active_users if u.totp_enabled),
+        "clients": int(
+            (
+                await session.execute(
+                    select(func.count()).select_from(Client).where(Client.is_active)
+                )
+            ).scalar_one()
+        ),
+        "filings_30d": int(
+            (
+                await session.execute(
+                    select(func.count()).select_from(Filing).where(Filing.created_at >= d30)
+                )
+            ).scalar_one()
+        ),
+    }
+
+    starts = [since + timedelta(weeks=i) for i in range(weeks)]
+    growth = []
+    for start in starts:
+        end = start + timedelta(weeks=1)
+        growth.append(
+            {
+                "week": start.date().isoformat(),
+                "new_firms": sum(1 for o in orgs if between(created(o), start, end)),
+                "new_users": sum(1 for u in users if between(created(u), start, end)),
+                "active_users": len(
+                    {
+                        uid
+                        for uid, at in logins
+                        if uid is not None and between(_aware(at), start, end)
+                    }
+                ),
+            }
+        )
+
+    members: dict[int, int] = {}
+    for u in active_users:
+        members[u.org_id] = members.get(u.org_id, 0) + 1
+    last_activity = dict(
+        (
+            await session.execute(
+                select(Activity.org_id, func.max(Activity.created_at)).group_by(Activity.org_id)
+            )
+        ).all()
+    )
+    firm_name = {o.id: o.name for o in orgs}
+    locked = [u for u in active_users if _is_locked(u)]
+    near_limit = [
+        o
+        for o in orgs
+        if o.is_active and o.seat_limit and members.get(o.id, 0) >= 0.9 * o.seat_limit
+    ]
+    quiet = [
+        o
+        for o in orgs
+        if o.is_active
+        and (_aware(last_activity.get(o.id)) or created(o) or now) < now - timedelta(days=14)
+    ]
+    never = [
+        u
+        for u in active_users
+        if u.last_login_at is None and (created(u) or now) < now - timedelta(days=7)
+    ]
+    owners_no_2fa = [u for u in active_users if u.role == "owner" and not u.totp_enabled]
+    attention = []
+    if locked:
+        attention.append(
+            {
+                "kind": "locked",
+                "severity": "high",
+                "count": len(locked),
+                "title": f"{len(locked)} user(s) locked out after wrong passwords",
+                "items": [f"{u.full_name} ({firm_name.get(u.org_id, '')})" for u in locked[:5]],
+            }
+        )
+    if near_limit:
+        attention.append(
+            {
+                "kind": "seats",
+                "severity": "medium",
+                "count": len(near_limit),
+                "title": f"{len(near_limit)} firm(s) at 90% or more of their seat limit",
+                "items": [
+                    f"{o.name}: {members.get(o.id, 0)} of {o.seat_limit}" for o in near_limit[:5]
+                ],
+            }
+        )
+    if quiet:
+        attention.append(
+            {
+                "kind": "quiet",
+                "severity": "medium",
+                "count": len(quiet),
+                "title": f"{len(quiet)} active firm(s) with no activity for 14 days",
+                "items": [o.name for o in quiet[:5]],
+            }
+        )
+    if never:
+        attention.append(
+            {
+                "kind": "never",
+                "severity": "low",
+                "count": len(never),
+                "title": f"{len(never)} user(s) added over a week ago who never signed in",
+                "items": [f"{u.full_name} ({firm_name.get(u.org_id, '')})" for u in never[:5]],
+            }
+        )
+    if owners_no_2fa:
+        attention.append(
+            {
+                "kind": "owner_2fa",
+                "severity": "low",
+                "count": len(owners_no_2fa),
+                "title": f"{len(owners_no_2fa)} firm owner(s) without two-factor sign-in",
+                "items": [
+                    f"{u.full_name} ({firm_name.get(u.org_id, '')})" for u in owners_no_2fa[:5]
+                ],
+            }
+        )
+    return {"kpis": kpis, "growth": growth, "attention": attention}
+
+
+_PEOPLE_KINDS = ("user.", "org.", "platform.")
+
+
+@router.get("/firms/{org_id}")
+async def firm_detail(org_id: int, principal: PlatformAdmin, session: Session) -> dict[str, Any]:
+    """One firm: its row, owners, 30-day usage counts and people-related activity
+    (sign-ins, members, settings). Nothing about its clients beyond counts."""
+    rows = await _firms(session, None, [org_id])
+    if not rows:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such firm.")
+    org = await session.get(Organization, org_id)
+    assert org is not None
+    d30 = datetime.now(UTC) - timedelta(days=30)
+
+    async def count(stmt: Any) -> int:
+        return int((await session.execute(stmt)).scalar_one())
+
+    def kind_count(prefix: str) -> Any:
+        return (
+            select(func.count())
+            .select_from(Activity)
+            .where(
+                Activity.org_id == org_id,
+                Activity.created_at >= d30,
+                Activity.kind.startswith(prefix),
+            )
+        )
+
+    usage = {
+        "sign_ins": await count(kind_count("user.login")),
+        "filings_prepared": await count(
+            select(func.count())
+            .select_from(Filing)
+            .where(Filing.org_id == org_id, Filing.created_at >= d30)
+        ),
+        "notices": await count(
+            select(func.count())
+            .select_from(Notice)
+            .where(Notice.org_id == org_id, Notice.created_at >= d30)
+        ),
+        "research_questions": await count(kind_count("ask")),
+        "reconciliations": await count(kind_count("reconcile")),
+        "tasks_done": await count(
+            select(func.count())
+            .select_from(ComplianceTask)
+            .where(
+                ComplianceTask.org_id == org_id,
+                ComplianceTask.status == "done",
+                ComplianceTask.updated_at >= d30,
+            )
+        ),
+    }
+    owners = (
+        await session.execute(
+            select(User.full_name, User.email).where(
+                User.org_id == org_id, User.role == "owner", User.is_active
+            )
+        )
+    ).all()
+    events = (
+        await session.execute(
+            select(Activity)
+            .where(
+                Activity.org_id == org_id,
+                or_(*[Activity.kind.startswith(k) for k in _PEOPLE_KINDS]),
+            )
+            .order_by(Activity.created_at.desc(), Activity.id.desc())
+            .limit(40)
+        )
+    ).scalars()
+    return {
+        "firm": rows[0].model_dump(),
+        "gstin": org.gstin,
+        "owners": [{"name": n, "email": e} for n, e in owners],
+        "usage_30d": usage,
+        "activity": [
+            {
+                "at": a.created_at.isoformat() if a.created_at else "",
+                "kind": a.kind,
+                "summary": a.summary,
+            }
+            for a in events
+        ],
+    }

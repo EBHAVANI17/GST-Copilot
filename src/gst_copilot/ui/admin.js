@@ -1,0 +1,766 @@
+/* GST Copilot admin console (ADR 0048). Hash routes:
+   #/overview  #/firms  #/firms/:id[/:tab]  #/users[?q=&firm=]  #/log */
+(function () {
+  'use strict';
+
+  // ------------------------------------------------------------------ basics
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const content = () => $('#content');
+  const state = { me: null, users: null, usersView: null, firms: null, firmsView: null };
+
+  function h(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+  function csrf() {
+    const m = document.cookie.match(/(?:^|;\s*)gstc_csrf=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  async function api(path, opts = {}) {
+    const init = { method: opts.method || 'GET', headers: {}, credentials: 'same-origin' };
+    if (init.method !== 'GET' && csrf()) init.headers['X-CSRF-Token'] = csrf();
+    if (opts.json !== undefined) {
+      init.headers['content-type'] = 'application/json';
+      init.body = JSON.stringify(opts.json);
+    }
+    const res = await fetch(path, init);
+    if (res.status === 204) return null;
+    let data = null;
+    try { data = await res.json(); } catch (_) { data = null; }
+    if (!res.ok) {
+      let d = data && data.detail;
+      if (Array.isArray(d)) d = d.map((x) => x.msg).join('; ');
+      const err = new Error(d || `Request failed (${res.status})`);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+  function when(iso) {
+    if (!iso) return '';
+    const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`);
+    const s = Math.round((Date.now() - d.getTime()) / 1000);
+    if (s < 60) return 'just now';
+    const m = Math.round(s / 60);
+    if (m < 60) return `${m} min ago`;
+    const hr = Math.round(m / 60);
+    if (hr < 24) return `${hr} h ago`;
+    const days = Math.round(hr / 24);
+    if (days < 30) return `${days} d ago`;
+    return date(iso);
+  }
+  function date(iso) {
+    if (!iso) return '';
+    const d = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  const num = (n) => Number(n || 0).toLocaleString('en-IN');
+  const ROLE = { staff: 'Staff', manager: 'Manager', admin: 'Admin', owner: 'Owner' };
+  const AVATAR = ['#3F7A36', '#2F5E9E', '#9A5F2E', '#7A4C9E', '#0F766E', '#A23B53', '#5B6B2E', '#B45309'];
+  function avatar(name, cls = '') {
+    const parts = String(name || '?').trim().split(/\s+/);
+    const ini = ((parts[0] || '?')[0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+    let hash = 0;
+    for (const ch of String(name)) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+    return `<span class="avatar ${cls}" style="background:${AVATAR[hash % AVATAR.length]}" aria-hidden="true">${h(ini)}</span>`;
+  }
+  const ICON = {
+    chevron: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
+    download: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>',
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
+    x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
+  };
+
+  function toast(msg, kind) {
+    const el = document.createElement('div');
+    el.className = `toast ${kind || ''}`;
+    el.textContent = msg;
+    $('#toasts').appendChild(el);
+    setTimeout(() => el.remove(), kind === 'error' ? 6000 : 3200);
+  }
+
+  function confirmBox(title, bodyHtml, okLabel = 'Confirm', danger = false) {
+    const dlg = $('#dialog');
+    $('#dialog-title').textContent = title;
+    $('#dialog-body').innerHTML = bodyHtml;
+    const ok = $('#dialog-ok');
+    ok.textContent = okLabel;
+    ok.className = `btn ${danger ? 'btn-danger solid' : 'btn-primary'}`;
+    dlg.returnValue = 'cancel';
+    dlg.showModal();
+    ok.focus();
+    return new Promise((resolve) => {
+      dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok'), { once: true });
+    });
+  }
+
+  function downloadCsv(name, header, rows) {
+    const cell = (v) => {
+      const s = String(v == null ? '' : v);
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s; // no formulas when opened in a spreadsheet
+      return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+    };
+    const text = [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([`\ufeff${text}`], { type: 'text/csv' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function sortBy(list, key, dir) {
+    const f = dir === 'desc' ? -1 : 1;
+    return [...list].sort((a, b) => {
+      let x = a[key];
+      let y = b[key];
+      if (x == null && y == null) return 0;
+      if (x == null) return 1;
+      if (y == null) return -1;
+      if (typeof x === 'string') { x = x.toLowerCase(); y = String(y).toLowerCase(); }
+      return x < y ? -f : x > y ? f : 0;
+    });
+  }
+  function th(label, key, sort, extra = '') {
+    if (!key) return `<th class="${extra}">${label}</th>`;
+    const on = sort.key === key;
+    const arrow = on ? (sort.dir === 'asc' ? '&#9650;' : '&#9660;') : '';
+    return `<th class="sortable ${extra}" data-sort="${key}" aria-sort="${on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}">${label}<span class="arrow">${arrow}</span></th>`;
+  }
+  function bindSort(root, sort, rerender) {
+    $$('[data-sort]', root).forEach((el) => el.addEventListener('click', () => {
+      const k = el.dataset.sort;
+      if (sort.key === k) sort.dir = sort.dir === 'asc' ? 'desc' : 'asc';
+      else { sort.key = k; sort.dir = 'asc'; }
+      rerender();
+    }));
+  }
+
+  // ------------------------------------------------------------------ chrome
+  function setCrumbs(items) {
+    $('#crumbs').innerHTML = items.map((c, i) => (i < items.length - 1
+      ? `<a href="${c.href}">${h(c.label)}</a><span class="sep">/</span>`
+      : `<span class="here">${h(c.label)}</span>`)).join('');
+    document.title = `${items[items.length - 1].label} - Admin console - GST Copilot`;
+  }
+  function setNav(route) {
+    $$('.nav-item[data-route]').forEach((a) => a.classList.toggle('active', a.dataset.route === route));
+    $('#sidebar').classList.remove('open');
+  }
+  function skeleton() {
+    content().innerHTML = `
+      <div class="page-head"><div><div class="skel" style="width:220px;height:26px"></div>
+      <div class="skel" style="width:360px;height:14px;margin-top:10px"></div></div></div>
+      <div class="grid kpis">${'<div class="card kpi"><div class="skel" style="height:62px"></div></div>'.repeat(4)}</div>
+      <div class="card"><div class="skel" style="height:280px;margin:16px"></div></div>`;
+  }
+
+  // ------------------------------------------------------------------ panel
+  function openPanel(kicker, title, bodyHtml) {
+    $('#panel-kicker').textContent = kicker;
+    $('#panel-title').textContent = title;
+    $('#panel-body').innerHTML = bodyHtml;
+    $('#panel').hidden = false;
+    $('#scrim').hidden = false;
+    $('#panel-close').focus();
+  }
+  function closePanel() {
+    $('#panel').hidden = true;
+    $('#scrim').hidden = true;
+  }
+
+  // ------------------------------------------------------------------ users data
+  function userStatus(u) {
+    if (!u.is_active) return { key: 'deactivated', html: '<span class="pill">Deactivated</span>' };
+    if (!u.firm_active) return { key: 'firm_off', html: '<span class="pill">Firm deactivated</span>' };
+    if (u.locked) return { key: 'locked', html: '<span class="pill bad">Locked out</span>' };
+    if (!u.last_login_at) return { key: 'never', html: '<span class="pill warn">Invited</span>' };
+    return { key: 'active', html: '<span class="pill ok">Active</span>' };
+  }
+  function signInTags(u) {
+    const t = ['Password'];
+    if (u.totp_enabled) t.push('2FA');
+    u.sign_in_with.forEach((p) => t.push(p === 'google' ? 'Google' : 'Microsoft'));
+    return `<div class="tags">${t.map((x) => `<span class="tag">${x}</span>`).join('')}</div>`;
+  }
+  async function loadUsers(params = {}) {
+    const q = new URLSearchParams({ limit: '1000', ...params });
+    return api(`/platform/users?${q}`);
+  }
+
+  // ------------------------------------------------------------------ user panel
+  function openUser(u, onChange) {
+    const self = state.me && state.me.user.id === u.id;
+    const st = userStatus(u);
+    const actions = [
+      ['reset-password', 'Reset password', 'Give them a one-time password. Their current one stops working.'],
+      u.locked ? ['unlock', 'Unlock sign-in', 'Clear the lockout after too many wrong passwords.'] : null,
+      ['sign-out', 'Sign out everywhere', 'End every session on every device.'],
+      u.totp_enabled ? ['reset-2fa', 'Turn off two-factor', 'For a lost phone, after you have confirmed who they are.'] : null,
+      u.sign_in_with.length ? ['unlink-sign-in', 'Remove Google / Microsoft sign-in', 'They can link again by signing in with it.'] : null,
+      u.is_active
+        ? ['deactivate', 'Deactivate user', 'Signs them out and blocks sign-in. Their work stays.', true]
+        : ['reactivate', 'Reactivate user', 'They can sign in again.'],
+    ].filter(Boolean);
+    openPanel('User', u.full_name, `
+      <div class="who">${avatar(u.full_name, 'lg')}<div><div class="nm">${h(u.email)}</div>
+        <div class="em" style="margin-top:4px">${st.html}</div></div></div>
+      <section>
+        <h3 class="section-title">Details</h3>
+        <dl class="props">
+          <dt>Firm</dt><dd><a class="link" href="#/firms/${u.firm_id}">${h(u.firm_name)}</a>${u.firm_active ? '' : ' <span class="pill plain">deactivated</span>'}</dd>
+          <dt>Role</dt><dd>${self ? h(ROLE[u.role]) : `<select class="field" id="u-role" aria-label="Role">${Object.entries(ROLE).map(([k, v]) => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${v}</option>`).join('')}</select>`}</dd>
+          <dt>Sign-in</dt><dd>${signInTags(u)}</dd>
+          <dt>Last sign-in</dt><dd>${u.last_login_at ? `${when(u.last_login_at)} <span class="dim">(${date(u.last_login_at)})</span>` : 'Never'}</dd>
+          <dt>Joined</dt><dd>${date(u.created_at)}</dd>
+          <dt>Password</dt><dd>${u.must_change_password ? 'One-time password, not changed yet' : 'Set by the user'}</dd>
+        </dl>
+      </section>
+      ${self ? '<div class="callout">This is your own account. Change it from the account menu in your workspace.</div>' : `
+      <section>
+        <h3 class="section-title">Actions</h3>
+        <div class="actions-list">${actions.map(([k, t, d, danger]) => `
+          <button type="button" class="action ${danger ? 'danger' : ''}" data-act="${k}">
+            <span><span class="a-t">${t}</span><br><span class="a-d">${d}</span></span>${ICON.chevron}
+          </button>`).join('')}</div>
+        <div id="u-result"></div>
+      </section>
+      <p class="dim" style="font-size:12.5px;margin:0">Every action here is recorded in ${h(u.firm_name)}'s activity trail and in the Admin log.</p>`}`);
+    if (self) return;
+
+    const refresh = async (fresh, msg) => {
+      toast(msg);
+      if (onChange) await onChange();
+      openUser(fresh, onChange);
+    };
+    $('#u-role').addEventListener('change', async (e) => {
+      const role = e.target.value;
+      const ok = await confirmBox('Change role?', `${h(u.full_name)} becomes <b>${ROLE[role]}</b> in ${h(u.firm_name)}. They are signed out so the new rights apply at once.`, 'Change role');
+      if (!ok) { e.target.value = u.role; return; }
+      try {
+        await refresh(await api(`/platform/users/${u.id}`, { method: 'PATCH', json: { role } }), `Role changed to ${ROLE[role]}.`);
+      } catch (err) { toast(err.message, 'error'); e.target.value = u.role; }
+    });
+    const ASK = {
+      'reset-password': ['Reset password?', `${h(u.full_name)} gets a one-time password to choose a new one. Their current password stops working and they are signed out.`, 'Reset password'],
+      'sign-out': ['Sign out everywhere?', `Every session of ${h(u.full_name)} ends at once.`, 'Sign out'],
+      'reset-2fa': ['Turn off two-factor?', `Do this only after confirming you are talking to ${h(u.full_name)}. They can sign in with their password alone until they turn it on again.`, 'Turn off', true],
+      'unlink-sign-in': ['Remove Google / Microsoft sign-in?', `${h(u.full_name)} keeps their password.`, 'Remove'],
+      deactivate: ['Deactivate user?', `${h(u.full_name)} is signed out and cannot sign in. Their tasks and history stay in ${h(u.firm_name)}.`, 'Deactivate', true],
+    };
+    $$('[data-act]').forEach((b) => b.addEventListener('click', async () => {
+      const act = b.dataset.act;
+      if (ASK[act] && !(await confirmBox(...ASK[act]))) return;
+      b.disabled = true;
+      try {
+        if (act === 'reset-password') {
+          const r = await api(`/platform/users/${u.id}/reset-password`, { method: 'POST' });
+          if (onChange) await onChange();
+          const box = $('#u-result');
+          box.innerHTML = `<div class="callout ok" style="margin-top:12px">One-time password for ${h(u.email)}. Pass it on privately; it is not shown again.
+            <div class="secret"><code id="u-secret">${h(r.temporary_password)}</code>
+            <button type="button" class="btn btn-sm" id="u-copy">${ICON.copy}Copy</button></div></div>`;
+          $('#u-copy').addEventListener('click', async () => {
+            try { await navigator.clipboard.writeText(r.temporary_password); toast('Copied.'); } catch (_) { toast('Select the password and copy it.', 'error'); }
+          });
+          b.disabled = false;
+          return;
+        }
+        const fresh = act === 'deactivate' || act === 'reactivate'
+          ? await api(`/platform/users/${u.id}`, { method: 'PATCH', json: { is_active: act === 'reactivate' } })
+          : await api(`/platform/users/${u.id}/${act}`, { method: 'POST' });
+        await refresh(fresh, {
+          deactivate: 'User deactivated.', reactivate: 'User reactivated.', unlock: 'Sign-in unlocked.',
+          'sign-out': 'Signed out everywhere.', 'reset-2fa': 'Two-factor turned off.',
+          'unlink-sign-in': 'Google / Microsoft sign-in removed.',
+        }[act]);
+      } catch (err) { toast(err.message, 'error'); b.disabled = false; }
+    }));
+  }
+
+  // ------------------------------------------------------------------ users table
+  function usersTable(root, users, opts) {
+    // opts: { sort, page, perPage, selected:Set, selectable, onOpen, rerender, showFirm }
+    const sorted = sortBy(users, opts.sort.key, opts.sort.dir);
+    const pages = Math.max(1, Math.ceil(sorted.length / opts.perPage));
+    opts.page = Math.min(opts.page, pages);
+    const slice = sorted.slice((opts.page - 1) * opts.perPage, opts.page * opts.perPage);
+    const allOn = slice.length > 0 && slice.every((u) => opts.selected.has(u.id));
+    root.innerHTML = sorted.length ? `
+      <div class="table-wrap"><table class="data">
+        <thead><tr>
+          ${opts.selectable ? `<th class="check"><input type="checkbox" id="sel-all" aria-label="Select all on this page" ${allOn ? 'checked' : ''}></th>` : ''}
+          ${th('Name', 'full_name', opts.sort)}
+          ${opts.showFirm ? th('Firm', 'firm_name', opts.sort) : ''}
+          ${th('Role', 'role', opts.sort)}
+          <th>Sign-in</th>
+          ${th('Last sign-in', 'last_login_at', opts.sort)}
+          ${th('Joined', 'created_at', opts.sort)}
+          <th>Status</th>
+        </tr></thead>
+        <tbody>${slice.map((u) => `
+          <tr class="click ${opts.selected.has(u.id) ? 'sel' : ''}" data-id="${u.id}">
+            ${opts.selectable ? `<td class="check"><input type="checkbox" data-sel="${u.id}" aria-label="Select ${h(u.full_name)}" ${opts.selected.has(u.id) ? 'checked' : ''}></td>` : ''}
+            <td><div class="who">${avatar(u.full_name)}<div><div class="nm">${h(u.full_name)}</div><div class="em">${h(u.email)}</div></div></div></td>
+            ${opts.showFirm ? `<td><a class="link" href="#/firms/${u.firm_id}" data-stop>${h(u.firm_name)}</a></td>` : ''}
+            <td>${h(ROLE[u.role] || u.role)}</td>
+            <td>${signInTags(u)}</td>
+            <td class="num" title="${h(u.last_login_at || '')}">${u.last_login_at ? when(u.last_login_at) : '<span class="dim">Never</span>'}</td>
+            <td class="num">${date(u.created_at)}</td>
+            <td>${userStatus(u).html}</td>
+          </tr>`).join('')}</tbody>
+      </table></div>
+      <div class="table-foot">
+        <span>${num(sorted.length)} user${sorted.length === 1 ? '' : 's'}${pages > 1 ? `, page ${opts.page} of ${pages}` : ''}</span>
+        ${pages > 1 ? `<div class="pager"><button type="button" class="btn btn-sm" data-page="-1" ${opts.page <= 1 ? 'disabled' : ''}>Previous</button><button type="button" class="btn btn-sm" data-page="1" ${opts.page >= pages ? 'disabled' : ''}>Next</button></div>` : ''}
+      </div>` : '<div class="empty"><div class="t">No users match</div>Try another search or filter.</div>';
+    bindSort(root, opts.sort, opts.rerender);
+    $$('[data-page]', root).forEach((b) => b.addEventListener('click', () => { opts.page += Number(b.dataset.page); opts.rerender(); }));
+    $$('tbody tr', root).forEach((tr) => tr.addEventListener('click', (e) => {
+      if (e.target.closest('[data-stop], input')) return;
+      opts.onOpen(users.find((u) => u.id === Number(tr.dataset.id)));
+    }));
+    if (opts.selectable) {
+      $$('[data-sel]', root).forEach((c) => c.addEventListener('change', () => {
+        const id = Number(c.dataset.sel);
+        if (c.checked) opts.selected.add(id); else opts.selected.delete(id);
+        opts.rerender();
+      }));
+      const all = $('#sel-all', root);
+      if (all) all.addEventListener('change', () => {
+        slice.forEach((u) => (all.checked ? opts.selected.add(u.id) : opts.selected.delete(u.id)));
+        opts.rerender();
+      });
+    }
+  }
+
+  // ------------------------------------------------------------------ pages
+  async function pageOverview() {
+    setNav('overview');
+    setCrumbs([{ label: 'Overview' }]);
+    skeleton();
+    const [ov, audit] = await Promise.all([api('/platform/overview'), api('/platform/audit?limit=8')]);
+    const k = ov.kpis;
+    const delta = (now, prev) => {
+      if (!prev && !now) return '<span class="dim">no change</span>';
+      if (!prev) return `<span class="delta up">+${num(now)}</span> <span>vs previous 30 days</span>`;
+      const pct = Math.round(((now - prev) / prev) * 100);
+      return `<span class="delta ${pct >= 0 ? 'up' : 'down'}">${pct >= 0 ? '+' : ''}${pct}%</span> <span>vs previous 30 days</span>`;
+    };
+    const share = (a, b) => (b ? `${Math.round((a / b) * 100)}% of users` : '');
+    content().innerHTML = `
+      <div class="page-head">
+        <div><h1>Overview</h1><p>How your customers are using GST Copilot. Counts only: firms' client data never appears in this console.</p></div>
+        <div class="page-actions"><button type="button" class="btn" id="ov-refresh">${ICON.refresh}Refresh</button></div>
+      </div>
+      <div class="grid kpis">
+        <a class="card kpi" href="#/firms"><div class="kpi-label">Firms</div><div class="kpi-value">${num(k.active_firms)}</div><div class="kpi-foot">${num(k.firms - k.active_firms)} deactivated</div></a>
+        <div class="card kpi"><div class="kpi-label">New firms, 30 days</div><div class="kpi-value">${num(k.new_firms_30d)}</div><div class="kpi-foot">${delta(k.new_firms_30d, k.new_firms_prev_30d)}</div></div>
+        <a class="card kpi" href="#/users"><div class="kpi-label">Users</div><div class="kpi-value">${num(k.users)}</div><div class="kpi-foot">${delta(k.new_users_30d, k.new_users_prev_30d).replace('vs previous 30 days', 'new vs previous 30 days')}</div></a>
+        <div class="card kpi"><div class="kpi-label">Active users, 7 days</div><div class="kpi-value">${num(k.active_7d)}</div><div class="kpi-foot">${share(k.active_7d, k.users)}; ${num(k.active_30d)} in 30 days</div></div>
+        <div class="card kpi"><div class="kpi-label">Two-factor sign-in</div><div class="kpi-value">${k.users ? Math.round((k.with_2fa / k.users) * 100) : 0}%</div><div class="kpi-foot">${num(k.with_2fa)} of ${num(k.users)} users</div></div>
+        <div class="card kpi"><div class="kpi-label">Clients managed</div><div class="kpi-value">${num(k.clients)}</div><div class="kpi-foot">${num(k.filings_30d)} filings prepared in 30 days</div></div>
+      </div>
+      <div class="grid two">
+        <section class="card">
+          <div class="card-head"><div><h2>Growth</h2><div class="sub">Last 12 weeks</div></div>
+            <div class="legend"><span><i style="background:var(--chart-1)"></i>New firms</span><span><i style="background:var(--chart-2)"></i>New users</span><span><i style="background:var(--chart-3);height:3px;border-radius:2px;vertical-align:3px"></i>Weekly active users</span></div></div>
+          <div class="card-body"><div id="chart"></div></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><div><h2>Needs attention</h2><div class="sub">Support and account health</div></div></div>
+          <div class="card-body">${ov.attention.length ? `<ul class="attention">${ov.attention.map((a) => `
+            <li><span class="sev ${a.severity}"></span><div><div class="t">${h(a.title)}</div>
+              <div class="items">${a.items.map(h).join(' · ')}${a.count > a.items.length ? ` and ${a.count - a.items.length} more` : ''}</div>
+              <div style="margin-top:6px">${({ locked: '<a class="link" href="#/users?status=locked">Review locked users</a>', never: '<a class="link" href="#/users?status=never">Review invited users</a>', owner_2fa: '<a class="link" href="#/users?status=no2fa">Review users without two-factor</a>', seats: '<a class="link" href="#/firms?sort=seats">Review seat use</a>', quiet: '<a class="link" href="#/firms?sort=quiet">Review quiet firms</a>' })[a.kind] || ''}</div>
+            </div></li>`).join('')}</ul>` : `<div class="all-clear">${ICON.check}Nothing needs attention right now.</div>`}</div>
+        </section>
+      </div>
+      <section class="card" style="margin-top:16px">
+        <div class="card-head"><div><h2>Recent admin actions</h2></div><a class="link" href="#/log">View all</a></div>
+        <div class="card-body">${audit.length ? `<ul class="timeline">${audit.map((e) => `
+          <li><span class="dot platform"></span><div>${h(e.summary)}<div class="dim" style="font-size:12.5px">${h(e.firm_name)}</div></div><span class="when">${when(e.at)}</span></li>`).join('')}</ul>`
+          : '<div class="dim">No admin actions yet.</div>'}</div>
+      </section>`;
+    $('#ov-refresh').addEventListener('click', () => route());
+    const draw = () => drawChart($('#chart'), ov.growth);
+    draw();
+    window.onresize = () => { clearTimeout(window.__chartT); window.__chartT = setTimeout(draw, 150); };
+  }
+
+  function drawChart(el, data) {
+    if (!el) return;
+    const W = Math.max(320, el.clientWidth || 600);
+    const H = 240;
+    const pad = { l: 34, r: 10, t: 12, b: 28 };
+    const iw = W - pad.l - pad.r;
+    const ih = H - pad.t - pad.b;
+    const max = Math.max(4, ...data.map((d) => Math.max(d.new_firms, d.new_users, d.active_users)));
+    const step = Math.ceil(max / 4);
+    const top = step * 4;
+    const y = (v) => pad.t + ih - (v / top) * ih;
+    const gw = iw / data.length;
+    const bw = Math.max(4, Math.min(14, gw / 3.2));
+    let svg = '';
+    for (let i = 0; i <= 4; i++) {
+      const v = step * i;
+      svg += `<line class="grid-line" x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${pad.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+    }
+    const pts = [];
+    data.forEach((d, i) => {
+      const cx = pad.l + gw * i + gw / 2;
+      svg += `<rect class="bar-a" x="${cx - bw - 1}" y="${y(d.new_firms)}" width="${bw}" height="${Math.max(0, ih + pad.t - y(d.new_firms))}" rx="2"><title>Week of ${date(d.week)}: ${d.new_firms} new firms</title></rect>`;
+      svg += `<rect class="bar-b" x="${cx + 1}" y="${y(d.new_users)}" width="${bw}" height="${Math.max(0, ih + pad.t - y(d.new_users))}" rx="2"><title>Week of ${date(d.week)}: ${d.new_users} new users</title></rect>`;
+      pts.push([cx, y(d.active_users), d]);
+      if (i % 2 === 0 || data.length <= 8) {
+        const dt = new Date(`${d.week}T00:00:00`);
+        svg += `<text x="${cx}" y="${H - 8}" text-anchor="middle">${dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</text>`;
+      }
+    });
+    svg += `<polyline class="line" points="${pts.map((p) => `${p[0]},${p[1]}`).join(' ')}"/>`;
+    pts.forEach(([cx, cy, d]) => { svg += `<circle class="dot" cx="${cx}" cy="${cy}" r="3.2"><title>Week of ${date(d.week)}: ${d.active_users} active users</title></circle>`; });
+    el.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="New firms, new users and weekly active users over the last 12 weeks">${svg}</svg>`;
+  }
+
+  // ---- Firms
+  const firmsUi = { q: '', status: 'all', sort: { key: 'name', dir: 'asc' } };
+  async function pageFirms(params) {
+    setNav('firms');
+    setCrumbs([{ label: 'Firms' }]);
+    if (params.get('sort') === 'seats') firmsUi.sort = { key: 'seat_use', dir: 'desc' };
+    if (params.get('sort') === 'quiet') firmsUi.sort = { key: 'last_activity_at', dir: 'asc' };
+    content().innerHTML = `
+      <div class="page-head">
+        <div><h1>Firms</h1><p>Every firm on this deployment. Open a firm to see its people, usage and settings.</p></div>
+        <div class="page-actions"><button type="button" class="btn" id="f-export">${ICON.download}Export CSV</button></div>
+      </div>
+      <section class="card">
+        <div class="toolbar">
+          <input type="search" class="field search-field" id="f-q" placeholder="Search firms" value="${h(firmsUi.q)}" aria-label="Search firms">
+          <div class="chips" id="f-chips"></div>
+        </div>
+        <div id="f-table"><div class="skel" style="height:200px;margin:16px"></div></div>
+      </section>`;
+    state.firms = (await api('/platform/firms')).map((f) => ({
+      ...f, seat_use: f.seat_limit ? f.members / f.seat_limit : 0,
+    }));
+    const render = () => {
+      const q = firmsUi.q.toLowerCase();
+      const base = state.firms.filter((f) => !q || f.name.toLowerCase().includes(q) || f.slug.includes(q));
+      const counts = { all: base.length, active: base.filter((f) => f.is_active).length, off: base.filter((f) => !f.is_active).length };
+      $('#f-chips').innerHTML = [['all', 'All'], ['active', 'Active'], ['off', 'Deactivated']].map(([k, l]) =>
+        `<button type="button" class="chip ${firmsUi.status === k ? 'on' : ''}" data-chip="${k}">${l} <span class="n">${counts[k]}</span></button>`).join('');
+      $$('[data-chip]').forEach((b) => b.addEventListener('click', () => { firmsUi.status = b.dataset.chip; render(); }));
+      const list = sortBy(base.filter((f) => firmsUi.status === 'all' || (firmsUi.status === 'active' ? f.is_active : !f.is_active)), firmsUi.sort.key, firmsUi.sort.dir);
+      state.firmsView = list;
+      const root = $('#f-table');
+      root.innerHTML = list.length ? `<div class="table-wrap"><table class="data">
+        <thead><tr>${th('Firm', 'name', firmsUi.sort)}${th('Plan', 'plan', firmsUi.sort)}${th('Seats', 'seat_use', firmsUi.sort)}${th('Users', 'members', firmsUi.sort, 'r')}${th('Clients', 'clients', firmsUi.sort, 'r')}${th('Open tasks', 'open_tasks', firmsUi.sort, 'r')}${th('Last active', 'last_activity_at', firmsUi.sort)}${th('Created', 'created_at', firmsUi.sort)}<th>Status</th></tr></thead>
+        <tbody>${list.map((f) => {
+          const pct = f.seat_limit ? Math.min(100, Math.round((f.members / f.seat_limit) * 100)) : 0;
+          return `<tr class="click" data-id="${f.id}">
+            <td><div class="who">${avatar(f.name, 'sq')}<div><div class="nm">${h(f.name)}</div><div class="em">${h(f.slug)}</div></div></div></td>
+            <td><span class="pill plain">${h(f.plan)}</span></td>
+            <td>${f.seat_limit ? `<div class="meter"><div class="meter-bar"><span class="${pct >= 100 ? 'bad' : pct >= 90 ? 'warn' : ''}" style="width:${pct}%"></span></div><span class="num dim">${f.members}/${f.seat_limit}</span></div>` : '<span class="dim">Unlimited</span>'}</td>
+            <td class="r num">${num(f.members)}</td><td class="r num">${num(f.clients)}</td><td class="r num">${num(f.open_tasks)}</td>
+            <td class="num">${f.last_activity_at ? when(f.last_activity_at) : '<span class="dim">Never</span>'}</td>
+            <td class="num">${date(f.created_at)}</td>
+            <td>${f.is_active ? '<span class="pill ok">Active</span>' : '<span class="pill">Deactivated</span>'}</td>
+          </tr>`;
+        }).join('')}</tbody></table></div>
+        <div class="table-foot"><span>${num(list.length)} firm${list.length === 1 ? '' : 's'}</span></div>`
+        : '<div class="empty"><div class="t">No firms match</div>Try another search.</div>';
+      bindSort(root, firmsUi.sort, render);
+      $$('tbody tr', root).forEach((tr) => tr.addEventListener('click', () => { location.hash = `#/firms/${tr.dataset.id}`; }));
+    };
+    render();
+    let t;
+    $('#f-q').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { firmsUi.q = e.target.value.trim(); render(); }, 150); });
+    $('#f-export').addEventListener('click', () => downloadCsv(`firms-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['Firm', 'Slug', 'Plan', 'Seat limit', 'Users', 'Clients', 'Open tasks', 'Last active', 'Created', 'Status'],
+      (state.firmsView || []).map((f) => [f.name, f.slug, f.plan, f.seat_limit || 'Unlimited', f.members, f.clients, f.open_tasks, f.last_activity_at || '', f.created_at || '', f.is_active ? 'Active' : 'Deactivated'])));
+  }
+
+  // ---- Firm detail
+  async function pageFirm(id, tab) {
+    setNav('firms');
+    skeleton();
+    const d = await api(`/platform/firms/${id}`);
+    const f = d.firm;
+    setCrumbs([{ label: 'Firms', href: '#/firms' }, { label: f.name }]);
+    tab = tab || 'overview';
+    const pct = f.seat_limit ? Math.min(100, Math.round((f.members / f.seat_limit) * 100)) : 0;
+    content().innerHTML = `
+      <div class="hero">
+        ${avatar(f.name, 'lg')}
+        <div><h1>${h(f.name)}</h1>
+          <div class="meta">${f.is_active ? '<span class="pill ok">Active</span>' : '<span class="pill">Deactivated</span>'}
+            <span class="pill plain">${h(f.plan)} plan</span><span>Customer since ${date(f.created_at)}</span>
+            ${f.last_activity_at ? `<span>Last active ${when(f.last_activity_at)}</span>` : ''}</div></div>
+        <div class="page-actions">
+          <a class="btn" href="#/users?firm=${f.id}&firm_name=${encodeURIComponent(f.name)}">View users</a>
+          <button type="button" class="btn ${f.is_active ? 'btn-danger' : 'btn-primary'}" id="fd-toggle">${f.is_active ? 'Deactivate firm' : 'Reactivate firm'}</button>
+        </div>
+      </div>
+      <div class="tabs" role="tablist">${[['overview', 'Overview'], ['members', `Members (${f.members})`], ['activity', 'Activity'], ['settings', 'Plan and seats']].map(([k, l]) =>
+        `<button type="button" role="tab" class="tab ${tab === k ? 'on' : ''}" aria-selected="${tab === k}" data-tab="${k}">${l}</button>`).join('')}</div>
+      <div id="fd-tab"></div>`;
+    $$('[data-tab]').forEach((b) => b.addEventListener('click', () => { location.hash = `#/firms/${f.id}/${b.dataset.tab}`; }));
+    $('#fd-toggle').addEventListener('click', async () => {
+      const off = f.is_active;
+      const ok = await confirmBox(off ? `Deactivate ${f.name}?` : `Reactivate ${f.name}?`,
+        off ? `All ${f.members} users are signed out and cannot sign in until you reactivate the firm. Nothing is deleted.` : 'Its users can sign in again.',
+        off ? 'Deactivate firm' : 'Reactivate firm', off);
+      if (!ok) return;
+      try { await api(`/platform/firms/${f.id}`, { method: 'PATCH', json: { is_active: !off } }); toast(off ? 'Firm deactivated.' : 'Firm reactivated.'); route(); } catch (err) { toast(err.message, 'error'); }
+    });
+    const body = $('#fd-tab');
+    if (tab === 'overview') {
+      const u = d.usage_30d;
+      body.innerHTML = `
+        <div class="grid two">
+          <section class="card"><div class="card-head"><h2>Usage, last 30 days</h2></div><div class="card-body">
+            <div class="stat-grid">
+              <div class="stat"><div class="l">Sign-ins</div><div class="v">${num(u.sign_ins)}</div></div>
+              <div class="stat"><div class="l">Filings prepared</div><div class="v">${num(u.filings_prepared)}</div></div>
+              <div class="stat"><div class="l">Tasks completed</div><div class="v">${num(u.tasks_done)}</div></div>
+              <div class="stat"><div class="l">Notices added</div><div class="v">${num(u.notices)}</div></div>
+              <div class="stat"><div class="l">Research questions</div><div class="v">${num(u.research_questions)}</div></div>
+              <div class="stat"><div class="l">Reconciliations</div><div class="v">${num(u.reconciliations)}</div></div>
+            </div></div></section>
+          <section class="card"><div class="card-head"><h2>Account</h2></div><div class="card-body">
+            <dl class="props">
+              <dt>Owners</dt><dd>${d.owners.length ? d.owners.map((o) => `${h(o.name)} <span class="dim">${h(o.email)}</span>`).join('<br>') : '<span class="dim">None active</span>'}</dd>
+              <dt>Firm GSTIN</dt><dd>${d.gstin ? h(d.gstin) : '<span class="dim">Not given</span>'}</dd>
+              <dt>Seats</dt><dd>${f.seat_limit ? `<div class="meter"><div class="meter-bar"><span class="${pct >= 100 ? 'bad' : pct >= 90 ? 'warn' : ''}" style="width:${pct}%"></span></div><span class="num">${f.members} of ${f.seat_limit}</span></div>` : `${f.members} used, no limit`}</dd>
+              <dt>Clients</dt><dd class="num">${num(f.clients)}</dd>
+              <dt>Open tasks</dt><dd class="num">${num(f.open_tasks)}</dd>
+              <dt>Workspace ID</dt><dd class="dim">${h(f.slug)}</dd>
+            </dl></div></section>
+        </div>`;
+    } else if (tab === 'members') {
+      body.innerHTML = '<section class="card" id="fd-members"><div class="skel" style="height:160px;margin:16px"></div></section>';
+      const ui = { sort: { key: 'full_name', dir: 'asc' }, page: 1, perPage: 50, selected: new Set() };
+      const reload = async () => { ui.users = await loadUsers({ firm_id: f.id }); };
+      await reload();
+      const draw = () => usersTable($('#fd-members'), ui.users, {
+        ...ui, set page(v) { ui.page = v; }, get page() { return ui.page; },
+        selectable: false, showFirm: false, rerender: draw,
+        onOpen: (u) => openUser(u, async () => { await reload(); draw(); }),
+      });
+      draw();
+    } else if (tab === 'activity') {
+      body.innerHTML = `<section class="card"><div class="card-head"><div><h2>People and settings activity</h2><div class="sub">Sign-ins, members, settings and admin changes. Client work is not shown.</div></div></div>
+        <div class="card-body">${d.activity.length ? `<ul class="timeline">${d.activity.map((e) => `
+          <li><span class="dot ${e.kind.startsWith('platform') ? 'platform' : 'user'}"></span><div>${h(e.summary)}</div><span class="when" title="${h(e.at)}">${when(e.at)}</span></li>`).join('')}</ul>` : '<div class="dim">No activity yet.</div>'}</div></section>`;
+    } else {
+      body.innerHTML = `<section class="card" style="max-width:640px"><div class="card-head"><h2>Plan and seats</h2></div>
+        <div class="card-body"><form id="fd-form" style="display:grid;gap:14px">
+          <label><div class="kpi-label" style="margin-bottom:6px">Plan</div><input class="field" id="fd-plan" value="${h(f.plan)}" maxlength="30" required style="width:100%"></label>
+          <label><div class="kpi-label" style="margin-bottom:6px">Seat limit (0 = unlimited)</div><input class="field num" type="number" min="0" max="100000" id="fd-seats" value="${f.seat_limit}" required style="width:160px"></label>
+          <div class="dim" style="font-size:12.5px">The firm uses ${f.members} seat${f.members === 1 ? '' : 's'}. A lower limit stops new members being added; nobody is removed.</div>
+          <div><button type="submit" class="btn btn-primary">Save changes</button></div>
+        </form></div></section>`;
+      $('#fd-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api(`/platform/firms/${f.id}`, { method: 'PATCH', json: { plan: $('#fd-plan').value.trim(), seat_limit: Number($('#fd-seats').value) } });
+          toast('Saved.');
+          route();
+        } catch (err) { toast(err.message, 'error'); }
+      });
+    }
+  }
+
+  // ---- Users
+  const usersUi = { q: '', status: 'all', firm: null, sort: { key: 'created_at', dir: 'desc' }, page: 1, perPage: 50, selected: new Set() };
+  const USER_FILTERS = [
+    ['all', 'All', () => true],
+    ['active', 'Active', (u) => userStatus(u).key === 'active'],
+    ['never', 'Invited, not signed in', (u) => u.is_active && !u.last_login_at],
+    ['locked', 'Locked out', (u) => u.is_active && u.locked],
+    ['no2fa', 'No two-factor', (u) => u.is_active && !u.totp_enabled],
+    ['deactivated', 'Deactivated', (u) => !u.is_active],
+  ];
+  async function pageUsers(params) {
+    setNav('users');
+    setCrumbs([{ label: 'Users' }]);
+    if (params.has('q')) usersUi.q = params.get('q');
+    if (params.has('status')) usersUi.status = params.get('status');
+    if (params.has('firm')) usersUi.firm = { id: Number(params.get('firm')), name: params.get('firm_name') || 'Firm' };
+    usersUi.selected.clear();
+    content().innerHTML = `
+      <div class="page-head">
+        <div><h1>Users</h1><p>Everyone in every firm. Open a user to reset their password, unlock them, sign them out or change their access.</p></div>
+        <div class="page-actions"><button type="button" class="btn" id="u-export">${ICON.download}Export CSV</button></div>
+      </div>
+      <section class="card">
+        <div class="toolbar">
+          <input type="search" class="field search-field" id="u-q" placeholder="Search name, email or firm" value="${h(usersUi.q)}" aria-label="Search users">
+          <span id="u-firm"></span>
+          <div class="chips" id="u-chips"></div>
+        </div>
+        <div id="u-bulk"></div>
+        <div id="u-table"><div class="skel" style="height:240px;margin:16px"></div></div>
+      </section>`;
+    const reload = async () => {
+      state.users = await loadUsers(usersUi.firm ? { firm_id: usersUi.firm.id } : {});
+    };
+    const render = () => {
+      const q = usersUi.q.toLowerCase();
+      const base = state.users.filter((u) => !q || u.full_name.toLowerCase().includes(q) || u.email.includes(q) || u.firm_name.toLowerCase().includes(q));
+      $('#u-chips').innerHTML = USER_FILTERS.map(([k, l, fn]) =>
+        `<button type="button" class="chip ${usersUi.status === k ? 'on' : ''}" data-chip="${k}">${l} <span class="n">${base.filter(fn).length}</span></button>`).join('');
+      $$('#u-chips [data-chip]').forEach((b) => b.addEventListener('click', () => { usersUi.status = b.dataset.chip; usersUi.page = 1; render(); }));
+      $('#u-firm').innerHTML = usersUi.firm ? `<span class="filter-tag">Firm: ${h(usersUi.firm.name)}<button type="button" id="u-firm-x" aria-label="Show all firms">${ICON.x}</button></span>` : '';
+      if (usersUi.firm) $('#u-firm-x').addEventListener('click', async () => { usersUi.firm = null; history.replaceState(null, '', '#/users'); await reload(); render(); });
+      const fn = (USER_FILTERS.find((x) => x[0] === usersUi.status) || USER_FILTERS[0])[2];
+      const list = base.filter(fn);
+      state.usersView = list;
+      [...usersUi.selected].forEach((id) => { if (!list.some((u) => u.id === id)) usersUi.selected.delete(id); });
+      const n = usersUi.selected.size;
+      $('#u-bulk').innerHTML = n ? `<div class="bulk"><span>${n} selected</span>
+        <button type="button" class="btn btn-sm" data-bulk="sign-out">Sign out</button>
+        <button type="button" class="btn btn-sm" data-bulk="reactivate">Reactivate</button>
+        <button type="button" class="btn btn-sm btn-danger" data-bulk="deactivate">Deactivate</button>
+        <span class="spacer" style="flex:1"></span><button type="button" class="btn btn-sm btn-ghost" id="u-clear">Clear selection</button></div>` : '';
+      if (n) {
+        $('#u-clear').addEventListener('click', () => { usersUi.selected.clear(); render(); });
+        $$('[data-bulk]').forEach((b) => b.addEventListener('click', () => bulk(b.dataset.bulk)));
+      }
+      usersTable($('#u-table'), list, {
+        sort: usersUi.sort, selected: usersUi.selected, perPage: usersUi.perPage,
+        get page() { return usersUi.page; }, set page(v) { usersUi.page = v; },
+        selectable: true, showFirm: true, rerender: render,
+        onOpen: (u) => openUser(u, async () => { await reload(); render(); }),
+      });
+    };
+    const bulk = async (act) => {
+      const ids = [...usersUi.selected].filter((id) => !state.me || id !== state.me.user.id);
+      const label = { 'sign-out': 'Sign out', deactivate: 'Deactivate', reactivate: 'Reactivate' }[act];
+      const ok = await confirmBox(`${label} ${ids.length} user${ids.length === 1 ? '' : 's'}?`,
+        act === 'deactivate' ? 'They are signed out and cannot sign in. A firm\'s only owner is skipped.' : 'Each change is recorded in the firm\'s activity trail.',
+        label, act === 'deactivate');
+      if (!ok) return;
+      let done = 0;
+      const failed = [];
+      for (const id of ids) {
+        try {
+          if (act === 'sign-out') await api(`/platform/users/${id}/sign-out`, { method: 'POST' });
+          else await api(`/platform/users/${id}`, { method: 'PATCH', json: { is_active: act === 'reactivate' } });
+          done += 1;
+        } catch (err) {
+          const u = state.users.find((x) => x.id === id);
+          failed.push(`${u ? u.full_name : id}: ${err.message}`);
+        }
+      }
+      usersUi.selected.clear();
+      await reload();
+      render();
+      toast(`${label}: ${done} done${failed.length ? `, ${failed.length} skipped` : ''}.`, failed.length ? 'error' : undefined);
+      if (failed.length) confirmBox('Some users were skipped', `<ul style="margin:0;padding-left:18px">${failed.map((x) => `<li>${h(x)}</li>`).join('')}</ul>`, 'OK');
+    };
+    await reload();
+    render();
+    let t;
+    $('#u-q').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { usersUi.q = e.target.value.trim(); usersUi.page = 1; render(); }, 150); });
+    $('#u-export').addEventListener('click', () => downloadCsv(`users-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['Name', 'Email', 'Firm', 'Role', 'Status', 'Two-factor', 'Google / Microsoft', 'Last sign-in', 'Joined'],
+      (state.usersView || []).map((u) => [u.full_name, u.email, u.firm_name, ROLE[u.role], userStatus(u).key, u.totp_enabled ? 'Yes' : 'No', u.sign_in_with.join(' '), u.last_login_at || '', u.created_at || ''])));
+  }
+
+  // ---- Admin log
+  async function pageLog() {
+    setNav('log');
+    setCrumbs([{ label: 'Admin log' }]);
+    content().innerHTML = `
+      <div class="page-head">
+        <div><h1>Admin log</h1><p>Every change made from this console. Each entry also appears in the affected firm's own activity trail.</p></div>
+        <div class="page-actions"><button type="button" class="btn" id="l-export">${ICON.download}Export CSV</button></div>
+      </div>
+      <section class="card" id="l-card"><div class="skel" style="height:200px;margin:16px"></div></section>`;
+    const events = await api('/platform/audit?limit=500');
+    $('#l-card').innerHTML = events.length ? `<div class="table-wrap"><table class="data">
+      <thead><tr><th style="width:180px">When</th><th style="width:240px">Firm</th><th>Change</th></tr></thead>
+      <tbody>${events.map((e) => `<tr><td class="num" title="${h(e.at)}">${when(e.at)}<div class="dim" style="font-size:12px">${date(e.at)}</div></td>
+        <td><a class="link" href="#/firms/${e.firm_id}">${h(e.firm_name)}</a></td><td>${h(e.summary)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="table-foot"><span>${num(events.length)} entr${events.length === 1 ? 'y' : 'ies'}</span></div>`
+      : '<div class="empty"><div class="t">No admin actions yet</div>Changes you make to firms and users appear here.</div>';
+    $('#l-export').addEventListener('click', () => downloadCsv(`admin-log-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['When', 'Firm', 'Change'], events.map((e) => [e.at, e.firm_name, e.summary])));
+  }
+
+  // ------------------------------------------------------------------ router
+  async function route() {
+    closePanel();
+    const raw = location.hash.replace(/^#\/?/, '') || 'overview';
+    const [path, query] = raw.split('?');
+    const parts = path.split('/').filter(Boolean);
+    const params = new URLSearchParams(query || '');
+    try {
+      if (parts[0] === 'firms' && parts[1]) await pageFirm(Number(parts[1]), parts[2]);
+      else if (parts[0] === 'firms') await pageFirms(params);
+      else if (parts[0] === 'users') await pageUsers(params);
+      else if (parts[0] === 'log') await pageLog();
+      else await pageOverview();
+      document.body.dataset.ready = '1';
+    } catch (err) {
+      if (err.status === 401 || err.status === 404) return gate(err.status === 401);
+      content().innerHTML = `<div class="empty"><div class="t">Could not load this page</div>${h(err.message)}</div>`;
+    }
+  }
+
+  function gate(signedOut) {
+    $('#console').hidden = true;
+    $('#gate').hidden = false;
+    if (signedOut) {
+      $('#gate-msg').textContent = 'Sign in first, with the account named as a platform admin.';
+      $('#gate .btn').setAttribute('href', '/ui/#login');
+      $('#gate .btn').textContent = 'Sign in';
+    } else {
+      $('#gate-msg').textContent = 'This console is for the people who run this GST Copilot deployment. On a live server, platform admins also need two-factor sign-in turned on.';
+    }
+  }
+
+  async function boot() {
+    try {
+      state.me = await api('/auth/me');
+    } catch (err) {
+      return gate(true);
+    }
+    if (!state.me.platform_admin) return gate(false);
+    $('#console').hidden = false;
+    $('#me').innerHTML = `${avatar(state.me.user.full_name)}<span class="name">${h(state.me.user.full_name)}</span>`;
+    $('#panel-close').addEventListener('click', closePanel);
+    $('#scrim').addEventListener('click', closePanel);
+    $('#menu-btn').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
+    $('#theme-btn').addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('gst_theme', next);
+    });
+    $('#global-search').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      const q = e.target.value.trim();
+      usersUi.q = q;
+      usersUi.status = 'all';
+      location.hash = `#/users?q=${encodeURIComponent(q)}`;
+      if (location.hash === `#/users?q=${encodeURIComponent(q)}`) route();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !$('#panel').hidden) closePanel();
+      if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+        e.preventDefault();
+        $('#global-search').focus();
+      }
+    });
+    window.addEventListener('hashchange', route);
+    await route();
+  }
+
+  boot();
+})();

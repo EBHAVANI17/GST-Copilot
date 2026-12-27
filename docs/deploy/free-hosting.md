@@ -48,8 +48,10 @@ Render URL.
    3. Then set `ALLOW_SIGNUP=false` in Render (Environment), so strangers cannot
       create firms on your instance.
 4. **Optional settings** (Render, then Environment):
-   - `PLATFORM_ADMIN_EMAILS=you@example.com`: shows the Platform tab, your super-admin
-     console. You must turn on 2FA (account menu, Two-factor sign-in) before it appears.
+   - `PLATFORM_ADMIN_EMAILS=you@example.com`: opens the admin console for you, at
+     `/ui/admin.html` or from the Platform tab. You must turn on 2FA (account menu,
+     Two-factor sign-in) before it appears.
+     - **Overview:** growth, active users and a "needs attention" list.
      - **Firms:** every firm, its plan, seats and activity.
      - **Users:** every user of every firm, with search and filters. Manage a user to
        reset their password, unlock them, sign them out, turn off two-factor or

@@ -454,39 +454,11 @@
           <div class="card-intro">
             <div>
               <h2 class="card-title">Platform</h2>
-              <p class="card-desc">Super admin: every firm and every user on this deployment. Firms' client data is not shown here. Each change you make appears in that firm's own activity trail.</p>
+              <p class="card-desc">You run this deployment. Manage every firm and every user in the admin console: support actions, plans and seats, usage and the admin log. Firms' client data is never shown there.</p>
             </div>
+            <a class="btn btn-primary" id="open-admin" href="/ui/admin.html">Open admin console</a>
           </div>
           <div class="ws-stat-grid" id="platform-stats"></div>
-          <div class="auth-switch platform-switch" role="tablist" aria-label="Platform views">
-            <button type="button" class="auth-switch-btn active" data-pview="firms" id="pview-firms">Firms</button>
-            <button type="button" class="auth-switch-btn" data-pview="users" id="pview-users">Users</button>
-            <button type="button" class="auth-switch-btn" data-pview="audit" id="pview-audit">Admin log</button>
-          </div>
-          <div id="pv-firms">
-            <div class="table-filters">
-              <input type="search" id="platform-search" class="search-input" placeholder="Search firms">
-            </div>
-            <div class="table-wrapper"><table class="data-table" id="platform-table"></table></div>
-          </div>
-          <div id="pv-users" class="hidden">
-            <div class="table-filters">
-              <input type="search" id="pu-search" class="search-input" placeholder="Search name, email or firm">
-              <select id="pu-status" class="select-input" aria-label="Show">
-                <option value="all">All users</option>
-                <option value="active">Active</option>
-                <option value="deactivated">Deactivated</option>
-                <option value="locked">Locked out</option>
-                <option value="never_signed_in">Never signed in</option>
-                <option value="no_2fa">Without two-factor</option>
-              </select>
-              <span id="pu-firm" class="badge badge-gray hidden"></span>
-            </div>
-            <div class="table-wrapper"><table class="data-table" id="pu-table"></table></div>
-          </div>
-          <div id="pv-audit" class="hidden">
-            <div id="pa-feed" class="ws-feed"></div>
-          </div>
         </div>
       </section>
 
