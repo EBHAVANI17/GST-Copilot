@@ -351,6 +351,9 @@ def test_sign_in_with_google_button_and_errors(page: Any, server: str) -> None:
     )
     # Coming back with a refusal explains it on the sign-in screen.
     page.goto("about:blank")  # a hash-only change would not reload the page
+    # The fixture already opened /ui/: a hash-only change would not reload the page,
+    # and the hash is read at start-up, as after a real sign-in redirect. Load it fresh.
+    page.goto("about:blank")
     page.goto(f"{server}/ui/#sso-error=no-account")
     page.wait_for_selector("#auth-error:not(.hidden)")
     assert "Ask your firm's admin to add you" in page.inner_text("#auth-error")
