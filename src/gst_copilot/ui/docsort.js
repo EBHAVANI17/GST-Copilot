@@ -65,7 +65,7 @@
       if (!r.ok) throw new Error(data.detail || `Sorting failed (${r.status}).`);
       render(files, data.results);
       const unsure = data.results.filter((x) => x.key === 'unsure').length;
-      setStatus(unsure ? `Done. ${unsure} need a look by eye.` : 'Done.', 'done');
+      setStatus(unsure ? `Done. ${unsure} ${unsure === 1 ? 'needs' : 'need'} a look by eye.` : 'Done.', 'done');
     } catch (err) {
       setStatus(err.message, 'error');
     }

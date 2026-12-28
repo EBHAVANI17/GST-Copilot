@@ -36,6 +36,13 @@ labelled boxes to train and adds little over the PDF extraction already in place
 - Browser test: three photos uploaded in one request; cards with type, confidence and
   an "Unsure" card.
 
+- Real model (fastembed CLIP ViT-B/32, CPU), on 11 test images: 9 drawn documents
+  photographed on a desk (2 tax invoices, credit note, e-way bill, bank statement, shop
+  receipt, PAN card, cheque, ASMT-10 notice) and 2 real photos of people. 10 labelled
+  correctly; the eleventh (people holding papers in an office) came back Unsure, split
+  43/43 between tax invoice and not a document. 11 images took 0.5 s after a 2 s load.
+  A small drawn set, not a benchmark: real scans are messier.
+
 ## Consequences
 
 - It sorts by appearance, not content: same-layout documents (invoice vs credit note)

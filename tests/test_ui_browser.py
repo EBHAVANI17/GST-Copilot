@@ -976,5 +976,5 @@ def test_sort_client_documents(page: Any, server: str, tmp_path: Any) -> None:
     assert types == ["Tax invoice 91%", "E-way bill 83%", "Unsure 31%"]
     assert page.locator(".docsort-card.unsure").count() == 1
     assert "Also possible: Shop receipt 31%" in page.inner_text(".docsort-card.unsure")
-    assert page.inner_text("#docsort-status") == "Done. 1 need a look by eye."
+    assert page.inner_text("#docsort-status") == "Done. 1 needs a look by eye."
     assert page.locator(".docsort-card img").first.get_attribute("src").startswith("blob:")

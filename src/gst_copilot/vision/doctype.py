@@ -111,6 +111,7 @@ DOC_TYPES: tuple[DocType, ...] = (
         "Not a document",
         (
             "a photo of a person",
+            "a photo of a group of people working in an office",
             "a photo of a room, a street or an object",
             "a blurry photo of nothing in particular",
         ),
