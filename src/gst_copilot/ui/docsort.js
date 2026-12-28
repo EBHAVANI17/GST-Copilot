@@ -81,6 +81,17 @@
     zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('dragover'); });
     zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
     zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('dragover'); sort(e.dataTransfer.files); });
+    // Ask only once signed in: a signed-out request would just be refused.
+    if (document.body.dataset.wsReady !== '1') {
+      new MutationObserver((_, obs) => {
+        if (document.body.dataset.wsReady === '1') { obs.disconnect(); loadTypes(zone); }
+      }).observe(document.body, { attributes: true, attributeFilter: ['data-ws-ready'] });
+      return;
+    }
+    loadTypes(zone);
+  }
+
+  async function loadTypes(zone) {
     try {
       const r = await fetch('/documents/types');
       if (!r.ok) return;

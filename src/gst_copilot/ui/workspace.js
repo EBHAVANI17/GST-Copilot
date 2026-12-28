@@ -145,7 +145,9 @@
         localStorage.removeItem(TOKEN_KEY);
         showAuth('Your session ended. Please sign in again.');
       } else if (ws.config && ws.config.auth_required) {
-        showAuth();
+        // Already on the sign-in screen: keep any message it shows (e.g. why a Google
+        // sign-in failed) rather than let a background request's 401 clear it.
+        if (document.getElementById('auth-screen').classList.contains('hidden')) showAuth();
       }
     }
     return res;

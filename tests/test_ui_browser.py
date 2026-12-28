@@ -350,7 +350,6 @@ def test_sign_in_with_google_button_and_errors(page: Any, server: str) -> None:
         "https://accounts.google.com/o/oauth2/v2/auth?client_id=ui-test-client"
     )
     # Coming back with a refusal explains it on the sign-in screen.
-    page.goto("about:blank")  # a hash-only change would not reload the page
     # The fixture already opened /ui/: a hash-only change would not reload the page,
     # and the hash is read at start-up, as after a real sign-in redirect. Load it fresh.
     page.goto("about:blank")
@@ -358,6 +357,11 @@ def test_sign_in_with_google_button_and_errors(page: Any, server: str) -> None:
     page.wait_for_selector("#auth-error:not(.hidden)")
     assert "Ask your firm's admin to add you" in page.inner_text("#auth-error")
     assert page.evaluate("window.location.hash") == ""
+    # A background request refused while signed out must not clear that message.
+    assert page.evaluate("fetch('/clients').then((r) => r.status)") == 401
+    page.wait_for_timeout(300)
+    assert page.locator("#auth-error").is_visible()
+    assert "Ask your firm's admin to add you" in page.inner_text("#auth-error")
 
 
 def test_platform_users_super_admin(page: Any, server: str) -> None:
