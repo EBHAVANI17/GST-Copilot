@@ -4,6 +4,7 @@ Google Cloud Scheduler (or any cron) calls, once a day:
     POST /internal/jobs/due-reminders     employees' overdue and due-soon email
     POST /internal/jobs/retention-purge   delete history past each firm's retention
     POST /internal/jobs/email-retry       resend failed email that is due (ADR 0053)
+    POST /internal/jobs/quality-report    the last day's answer quality (ADR 0063)
 with "Authorization: Bearer $JOBS_TOKEN". Without JOBS_TOKEN the routes answer 404.
 """
 
@@ -85,4 +86,56 @@ async def email_retry(
 
     out = await run("email-retry", datetime.now(UTC).isoformat(timespec="minutes"), work)
     log.info("job email-retry", extra={"fields": out})
+    return out
+
+
+@router.post("/quality-report")
+async def quality_report(
+    session: Session,
+    authorization: Annotated[str | None, Header()] = None,
+    hours: float = 24,
+) -> dict[str, Any]:
+    """Aggregates only (rates, latency): no question or answer text leaves the server.
+    A breached limit notifies the platform admins (ADR 0063)."""
+    _check(authorization)
+    from dataclasses import asdict
+    from datetime import timedelta
+
+    from sqlalchemy import func, select
+
+    from gst_copilot.api.platform import admin_emails
+    from gst_copilot.db.models import User
+    from gst_copilot.evals.online import build
+    from gst_copilot.workspace.notify import notify
+
+    async def work() -> dict[str, Any]:
+        report, _ = await build(session, datetime.now(UTC) - timedelta(hours=max(1, hours)))
+        notified = 0
+        if report.breaches:
+            names = ", ".join(b["metric"] for b in report.breaches)
+            admins = (
+                await session.execute(
+                    select(User.id, User.org_id).where(
+                        func.lower(User.email).in_(admin_emails()), User.is_active.is_(True)
+                    )
+                )
+            ).all()
+            for uid, org_id in admins:
+                notified += await notify(
+                    session,
+                    org_id=org_id,
+                    to=[uid],
+                    actor_id=None,
+                    kind="quality",
+                    title=f"Answer quality: {len(report.breaches)} limit(s) breached",
+                    body=f"{names} over the last {hours:g} hours. See the quality report.",
+                )
+            await session.commit()
+        return asdict(report) | {"ok": report.ok, "admins_notified": notified}
+
+    out = await run("quality-report", datetime.now(UTC).isoformat(timespec="hours"), work)
+    log.info(
+        "job quality-report",
+        extra={"fields": {"ok": out.get("ok"), "breaches": out.get("breaches")}},
+    )
     return out

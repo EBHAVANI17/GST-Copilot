@@ -255,6 +255,18 @@ class Settings(BaseSettings):
     doc_classifier_min_confidence: float = 0.45  # below this the answer is "Unsure"
     doc_classifier_cache_dir: str = ""  # empty = fastembed's default cache
 
+    # --- Quality of real answers (ADR 0063; python -m gst_copilot.evals.online) ---
+    quality_min_answers: int = 20  # no verdict on less traffic than this
+    quality_min_votes: int = 10
+    quality_low_evidence_score: float = 0.5  # best passage below this = weak evidence
+    quality_max_refusal_rate: float = 0.35
+    quality_max_invalid_citation_rate: float = 0.02
+    quality_max_uncited_rate: float = 0.05
+    quality_max_weak_evidence_rate: float = 0.25
+    quality_max_not_helpful_rate: float = 0.25
+    quality_max_truncation_rate: float = 0.05
+    quality_max_p95_first_token_ms: float = 8000
+
     # --- ITC reconciliation (M4, ADR 0019) ---
     # Differences up to this many rupees (taxable value or total tax) are rounding,
     # not mismatches.

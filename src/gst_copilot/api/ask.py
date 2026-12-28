@@ -15,6 +15,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gst_copilot import metrics
 from gst_copilot.config import get_settings
 from gst_copilot.db.session import get_session
 from gst_copilot.embeddings import Embedder, get_embedder
@@ -87,6 +88,18 @@ class AskResponse(BaseModel):
     sub_queries: list[str] = Field(default_factory=list)
 
 
+def _observe(r: AskResult) -> None:
+    """Answer-quality metrics for Prometheus (ADR 0063)."""
+    metrics.observe_answer(
+        r.mode,
+        metrics.answer_outcome(r.refused, r.partial, r.truncated),
+        len(r.invalid_citations),
+        r.timings_ms,
+        r.prompt_tokens,
+        r.completion_tokens,
+    )
+
+
 @router.post("/ask", response_model=AskResponse)
 async def ask_endpoint(
     body: AskRequest,
@@ -103,8 +116,10 @@ async def ask_endpoint(
     try:
         result = await ask(body.question, session, embedder, llm, k, reranker, as_of=body.as_of)
     except LLMError as exc:
+        metrics.observe_answer("generated", "error")
         # Don't leak provider details to the caller; they are in the logs.
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, LLM_UNAVAILABLE) from exc
+    _observe(result)
     ask_id = (
         await recorder.record(session, body.question, result, request_id_var.get())
         if recorder is not None
@@ -281,6 +296,7 @@ async def ask_stream_endpoint(
                     )
                 else:
                     r = event.result
+                    _observe(r)
                     ask_id = (
                         await recorder.record(session, body.question, r, request_id)
                         if recorder is not None
@@ -307,6 +323,7 @@ async def ask_stream_endpoint(
                         ),
                     )
         except LLMError as exc:
+            metrics.observe_answer("generated", "error")
             log.warning("stream failed", extra={"fields": {"error": str(exc)}})
             yield sse("error", {"detail": LLM_UNAVAILABLE})
         finally:

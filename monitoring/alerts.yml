@@ -1,0 +1,86 @@
+# Alerts for GST Copilot (ADR 0063). Tested: promtool test rules monitoring/alerts_test.yml
+# Quality alerts need some traffic first, so a quiet night never pages anyone.
+groups:
+  - name: gst-copilot-service
+    rules:
+      - alert: GstCopilotDown
+        expr: up{job="gst-copilot"} == 0
+        for: 5m
+        labels: {severity: page}
+        annotations:
+          summary: GST Copilot is not answering /metrics
+          description: Prometheus could not scrape {{ $labels.instance }} for 5 minutes.
+
+      - alert: GstCopilotServerErrors
+        expr: |
+          sum(rate(http_requests_total{job="gst-copilot",status=~"5.."}[10m]))
+            / sum(rate(http_requests_total{job="gst-copilot"}[10m])) > 0.05
+          and sum(rate(http_requests_total{job="gst-copilot"}[10m])) > 0.05
+        for: 10m
+        labels: {severity: page}
+        annotations:
+          summary: More than 5% of requests fail with a server error
+          description: "{{ $value | humanizePercentage }} of requests returned 5xx over 10 minutes."
+
+  - name: gst-copilot-answers
+    rules:
+      - alert: LanguageModelFailing
+        expr: |
+          sum(rate(gst_answers_total{outcome="error"}[15m]))
+            / sum(rate(gst_answers_total[15m])) > 0.10
+          and sum(increase(gst_answers_total[15m])) >= 5
+        for: 10m
+        labels: {severity: page}
+        annotations:
+          summary: The language model is failing
+          description: "{{ $value | humanizePercentage }} of questions got 'model unavailable'."
+
+      - alert: HighRefusalRate
+        expr: |
+          sum(rate(gst_answers_total{outcome="refused"}[1h]))
+            / sum(rate(gst_answers_total{outcome!="error"}[1h])) > 0.35
+          and sum(increase(gst_answers_total[1h])) >= 20
+        for: 30m
+        labels: {severity: ticket}
+        annotations:
+          summary: Many questions are refused
+          description: >-
+            {{ $value | humanizePercentage }} refused over the last hour. Check retrieval
+            (index, embedding model, corpus) before the prompt.
+
+      - alert: InventedCitations
+        expr: |
+          sum(increase(gst_answer_invalid_citations_total[1h]))
+            / sum(increase(gst_answers_total{outcome!="error"}[1h])) > 0.02
+          and sum(increase(gst_answers_total[1h])) >= 20
+        for: 15m
+        labels: {severity: ticket}
+        annotations:
+          summary: The model cites passages it was not given
+          description: >-
+            {{ $value | humanizePercentage }} invalid citations per answer (removed before
+            users saw them). A model or prompt change is the usual cause.
+
+      - alert: SlowFirstToken
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(gst_answer_stage_seconds_bucket{stage="first_token"}[15m]))) > 8
+          and sum(increase(gst_answer_stage_seconds_count{stage="first_token"}[15m])) >= 5
+        for: 15m
+        labels: {severity: ticket}
+        annotations:
+          summary: Answers are slow to start
+          description: "95th percentile time to first token is {{ $value | humanizeDuration }}."
+
+      - alert: UsersFindAnswersUnhelpful
+        expr: |
+          sum(increase(gst_feedback_total{vote="down"}[6h]))
+            / sum(increase(gst_feedback_total[6h])) > 0.25
+          and sum(increase(gst_feedback_total[6h])) >= 10
+        for: 30m
+        labels: {severity: ticket}
+        annotations:
+          summary: Over a quarter of votes say "not helpful"
+          description: >-
+            {{ $value | humanizePercentage }} not helpful over 6 hours. Run
+            python -m gst_copilot.evals.online --candidates and review them.

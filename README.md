@@ -152,6 +152,9 @@ receipt, notice...) with CLIP, zero-shot: see [docs/document-sorting.md](docs/do
 
 Vector search can run on Qdrant instead of pgvector: see [docs/qdrant.md](docs/qdrant.md).
 
+Production monitoring (Prometheus metrics and alerts, a Grafana dashboard, and a daily
+quality report on real answers): see [docs/monitoring.md](docs/monitoring.md).
+
 ## Results
 
 ### Golden set v1 (10 questions: 8 answerable, 2 unanswerable)

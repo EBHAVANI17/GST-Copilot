@@ -26,6 +26,13 @@ jobs:
         run: mypy src
       - name: Unit tests
         run: pytest -q
+      # ADR 0063: alert rules are valid and fire (or stay quiet) as their tests expect.
+      - name: Alert rules
+        run: |
+          docker run --rm -v "$PWD/monitoring:/m" -w /m --entrypoint promtool \
+            prom/prometheus:v3.5.0 check rules alerts.yml
+          docker run --rm -v "$PWD/monitoring:/m" -w /m --entrypoint promtool \
+            prom/prometheus:v3.5.0 test rules alerts_test.yml
 
   # 2. Real Postgres + Redis: run migrations and hit /ready against them.
   integration:

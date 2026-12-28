@@ -45,3 +45,16 @@ jobs:
           if [ -z "$JOBS_TOKEN" ]; then exit 0; fi
           curl -sS --fail-with-body --max-time 120 -X POST \
             -H "Authorization: Bearer ${JOBS_TOKEN}" "${APP_URL%/}/internal/jobs/email-retry"
+      # ADR 0063: the last day's answer quality; breached limits notify the platform
+      # admins in the app and show here as a warning (the run itself still passes).
+      - name: Answer quality report
+        run: |
+          if [ -z "$JOBS_TOKEN" ]; then exit 0; fi
+          out=$(curl -sS --fail-with-body --max-time 120 -X POST \
+            -H "Authorization: Bearer ${JOBS_TOKEN}" "${APP_URL%/}/internal/jobs/quality-report")
+          echo "$out" | python3 -m json.tool
+          if echo "$out" | python3 -c "import json,sys; sys.exit(0 if json.load(sys.stdin).get('ok', True) else 1)"; then
+            echo "Answer quality: all limits met"
+          else
+            echo "::warning::Answer quality limits breached; see the report above"
+          fi
