@@ -82,7 +82,11 @@ def server() -> Iterator[str]:
 @pytest.fixture
 def page(server: str) -> Iterator[Any]:
     with playwright.sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_PATH"))
+        browser = pw.chromium.launch(
+            executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_PATH"),
+            # ADR 0060: a fake microphone (a test tone) that needs no permission prompt.
+            args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+        )
         page = browser.new_page(viewport={"width": 1400, "height": 1000})
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -801,3 +805,90 @@ def test_quick_search_finds_and_opens(page: Any, server: str) -> None:
     page.keyboard.press("Control+k")
     page.keyboard.press("Escape")
     page.wait_for_selector("#qs", state="hidden")
+
+
+SPEECH_STUB = """
+window.__spoken = [];
+window.speechSynthesis.speak = (u) => {
+  window.__spoken.push({ text: u.text, lang: u.lang });
+  window.__utterance = u;
+};
+window.speechSynthesis.cancel = () => {
+  const u = window.__utterance;
+  window.__utterance = null;
+  if (u) u.dispatchEvent(new Event('end'));
+};
+"""
+
+
+def test_ask_by_voice_and_listen_to_the_answer(page: Any, server: str) -> None:
+    """ADR 0060: the mic records real audio and fills the question; Listen reads the
+    answer without citation tags. The transcription server is faked at the network."""
+    tag = uuid.uuid4().hex[:6]
+    email = f"ui-voice-{tag}@example.in"
+    _api(
+        server,
+        "/auth/signup",
+        {
+            "firm_name": f"Voice Firm {tag}",
+            "full_name": "Deepa Nair",
+            "email": email,
+            "password": PASSWORD,
+        },
+    )
+    uploads: list[bytes] = []
+
+    def fake_transcribe(route: Any) -> None:
+        uploads.append(route.request.post_data_buffer or b"")
+        route.fulfill(
+            json={
+                "text": "Can I claim ITC on GSTR-3B?",
+                "raw": "can i claim i t c on g s t r three b",
+                "language": "en",
+                "duration_ms": 640.0,
+                "provider": "openai",
+            }
+        )
+
+    page.route(
+        "**/voice/config",
+        lambda r: r.fulfill(
+            json={"stt": "server", "tts": "browser", "max_seconds": 60, "language": "en-IN"}
+        ),
+    )
+    page.route("**/voice/transcribe", fake_transcribe)
+    page.add_init_script(SPEECH_STUB)
+    page.goto(f"{server}/ui/")
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", email)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.click(".nav-tab[data-tab='tab-ask']")
+
+    page.click("#ask-mic")
+    page.wait_for_selector("#ask-mic[data-state='recording']")
+    page.wait_for_selector("#ask-voice-status >> text=Listening")
+    page.wait_for_timeout(1200)  # record a little of the fake microphone
+    page.click("#ask-mic")
+    page.wait_for_selector("#ask-mic[data-state='idle']")
+    assert page.input_value("#ask-input") == "Can I claim ITC on GSTR-3B?"
+    assert page.inner_text("#ask-voice-status") == "Check the question, then press Ask."
+    # A real recording went up: WebM, which starts with the EBML magic bytes.
+    assert len(uploads) == 1 and b"\x1a\x45\xdf\xa3" in uploads[0]
+
+    # Listen: reads the answer aloud in Indian English, without citation tags.
+    page.evaluate("""() => {
+      document.getElementById('ask-result-container').classList.remove('hidden');
+      const a = document.getElementById('ask-answer-text');
+      a.dataset.raw = '**Yes.** ITC is allowed u/s 16 [CGST-ACT-2017#16] on Rs. 5,000.';
+      a.textContent = 'Yes. ITC is allowed';
+    }""")
+    page.click("#ask-listen")
+    page.wait_for_selector("#ask-listen.on >> text=Stop reading")
+    spoken = page.evaluate("window.__spoken")
+    assert spoken == [
+        {"text": "Yes. ITC is allowed under section 16 on rupees 5,000.", "lang": "en-IN"}
+    ]
+    page.click("#ask-listen")
+    page.wait_for_selector("#ask-listen:not(.on) >> text=Listen")

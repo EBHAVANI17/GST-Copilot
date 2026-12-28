@@ -582,8 +582,12 @@
           </div>
 
           <form id="ask-form" class="ask-form">
-            <div class="input-group">
+            <div class="input-group voice-input">
               <label for="ask-input" class="visually-hidden">Question on GST law</label>
+              <button type="button" class="mic-btn" id="ask-mic" data-state="idle" aria-pressed="false" aria-label="Ask by voice" title="Ask by voice">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 2.5a2.5 2.5 0 0 0-2.5 2.5v5a2.5 2.5 0 0 0 5 0V5A2.5 2.5 0 0 0 10 2.5z"/><path d="M5 9.5a5 5 0 0 0 10 0M10 14.5v3M7 17.5h6" stroke-linecap="round"/></svg>
+                <span class="mic-wave" aria-hidden="true"><i></i><i></i><i></i></span>
+              </button>
               <textarea id="ask-input" class="ask-textarea" rows="3" placeholder="Ask a question grounded in Indian GST statutory law (e.g. Can I claim ITC on capital goods if depreciation is claimed?)..." required minlength="3" maxlength="1000"></textarea>
             </div>
             <div class="ask-controls">
@@ -599,6 +603,7 @@
               </button>
             </div>
           </form>
+          <p class="voice-status" id="ask-voice-status" role="status" aria-live="polite" hidden></p>
 
           <div id="ask-error" class="alert alert-error hidden" role="alert"></div>
 
@@ -643,6 +648,10 @@
                 </button>
                 <span id="feedback-status" class="feedback-status"></span>
               </div>
+              <button type="button" class="listen-btn" id="ask-listen" aria-pressed="false" title="Read the answer aloud">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 8h3l4-3.5v11L6 12H3z" stroke-linejoin="round"/><path d="M13.5 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10" stroke-linecap="round"/></svg>
+                <span>Listen</span>
+              </button>
               <button type="button" id="toggle-timings-btn" class="text-link">Show response timings</button>
             </div>
 
@@ -1022,5 +1031,6 @@
   <script src="/ui/shell.js"></script>
   <script src="/ui/notifications.js"></script>
   <script src="/ui/quicksearch.js"></script>
+  <script src="/ui/voice.js"></script>
 </body>
 </html>

@@ -218,6 +218,28 @@ class Settings(BaseSettings):
     # long question is more room for instructions aimed at the model, and more tokens.
     ask_max_question_chars: int = 1000
 
+    # --- Voice: spoken questions and answers read aloud (ADR 0060) ---
+    # "off": the browser's own speech recognition (if it has one); "openai": an
+    # OpenAI-compatible /audio/transcriptions server (OpenAI, Groq, Speaches...);
+    # "local": faster-whisper in this process (pip install ".[voice]").
+    stt_provider: Literal["off", "openai", "local"] = "off"
+    stt_base_url: str = ""  # empty = the LLM server's URL
+    stt_api_key: str = ""
+    # OpenAI: whisper-1. Groq: whisper-large-v3-turbo. local: small.en, base.en, ...
+    stt_model: str = "whisper-1"
+    stt_language: str = "en"  # empty = let Whisper detect (e.g. for Hindi questions)
+    stt_timeout_seconds: float = 60.0
+    stt_max_seconds: int = 60  # the page stops recording after this long
+    # "browser": the page reads answers aloud with the device's voices (free, offline);
+    # "openai": an OpenAI-compatible /audio/speech server (OpenAI tts-1, Kokoro-FastAPI).
+    tts_provider: Literal["browser", "openai"] = "browser"
+    tts_base_url: str = ""
+    tts_api_key: str = ""
+    tts_model: str = "tts-1"
+    tts_voice: str = "alloy"
+    # Language for browser recognition and voices: Indian English by default.
+    voice_locale: str = "en-IN"
+
     # --- ITC reconciliation (M4, ADR 0019) ---
     # Differences up to this many rupees (taxable value or total tax) are rounding,
     # not mismatches.

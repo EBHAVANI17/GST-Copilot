@@ -49,6 +49,7 @@ from gst_copilot.api.support import router as support_router
 from gst_copilot.api.tasks import router as tasks_router
 from gst_copilot.api.tds_rates import router as tds_rates_router
 from gst_copilot.api.team import router as team_router
+from gst_copilot.api.voice import router as voice_router
 from gst_copilot.api.warmup import warm_up
 from gst_copilot.config import get_settings
 from gst_copilot.db.session import get_engine, get_session, reset_side_source, set_side_source
@@ -67,7 +68,8 @@ mimetypes.add_type("font/woff2", ".woff2")
 # ADR 0053. Inline styles stay allowed: the UI sets style attributes. Scripts do not.
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; "
+    "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; "
+    "object-src 'none'; "
     "base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 )
 
@@ -141,6 +143,7 @@ def create_app() -> FastAPI:
     app.include_router(jobs_router)  # scheduled jobs without a worker (Cloud Run)
     app.include_router(notifications_router)  # the bell (ADR 0057)
     app.include_router(search_router)  # workspace quick search (ADR 0057)
+    app.include_router(voice_router)  # spoken questions, answers read aloud (ADR 0060)
 
     @app.get("/metrics", include_in_schema=False)
     async def metrics_endpoint(request: Request) -> Response:
@@ -224,7 +227,8 @@ def create_app() -> FastAPI:
         # their own from a CDN, so they are left out.
         if not request.url.path.startswith(("/docs", "/redoc")):
             response.headers["content-security-policy"] = CSP
-        response.headers["permissions-policy"] = "camera=(), microphone=(), geolocation=()"
+        # ADR 0060: the microphone, for spoken questions, on this site only (no frames).
+        response.headers["permissions-policy"] = "camera=(), microphone=(self), geolocation=()"
         response.headers["cross-origin-opener-policy"] = "same-origin"
         if settings.is_deployed:
             response.headers["strict-transport-security"] = "max-age=31536000; includeSubDomains"
