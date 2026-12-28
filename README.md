@@ -134,6 +134,11 @@ python -m gst_copilot.client "What are the conditions for taking input tax credi
 # 3. Evaluate on your golden set; usage report from real questions
 python -m gst_copilot.evals evals/golden.jsonl
 python -m gst_copilot.observe --days 7
+
+# 4. Standard metrics on the same answers (pip install -e ".[evals]"; evals/README.md)
+python -m gst_copilot.evals.ragas_run reports/eval-<time>.dataset.jsonl     # Ragas
+GSTC_EVAL_DATASET=reports/eval-<time>.dataset.jsonl pytest -m llm_eval tests/llm_evals   # DeepEval
+cd evals/promptfoo && npx promptfoo@latest eval -j 1                          # Promptfoo
 ```
 
 ## Results
@@ -263,7 +268,8 @@ src/gst_copilot/
   ingest/            manifest → extract → repair → section chunks → embed → store
   rag/               retriever, reranker, glossary, section expansion, prompt, LLM, ask service
   observe/           ask logs, usage report, tokens and cost
-  evals/             golden sets, metrics, checker, LLM judge, evaluation CLI
+  evals/             golden sets, metrics, checker, LLM judge, evaluation CLI,
+                     Ragas / DeepEval / Promptfoo adapters (ADR 0058)
   client.py          terminal client for streamed answers
 corpus/              manifest.csv (committed) and raw/ documents (not committed)
 evals/               golden.jsonl and holdout.jsonl

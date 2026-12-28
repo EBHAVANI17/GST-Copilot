@@ -215,13 +215,15 @@ async def ask(
     k: int,
     reranker: Reranker | None = None,
     as_of: date | None = None,
+    prompt_version: str | None = None,
 ) -> AskResult:
+    """prompt_version overrides the setting for this call (Promptfoo compares versions)."""
     query, chunks, context, timings, sub_queries = await _retrieve(
         question, session, embedder, k, reranker, as_of=as_of
     )
     if not chunks or llm is None:
         return _without_llm(query, chunks, context, timings, as_of=as_of, sub_queries=sub_queries)
-    version = get_settings().prompt_version
+    version = prompt_version or get_settings().prompt_version
     t = time.perf_counter()
     completion = await llm.complete(build_messages(question, context, version))
     timings["generate"] = _ms(t, time.perf_counter())

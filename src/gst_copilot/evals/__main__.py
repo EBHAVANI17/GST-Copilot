@@ -19,14 +19,18 @@ from typing import Any
 from gst_copilot.config import get_settings
 from gst_copilot.db.session import get_engine, get_sessionmaker
 from gst_copilot.embeddings import get_embedder
+from gst_copilot.evals.dataset import records_from_report, write_dataset
 from gst_copilot.evals.gates import QualityGate, evaluate_gates, format_markdown_summary
 from gst_copilot.evals.golden import load_golden
 from gst_copilot.evals.judge import JUDGE_VERSION, judge_answer
 from gst_copilot.evals.metrics import (
     contains_all,
+    context_id_recall,
+    context_precision,
     first_relevant_rank,
     hit_at_k,
     keyword_recall,
+    mean_of,
     mean_reciprocal_rank,
     missing_keywords,
     percentile,
@@ -97,10 +101,19 @@ async def run(
             section_of = {c.ref: f"{c.doc_id}:{c.section}" for c in shown}
             expected_pairs = item.section_pairs
             context = "\n".join(c.text for c in shown)
+            retrieved_pairs = [f"{c.doc_id}:{c.section}" for c in result.retrieved]
             rows.append(
                 {
                     "id": item.id,
                     "type": item.type,
+                    # The fields Ragas, DeepEval and Promptfoo read (evals/dataset.py).
+                    "question": item.question,
+                    "reference": item.reference_answer,
+                    "reference_ids": sorted(expected_pairs),
+                    "retrieved_ids": retrieved_pairs,
+                    "contexts": [c.text for c in shown],
+                    "context_precision": context_precision(retrieved_pairs, expected_pairs),
+                    "context_id_recall": context_id_recall(retrieved_pairs, expected_pairs),
                     "rank": rank,
                     "section_rank": section_rank,
                     "has_expected_sections": bool(item.expected_sections),
@@ -206,6 +219,9 @@ async def run(
             f"hit@{k}": round(hit_at_k(ranks, k), 3),
             "hit@1": round(hit_at_k(ranks, 1), 3),
             "mrr": round(mean_reciprocal_rank(ranks), 3),
+            # Ragas-style, scored against the golden sections instead of by an LLM.
+            "context_precision": mean_of([r["context_precision"] for r in answerable]),
+            "context_id_recall": mean_of([r["context_id_recall"] for r in answerable]),
         },
         "latency_ms": {
             "p50": round(percentile(latencies, 50), 1),
@@ -475,6 +491,10 @@ def main() -> None:
     if len(reports) > 1:
         payload["summary"] = aggregate(reports)
     out_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    # The same answers in the shape Ragas, DeepEval and Promptfoo read (ADR 0058).
+    dataset_file = out_file.with_suffix(".dataset.jsonl")
+    write_dataset(dataset_file, records_from_report(report))
+    print(f"Dataset for Ragas / DeepEval: {dataset_file}")
     print_summary(
         report
         if len(reports) == 1

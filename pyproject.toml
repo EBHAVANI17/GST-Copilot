@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gst-copilot"
-version = "0.52.0"
+version = "0.53.0"
 description = "Date-aware GST compliance assistant: cited Q&A, ITC reconciliation, invoice checks, return preparation"
 requires-python = ">=3.11"
 dependencies = [
@@ -34,6 +34,8 @@ dev = [
     "mypy>=1.10",
     "pre-commit>=3.7",
 ]
+# Answer-quality evaluation with Ragas and DeepEval (ADR 0058). The app never imports them.
+evals = ["ragas>=0.4,<0.5", "deepeval>=4.0,<5", "openai>=1.40"]
 # Browser tests (pytest -m ui): then run `playwright install chromium`.
 ui = ["playwright>=1.45"]
 
@@ -71,8 +73,9 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 # Integration tests need a real database (pytest -m integration); browser tests need a
 # migrated database and Playwright (pytest -m ui).
-addopts = "-m 'not integration and not ui'"
+addopts = "-m 'not integration and not ui and not llm_eval'"
 markers = [
     "integration: needs PostgreSQL with pgvector (run with -m integration)",
     "ui: browser tests against a running server (run with -m ui; needs playwright)",
+    "llm_eval: DeepEval tests over an eval dataset (needs a judge model; ADR 0058)",
 ]

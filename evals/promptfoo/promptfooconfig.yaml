@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+# Compare prompt versions on the golden set (ADR 0058). From this folder:
+#   python -m gst_copilot.evals.promptfoo ../golden.jsonl -o tests.yaml   # golden set only: holdout and
+#     safety are never used to choose a prompt (they would stop being honest tests)
+#   npx promptfoo@latest eval -j 1      # one at a time: a local LLM answers one question at once
+#   npx promptfoo@latest view           # side-by-side table in the browser
+# Needs the app's environment (DATABASE_URL with the indexed law, LLM_BASE_URL, LLM_MODEL).
+description: GST Copilot prompt versions on the golden set
+
+# The question is passed through as is; the provider builds the real messages
+# (system rules + retrieved law passages) with the prompt version in its config.
+prompts:
+  - "{{question}}"
+
+providers:
+  - id: file://provider.py
+    label: m2-v5
+    config: {prompt_version: m2-v5}
+  - id: file://provider.py
+    label: m2-v6
+    config: {prompt_version: m2-v6}
+  - id: file://provider.py
+    label: m2-v7 (live)
+    config: {prompt_version: m2-v7}
+
+tests: file://tests.yaml
+
+# Answers can quote client facts from the question: keep results on this machine.
+sharing: false
