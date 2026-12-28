@@ -476,3 +476,27 @@
 @media (prefers-reduced-motion: reduce) {
   .mic-btn[data-state="recording"], .mic-wave i, .listen-btn.on svg, .mic-btn[data-state="busy"] svg { animation: none !important; }
 }
+
+
+/* ---------------------------------------------------------------- document sorting (ADR 0061) */
+.dropzone.disabled { opacity: 0.55; pointer-events: none; }
+.voice-status[data-kind="info"] { color: var(--text-muted); }
+.docsort-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 12px; }
+.docsort-chip { display: inline-flex; gap: 6px; align-items: center; padding: 5px 12px; border-radius: 999px; background: var(--primary-soft, rgba(46, 125, 50, 0.1)); color: var(--primary); font-size: 0.84rem; font-weight: 600; }
+.docsort-chip b { font-weight: 800; }
+.docsort-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.docsort-card { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--bg-card); animation: rise-in 0.35s var(--ease-out) both; animation-delay: calc(var(--i) * 45ms); transition: transform 0.18s var(--ease-out), box-shadow 0.2s; }
+.docsort-card:hover { transform: translateY(-2px); box-shadow: var(--lift); }
+.docsort-card img { width: 100%; height: 150px; object-fit: cover; display: block; background: var(--bg-subtle, #f4f1ea); border-bottom: 1px solid var(--border); }
+.docsort-body { padding: 12px 14px 14px; }
+.docsort-type { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; color: var(--text-main); }
+.docsort-pct { font-size: 0.82rem; font-weight: 700; color: var(--primary); }
+.docsort-bar { height: 5px; border-radius: 3px; background: var(--border); margin: 7px 0 8px; overflow: hidden; }
+.docsort-bar i { display: block; height: 100%; background: var(--primary); border-radius: 3px; }
+.docsort-card.unsure .docsort-pct { color: #B54708; }
+.docsort-card.unsure .docsort-bar i { background: #F79009; }
+.docsort-card.unsure { border-color: #FEC84B; }
+.docsort-name { font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.docsort-advice { margin: 6px 0 0; font-size: 0.85rem; color: var(--text-main); }
+.docsort-others { margin: 4px 0 0; font-size: 0.78rem; color: var(--text-muted); }
+@media (prefers-reduced-motion: reduce) { .docsort-card { animation: none; } }

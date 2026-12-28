@@ -892,3 +892,89 @@ def test_ask_by_voice_and_listen_to_the_answer(page: Any, server: str) -> None:
     ]
     page.click("#ask-listen")
     page.wait_for_selector("#ask-listen:not(.on) >> text=Listen")
+
+
+def test_sort_client_documents(page: Any, server: str, tmp_path: Any) -> None:
+    """ADR 0061: photos dropped on the Invoices page come back labelled by type; an
+    unsure one is marked for a person to check. The model is faked at the network."""
+    from PIL import Image
+
+    tag = uuid.uuid4().hex[:6]
+    email = f"ui-docs-{tag}@example.in"
+    _api(
+        server,
+        "/auth/signup",
+        {
+            "firm_name": f"Docs Firm {tag}",
+            "full_name": "Arjun Rao",
+            "email": email,
+            "password": PASSWORD,
+        },
+    )
+    paths = []
+    for name, color in (("inv1.jpg", "white"), ("ewb.jpg", "yellow"), ("blur.jpg", "gray")):
+        p = tmp_path / name
+        Image.new("RGB", (60, 80), color).save(p, "JPEG")
+        paths.append(str(p))
+    sent: list[str] = []
+
+    def guess(key: str, title: str, c: float) -> dict[str, Any]:
+        return {"key": key, "title": title, "confidence": c}
+
+    def fake_classify(route: Any) -> None:
+        sent.append(route.request.headers.get("content-type", ""))
+        inv, ewb = guess("tax_invoice", "Tax invoice", 0.91), guess("eway_bill", "E-way bill", 0.83)
+        route.fulfill(
+            json={
+                "results": [
+                    {
+                        "filename": "inv1.jpg",
+                        **inv,
+                        "advice": "Check it in Invoice details.",
+                        "top": [inv, guess("receipt", "Shop receipt", 0.05)],
+                    },
+                    {
+                        "filename": "ewb.jpg",
+                        **ewb,
+                        "advice": "Match it to its invoice.",
+                        "top": [ewb, inv],
+                    },
+                    {
+                        "filename": "blur.jpg",
+                        "key": "unsure",
+                        "title": "Unsure",
+                        "confidence": 0.31,
+                        "advice": "Could be a receipt; check it by eye.",
+                        "top": [guess("receipt", "Shop receipt", 0.31), inv],
+                    },
+                ]
+            }
+        )
+
+    page.route(
+        "**/documents/types",
+        lambda r: r.fulfill(
+            json={
+                "enabled": True,
+                "types": [{"key": "tax_invoice", "title": "Tax invoice", "advice": "x"}],
+            }
+        ),
+    )
+    page.route("**/documents/classify", fake_classify)
+    page.goto(f"{server}/ui/")
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", email)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.click(".nav-tab[data-tab='tab-invoice']")
+    page.set_input_files("#input-docsort", paths)
+    page.wait_for_selector(".docsort-card >> nth=2")
+    # The three photos went up in one multipart request.
+    assert len(sent) == 1 and sent[0].startswith("multipart/form-data")
+    types = [" ".join(t.split()) for t in page.locator(".docsort-type").all_inner_texts()]
+    assert types == ["Tax invoice 91%", "E-way bill 83%", "Unsure 31%"]
+    assert page.locator(".docsort-card.unsure").count() == 1
+    assert "Also possible: Shop receipt 31%" in page.inner_text(".docsort-card.unsure")
+    assert page.inner_text("#docsort-status") == "Done. 1 need a look by eye."
+    assert page.locator(".docsort-card img").first.get_attribute("src").startswith("blob:")

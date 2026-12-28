@@ -37,6 +37,7 @@ TOOL_PATHS = {
     "/check-invoice/upload",
     "/voice/transcribe",
     "/voice/speak",
+    "/documents/classify",
 }
 EXEMPT_PREFIXES = ("/health", "/ready", "/ui", "/metrics", "/docs", "/openapi.json", "/redoc")
 SESSION_COOKIE = "gstc_session"

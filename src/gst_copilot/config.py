@@ -240,6 +240,14 @@ class Settings(BaseSettings):
     # Language for browser recognition and voices: Indian English by default.
     voice_locale: str = "en-IN"
 
+    # --- Sorting scanned documents by type with CLIP (ADR 0061) ---
+    # "clip" downloads fastembed's CLIP ViT-B/32 (about 600 MB, from Hugging Face) on
+    # first use; needs about 1 GB of RAM, so leave "off" on a 512 MB free host.
+    doc_classifier: Literal["off", "clip"] = "off"
+    doc_classifier_model: str = "Qdrant/clip-ViT-B-32"
+    doc_classifier_min_confidence: float = 0.45  # below this the answer is "Unsure"
+    doc_classifier_cache_dir: str = ""  # empty = fastembed's default cache
+
     # --- ITC reconciliation (M4, ADR 0019) ---
     # Differences up to this many rupees (taxable value or total tax) are rounding,
     # not mismatches.

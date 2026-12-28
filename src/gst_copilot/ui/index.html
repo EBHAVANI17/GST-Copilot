@@ -966,6 +966,28 @@
           </div>
         </div>
 
+        <!-- ADR 0061: sort a client's pile of scans by document type (CLIP) -->
+        <div class="panel-card" id="docsort-card">
+          <div class="card-intro">
+            <div>
+              <h3 class="panel-subtitle">Sort client documents</h3>
+              <p class="section-desc">Drop a client's photos and scans; each is labelled by type with how sure the model is: <span id="docsort-types">tax invoice, e-way bill, bank statement, receipt, notice</span>. Images are read in memory and not kept.</p>
+            </div>
+          </div>
+          <div class="dropzone" id="dz-docsort" role="button" tabindex="0" aria-label="Choose photos or scans to sort">
+            <input type="file" id="input-docsort" accept="image/jpeg,image/png,image/webp" multiple class="visually-hidden">
+            <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <rect x="3" y="5" width="13" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12" stroke-linecap="round"/><circle cx="7.5" cy="10" r="1.5"/><path d="M3 17l4-4 3 3 2-2 4 4" stroke-linejoin="round"/>
+            </svg>
+            <div class="dropzone-text">
+              <span class="dropzone-title">Drop photos or scans to sort</span>
+              <span class="dropzone-hint">JPEG, PNG or WebP; up to 20 at a time</span>
+            </div>
+          </div>
+          <p class="voice-status" id="docsort-status" role="status" aria-live="polite" hidden></p>
+          <div id="docsort-results"></div>
+        </div>
+
         <!-- M7.1: the firm's own HSN/SAC rate list -->
         <div class="panel-card ws-section ws-only hidden" id="rates-card">
           <div class="table-header-controls">
@@ -1032,5 +1054,6 @@
   <script src="/ui/notifications.js"></script>
   <script src="/ui/quicksearch.js"></script>
   <script src="/ui/voice.js"></script>
+  <script src="/ui/docsort.js"></script>
 </body>
 </html>

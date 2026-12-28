@@ -147,6 +147,9 @@ Arize Phoenix or Langfuse over OpenTelemetry: see [docs/tracing.md](docs/tracing
 Questions can be spoken (Whisper, or the browser's own recognition) and answers read
 aloud: see [docs/voice.md](docs/voice.md).
 
+Clients' photos and scans can be sorted by type (invoice, e-way bill, bank statement,
+receipt, notice...) with CLIP, zero-shot: see [docs/document-sorting.md](docs/document-sorting.md).
+
 ## Results
 
 ### Golden set v1 (10 questions: 8 answerable, 2 unanswerable)
