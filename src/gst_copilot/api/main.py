@@ -53,6 +53,7 @@ from gst_copilot.api.warmup import warm_up
 from gst_copilot.config import get_settings
 from gst_copilot.db.session import get_engine, get_session, reset_side_source, set_side_source
 from gst_copilot.logging import configure_logging, request_id_var
+from gst_copilot.observe.tracing import setup_tracing, shutdown_tracing
 from gst_copilot.ops.errors import record_error
 from gst_copilot.workspace.devices import client_hints
 from gst_copilot.workspace.ratelimit import client_ip, rate_limit_middleware
@@ -83,9 +84,11 @@ def create_app() -> FastAPI:
         # Start warm-up in the background: the server accepts /health at once, and
         # /ready turns green when the models are loaded.
         task = asyncio.create_task(warm_up()) if settings.warmup_enabled else None
+        setup_tracing()  # ADR 0059: off unless TRACING_ENDPOINT or Langfuse keys are set
         yield
         if task is not None and not task.done():
             task.cancel()
+        shutdown_tracing()
         await get_engine().dispose()
 
     # ADR 0053: the interactive API docs map every endpoint; keep them off where deployed.

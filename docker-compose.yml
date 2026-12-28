@@ -38,7 +38,9 @@ services:
       db: {condition: service_healthy}
 
   api:
-    build: .
+    build:
+      context: .
+      args: {EXTRAS: tracing}  # traces stay off until TRACING_ENDPOINT is set
     env_file: .env
     environment:
       DATABASE_URL: postgresql+asyncpg://gst:gst@db:5432/gst_copilot
@@ -68,6 +70,21 @@ services:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
 
+  # Arize Phoenix: a local trace viewer (ADR 0059). Only with the profile:
+  #   docker compose --profile observability up
+  # and in .env: TRACING_ENDPOINT=http://phoenix:6006/v1/traces
+  # Then open http://localhost:6006. Traces stay on this machine.
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    profiles: [observability]
+    environment:
+      PHOENIX_WORKING_DIR: /data
+      PHOENIX_TELEMETRY_ENABLED: "false"
+    ports: ["6006:6006"]
+    volumes:
+      - phoenix_data:/data
+
 volumes:
+  phoenix_data:
   pgdata:
   model_cache:

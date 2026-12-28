@@ -37,6 +37,7 @@ from gst_copilot.evals.metrics import (
     ratio,
 )
 from gst_copilot.observe.cost import cost_section, prices_from_settings
+from gst_copilot.observe.tracing import setup_tracing, shutdown_tracing
 from gst_copilot.rag.llm import LLMError, get_judge_llm, get_llm
 from gst_copilot.rag.rerank import get_reranker
 from gst_copilot.rag.service import Answered, AskResult, ask_stream
@@ -482,7 +483,14 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    reports = asyncio.run(run_many(args.golden, args.k, args.retrieval_only, args.runs, args.judge))
+    if setup_tracing():  # ADR 0059: each golden question becomes a trace too
+        print("Tracing on: each question is sent as a trace.")
+    try:
+        reports = asyncio.run(
+            run_many(args.golden, args.k, args.retrieval_only, args.runs, args.judge)
+        )
+    finally:
+        shutdown_tracing()
     report = reports[0]
     args.out.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")

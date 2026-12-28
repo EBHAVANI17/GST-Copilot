@@ -141,6 +141,9 @@ GSTC_EVAL_DATASET=reports/eval-<time>.dataset.jsonl pytest -m llm_eval tests/llm
 cd evals/promptfoo && npx promptfoo@latest eval -j 1                          # Promptfoo
 ```
 
+Traces of every answer (embed, retrieve, rerank, generate, tokens, errors) can go to
+Arize Phoenix or Langfuse over OpenTelemetry: see [docs/tracing.md](docs/tracing.md).
+
 ## Results
 
 ### Golden set v1 (10 questions: 8 answerable, 2 unanswerable)

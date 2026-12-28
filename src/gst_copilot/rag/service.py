@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gst_copilot.config import get_settings
 from gst_copilot.embeddings import Embedder
+from gst_copilot.observe.tracing import record_ask, traced_ask
 from gst_copilot.rag.expand import expand
 from gst_copilot.rag.glossary import expand_query
 from gst_copilot.rag.llm import Completion, LLMClient, LLMError, StreamingLLMClient
@@ -218,18 +219,32 @@ async def ask(
     prompt_version: str | None = None,
 ) -> AskResult:
     """prompt_version overrides the setting for this call (Promptfoo compares versions)."""
-    query, chunks, context, timings, sub_queries = await _retrieve(
-        question, session, embedder, k, reranker, as_of=as_of
-    )
-    if not chunks or llm is None:
-        return _without_llm(query, chunks, context, timings, as_of=as_of, sub_queries=sub_queries)
-    version = prompt_version or get_settings().prompt_version
-    t = time.perf_counter()
-    completion = await llm.complete(build_messages(question, context, version))
-    timings["generate"] = _ms(t, time.perf_counter())
-    return _answered(
-        query, chunks, context, completion, version, timings, as_of=as_of, sub_queries=sub_queries
-    )
+    with traced_ask(question) as trace:
+        query, chunks, context, timings, sub_queries = await _retrieve(
+            question, session, embedder, k, reranker, as_of=as_of
+        )
+        if not chunks or llm is None:
+            result = _without_llm(
+                query, chunks, context, timings, as_of=as_of, sub_queries=sub_queries
+            )
+            trace["result"] = result
+            return result
+        version = prompt_version or get_settings().prompt_version
+        t = time.perf_counter()
+        completion = await llm.complete(build_messages(question, context, version))
+        timings["generate"] = _ms(t, time.perf_counter())
+        result = _answered(
+            query,
+            chunks,
+            context,
+            completion,
+            version,
+            timings,
+            as_of=as_of,
+            sub_queries=sub_queries,
+        )
+        trace["result"] = result
+        return result
 
 
 # ---------- streaming: the same flow, the answer sent piece by piece ----------
@@ -272,6 +287,34 @@ async def ask_stream(
     piece of text. It is part of "generate", not an extra stage. Citation and
     refusal checks need the whole answer, so they arrive only with Answered.
     """
+    started = time.time_ns()
+    last: AskResult | None = None
+    done = False
+    try:
+        async for event in _ask_stream(question, session, embedder, llm, k, reranker, as_of):
+            if isinstance(event, Answered):
+                # Record before handing it over: a caller may stop reading right after
+                # the last event, which closes this generator but is not a cancellation.
+                done = True
+                record_ask(question, started, event.result)
+            elif isinstance(event, Retrieved):
+                last = event.result
+            yield event
+    except BaseException as exc:  # includes GeneratorExit: the user left mid-answer
+        if not done:
+            record_ask(question, started, last, exc)
+        raise
+
+
+async def _ask_stream(
+    question: str,
+    session: AsyncSession,
+    embedder: Embedder,
+    llm: LLMClient | None,
+    k: int,
+    reranker: Reranker | None,
+    as_of: date | None,
+) -> AsyncIterator[StreamEvent]:
     query, chunks, context, timings, sub_queries = await _retrieve(
         question, session, embedder, k, reranker, as_of=as_of
     )

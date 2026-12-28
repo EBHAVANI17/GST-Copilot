@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gst-copilot"
-version = "0.53.0"
+version = "0.54.0"
 description = "Date-aware GST compliance assistant: cited Q&A, ITC reconciliation, invoice checks, return preparation"
 requires-python = ">=3.11"
 dependencies = [
@@ -33,9 +33,12 @@ dev = [
     "ruff>=0.4",
     "mypy>=1.10",
     "pre-commit>=3.7",
+    "opentelemetry-sdk>=1.25",  # tests/test_tracing.py checks the spans in memory
 ]
 # Answer-quality evaluation with Ragas and DeepEval (ADR 0058). The app never imports them.
 evals = ["ragas>=0.4,<0.5", "deepeval>=4.0,<5", "openai>=1.40"]
+# Traces to Langfuse / Arize Phoenix over OpenTelemetry (ADR 0059). Off unless configured.
+tracing = ["opentelemetry-sdk>=1.25", "opentelemetry-exporter-otlp-proto-http>=1.25"]
 # Browser tests (pytest -m ui): then run `playwright install chromium`.
 ui = ["playwright>=1.45"]
 

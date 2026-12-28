@@ -200,6 +200,18 @@ class Settings(BaseSettings):
     # Store every /ask in the ask_logs table (question, passages, answer, timings).
     # Questions can contain personal or business details: see ADR 0012 on retention.
     ask_log_enabled: bool = True
+    # Traces of each answer (ADR 0059), sent over OTLP/HTTP to Arize Phoenix, Langfuse or
+    # any OpenTelemetry backend. Empty = off. Phoenix: http://localhost:6006/v1/traces
+    tracing_endpoint: str = ""
+    tracing_headers: str = ""  # "Name=value,Name2=value2" sent with every export
+    # Question and answer text in traces. Off: they can name clients and amounts.
+    tracing_capture_content: bool = False
+    tracing_service_name: str = "gst-copilot"
+    # Langfuse shortcut: with both keys (and no TRACING_ENDPOINT) traces go to
+    # <langfuse_host>/api/public/otel/v1/traces with the keys as Basic auth.
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_host: str = "https://cloud.langfuse.com"
 
     # --- Safety (M5, ADR 0025) ---
     # Longest question /ask accepts, after trimming spaces. Longer ones get 422: a
