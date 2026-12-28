@@ -40,7 +40,7 @@ services:
   api:
     build:
       context: .
-      args: {EXTRAS: tracing}  # traces stay off until TRACING_ENDPOINT is set
+      args: {EXTRAS: "tracing,qdrant"}  # traces stay off until TRACING_ENDPOINT is set
     env_file: .env
     environment:
       DATABASE_URL: postgresql+asyncpg://gst:gst@db:5432/gst_copilot
@@ -84,7 +84,20 @@ services:
     volumes:
       - phoenix_data:/data
 
+  # ADR 0062: Qdrant as the vector index. docker compose --profile qdrant up, then set
+  # VECTOR_STORE=qdrant and QDRANT_URL=http://qdrant:6333 and run
+  # python -m gst_copilot.rag.qdrant_store sync once.
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    profiles: [qdrant]
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    ports: ["6333:6333"]
+    volumes:
+      - qdrant_data:/qdrant/storage
+
 volumes:
+  qdrant_data:
   phoenix_data:
   pgdata:
   model_cache:

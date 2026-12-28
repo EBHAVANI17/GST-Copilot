@@ -150,6 +150,8 @@ aloud: see [docs/voice.md](docs/voice.md).
 Clients' photos and scans can be sorted by type (invoice, e-way bill, bank statement,
 receipt, notice...) with CLIP, zero-shot: see [docs/document-sorting.md](docs/document-sorting.md).
 
+Vector search can run on Qdrant instead of pgvector: see [docs/qdrant.md](docs/qdrant.md).
+
 ## Results
 
 ### Golden set v1 (10 questions: 8 answerable, 2 unanswerable)

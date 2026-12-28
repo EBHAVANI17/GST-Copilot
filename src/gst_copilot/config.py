@@ -167,6 +167,13 @@ class Settings(BaseSettings):
     # merged with Reciprocal Rank Fusion. Hybrid lowered section_hit@5 (0.875 -> 0.75) on
     # the golden set, so it stays opt-in until a reranker is added (see ADR 0005).
     retrieval_mode: Literal["hybrid", "vector"] = "vector"
+    # Where vector search runs (ADR 0062). "pgvector": in Postgres (default). "qdrant":
+    # a Qdrant index kept in step with Postgres; keyword search stays in Postgres.
+    vector_store: Literal["pgvector", "qdrant"] = "pgvector"
+    qdrant_url: str = ""  # e.g. http://qdrant:6333 or a Qdrant Cloud URL
+    qdrant_api_key: str = ""
+    qdrant_path: str = ""  # embedded Qdrant in a local folder (no server); empty + no URL = memory
+    qdrant_collection: str = "gst_chunks"
     # How many candidates each search returns before fusion.
     retrieval_candidates: int = 30
     # RRF constant: score = sum of 1 / (rrf_k + rank). 60 is the usual default.
