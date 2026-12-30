@@ -41,13 +41,20 @@ from gst_copilot.api.clients import get_client
 from gst_copilot.api.support import safe_name
 from gst_copilot.api.support import sniff as sniff_attachment
 from gst_copilot.config import get_settings
-from gst_copilot.db.models import Client, ClientDocument, DocumentRequest, Organization
+from gst_copilot.db.models import (
+    Client,
+    ClientDocument,
+    DocumentRequest,
+    DocumentSchedule,
+    Organization,
+)
 from gst_copilot.db.session import get_session
 from gst_copilot.workspace import twofactor
 from gst_copilot.workspace.access import visible_clients
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CurrentUser, Principal
 from gst_copilot.workspace.docreminders import MANUAL_GAP, send_reminder
+from gst_copilot.workspace.docschedule import next_run, title_for
 from gst_copilot.workspace.mailer import email_enabled
 from gst_copilot.workspace.notify import notify
 
@@ -183,6 +190,45 @@ def _new_token() -> str:
     return PREFIX + secrets.token_urlsafe(32)
 
 
+def new_request(
+    session: AsyncSession,
+    c: Client,
+    *,
+    user_id: int | None,
+    title: str,
+    note: str,
+    days: int,
+    auto_remind: bool,
+    now: datetime,
+) -> tuple[DocumentRequest, str]:
+    """Add a request for the client (not committed) and return it with its token."""
+    token = _new_token()
+    r = DocumentRequest(
+        org_id=c.org_id,
+        client_id=c.id,
+        created_by=user_id,
+        title=title.strip(),
+        note=note.strip(),
+        token_hash=token_hash(token),
+        link_sealed=twofactor.seal(token),
+        auto_remind=auto_remind,
+        reminders_sent=0,
+        expires_at=now + timedelta(days=days),
+        created_at=now,
+    )
+    session.add(r)
+    add_activity(
+        session,
+        org_id=c.org_id,
+        user_id=user_id,
+        client_id=c.id,
+        kind="document_request",
+        summary=f'Asked {c.name} for documents: "{r.title}" (link valid {days} days)'
+        + ("" if user_id else " (monthly, automatic)"),
+    )
+    return r, token
+
+
 def _link(request: Request, token: str) -> str:
     return f"{_base_url(request)}/ui/upload.html#{token}"
 
@@ -208,29 +254,15 @@ async def make_request(
     c = await get_client(session, principal, client_id)
     if not c.is_active:
         raise HTTPException(status.HTTP_409_CONFLICT, "Restore this client first.")
-    token = _new_token()
-    now = _now()
-    r = DocumentRequest(
-        org_id=principal.org.id,
-        client_id=c.id,
-        created_by=principal.user.id,
-        title=body.title.strip(),
-        note=body.note.strip(),
-        token_hash=token_hash(token),
-        link_sealed=twofactor.seal(token),
-        auto_remind=body.auto_remind,
-        reminders_sent=0,
-        expires_at=now + timedelta(days=body.days),
-        created_at=now,
-    )
-    session.add(r)
-    add_activity(
+    r, token = new_request(
         session,
-        org_id=principal.org.id,
+        c,
         user_id=principal.user.id,
-        client_id=c.id,
-        kind="document_request",
-        summary=f'Asked {c.name} for documents: "{r.title}" (link valid {body.days} days)',
+        title=body.title,
+        note=body.note,
+        days=body.days,
+        auto_remind=body.auto_remind,
+        now=_now(),
     )
     await session.commit()
     return _out(r, 0, url=_link(request, token), client=c)
@@ -374,6 +406,143 @@ async def remind_now(request_id: int, principal: CurrentUser, session: Session) 
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The email could not be sent. Try later.")
     await session.commit()
     return _out(r, counts.get(r.id, 0), client=c)
+
+
+class LinkOut(BaseModel):
+    url: str
+
+
+@router.get("/document-requests/{request_id}/link", response_model=LinkOut)
+async def show_link(
+    request_id: int, request: Request, principal: CurrentUser, session: Session
+) -> LinkOut:
+    """The upload link of an open request again, to send it by WhatsApp or copy it
+    (ADR 0069). Only for staff who can see the client."""
+    r = await _request_for(session, principal, request_id)
+    if state(r) != "open":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This request has ended. Make a new link.")
+    token = twofactor.unseal(r.link_sealed) if r.link_sealed else None
+    if token is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This link was made before links could be shown again. Make a new link.",
+        )
+    return LinkOut(url=_link(request, token))  # same address as when it was made
+
+
+# ------------------------------------------------------------ monthly requests
+
+
+class ScheduleIn(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    note: str = Field(default="", max_length=1000)
+    day_of_month: int = Field(default=1, ge=1, le=28)
+    days_open: int = Field(default=14, ge=1, le=60)
+    auto_remind: bool = True
+    active: bool = True
+
+
+class ScheduleOut(BaseModel):
+    title: str
+    note: str
+    day_of_month: int
+    days_open: int
+    auto_remind: bool
+    active: bool
+    last_run_month: str | None
+    next_run: str | None  # ISO date; None when paused
+    next_title: str  # the title the next request will get
+
+
+def _schedule_out(sc: DocumentSchedule) -> ScheduleOut:
+    today = _now().date()
+    nxt = next_run(sc, today) if sc.active else None
+    return ScheduleOut(
+        title=sc.title,
+        note=sc.note,
+        day_of_month=sc.day_of_month,
+        days_open=sc.days_open,
+        auto_remind=sc.auto_remind,
+        active=sc.active,
+        last_run_month=sc.last_run_month,
+        next_run=nxt.isoformat() if nxt else None,
+        next_title=title_for(sc.title, nxt or today),
+    )
+
+
+async def _schedule(session: AsyncSession, client_id: int) -> DocumentSchedule | None:
+    return (
+        await session.execute(
+            select(DocumentSchedule).where(DocumentSchedule.client_id == client_id)
+        )
+    ).scalar_one_or_none()
+
+
+@router.get("/clients/{client_id}/document-schedule", response_model=ScheduleOut | None)
+async def get_schedule(
+    client_id: int, principal: CurrentUser, session: Session
+) -> ScheduleOut | None:
+    await get_client(session, principal, client_id)
+    sc = await _schedule(session, client_id)
+    return _schedule_out(sc) if sc else None
+
+
+@router.put("/clients/{client_id}/document-schedule", response_model=ScheduleOut)
+async def set_schedule(
+    client_id: int, body: ScheduleIn, principal: CurrentUser, session: Session
+) -> ScheduleOut:
+    """Ask this client for the same papers every month (ADR 0069). "{month}" in the
+    title becomes last month, such as "Nov 2026"."""
+    c = await get_client(session, principal, client_id)
+    if not c.is_active:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Restore this client first.")
+    sc = await _schedule(session, client_id)
+    fresh = sc is None
+    if sc is None:
+        sc = DocumentSchedule(
+            org_id=c.org_id, client_id=c.id, created_by=principal.user.id, created_at=_now()
+        )
+        session.add(sc)
+    sc.title = body.title.strip()
+    sc.note = body.note.strip()
+    sc.day_of_month = body.day_of_month
+    sc.days_open = body.days_open
+    sc.auto_remind = body.auto_remind
+    sc.active = body.active
+    if fresh and body.day_of_month < _now().day:
+        # Set up after this month's day: start next month, not straight away.
+        sc.last_run_month = _now().strftime("%Y-%m")
+    add_activity(
+        session,
+        org_id=c.org_id,
+        user_id=principal.user.id,
+        client_id=c.id,
+        kind="document_request",
+        summary=(
+            f"{'Set up' if fresh else 'Changed'} a monthly request for {c.name}: "
+            f'"{sc.title}" on day {sc.day_of_month}' + ("" if sc.active else " (paused)")
+        ),
+    )
+    await session.commit()
+    return _schedule_out(sc)
+
+
+@router.delete("/clients/{client_id}/document-schedule", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_schedule(client_id: int, principal: CurrentUser, session: Session) -> Response:
+    c = await get_client(session, principal, client_id)
+    sc = await _schedule(session, client_id)
+    if sc is not None:
+        await session.delete(sc)
+        add_activity(
+            session,
+            org_id=c.org_id,
+            user_id=principal.user.id,
+            client_id=c.id,
+            kind="document_request",
+            summary=f"Stopped the monthly request for {c.name}",
+        )
+        await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/document-requests", response_model=list[RequestOut])

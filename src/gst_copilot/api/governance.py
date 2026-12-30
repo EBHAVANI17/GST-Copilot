@@ -27,6 +27,7 @@ from gst_copilot.db.models import (
     ClientMember,
     ComplianceTask,
     DocumentRequest,
+    DocumentSchedule,
     Filing,
     FilingNote,
     Notice,
@@ -161,6 +162,7 @@ async def export_firm(principal: Owner, session: Session) -> Response:
                 )
             ).all()
         ],
+        "document_schedules": await rows(DocumentSchedule, DocumentSchedule.org_id == oid),
         "activity": await rows(Activity, Activity.org_id == oid),
     }
     try:

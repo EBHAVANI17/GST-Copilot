@@ -13,6 +13,17 @@
 
 Close a request when you have everything: the link then stops working.
 
+## Every month
+
+**Ask every month** on the client sets up a monthly request: say what you need
+(`{month}` becomes last month, such as "Nov 2026") and the day (1st to 28th). On that
+day GST Copilot makes the request and emails the client the link. If the client has no
+email address, you get a bell notification to send it yourself. Change, pause or stop
+it at any time.
+
+**Send link** on an open request shows its link again, to copy or send on WhatsApp.
+**New link** replaces it if it went to the wrong person.
+
 ## Reminders
 
 If the client has an email address, GST Copilot emails them a reminder with the same

@@ -36,7 +36,7 @@
     const phone = (client.contact_phone || '').replace(/[^\d]/g, '');
     const wa = `https://wa.me/${phone.length >= 10 ? (phone.length === 10 ? `91${phone}` : phone) : ''}?text=${encodeURIComponent(msg)}`;
     return `<div class="dr-made">
-      <p class="ws-cal-ok">Link ready. Send it to the client now: for safety it is shown only once.</p>
+      <p class="ws-cal-ok">Link ready for &ldquo;${h(made.title)}&rdquo;. Send it to the client: anyone with it can upload, so send it only to them.</p>
       <div class="ws-cal-linkrow"><input id="dr-link" class="ws-cal-linkbox" readonly value="${h(made.url)}" aria-label="Upload link for the client">
         <button type="button" class="btn btn-secondary" id="dr-copy">Copy</button></div>
       <div class="ws-cal-apps">
@@ -57,6 +57,7 @@
         ${r.state === 'open' ? `<label class="dr-auto"><input type="checkbox" data-dr-auto="${r.id}" ${r.auto_remind ? 'checked' : ''}>
           Email the client a reminder every 3 days while nothing arrives (up to 3)</label>` : ''}
         <div class="dr-req-actions">
+          ${r.state === 'open' ? `<button type="button" class="btn btn-secondary btn-sm" data-dr-share="${r.id}" title="Show the link again to copy it or send it on WhatsApp">Send link</button>` : ''}
           ${r.state === 'open' ? `<button type="button" class="btn btn-secondary btn-sm" data-dr-remind="${r.id}" ${r.can_remind ? '' : 'disabled'}
             title="${r.can_remind ? 'Email the client the upload link again now' : 'Add the client\u2019s email address, or make a new link, to send reminders'}">Remind now</button>` : ''}
           <button type="button" class="btn btn-outline btn-sm" data-dr-renew="${r.id}">${r.state === 'open' ? 'New link' : 'Reopen with a new link'}</button>
@@ -81,10 +82,12 @@
     const { api, h, toast } = W();
     let reqs = [];
     let docs = [];
+    let sched = null;
     try {
-      [reqs, docs] = await Promise.all([
+      [reqs, docs, sched] = await Promise.all([
         api(`/clients/${clientId}/document-requests`),
         api(`/clients/${clientId}/documents`),
+        api(`/clients/${clientId}/document-schedule`),
       ]);
     } catch (err) { box.innerHTML = `<p class="ws-empty">${h(err.message)}</p>`; return; }
     box.innerHTML = `
@@ -105,14 +108,94 @@
         <div class="ws-cal-actions"><button type="submit" class="btn btn-primary">Make upload link</button>
           <button type="button" class="btn btn-outline" id="dr-cancel">Cancel</button></div>
       </form>
+      ${client.is_active ? monthlyHtml(sched, client) : ''}
       ${made ? shareHtml(made, client) : ''}
       ${listHtml(reqs, docs)}`;
-    bind(clientId, client);
+    bind(clientId, client, sched);
   }
 
-  function bind(clientId, client) {
+  // Monthly requests (ADR 0069): the same papers every month, made and sent by the app.
+  const TEMPLATE = 'Purchase and sales invoices, {month}';
+  const dayName = (d) => `${d}${d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th'}`;
+
+  function monthlyHtml(sched, client) {
+    const { h } = W();
+    const s = sched || { title: TEMPLATE, note: '', day_of_month: 1, days_open: 14, auto_remind: true, active: true };
+    const days = Array.from({ length: 28 }, (_, i) => i + 1);
+    const summary = sched ? `
+      <div class="dr-month-sum">
+        <span class="dr-month-icon" aria-hidden="true">&#8635;</span>
+        <div><strong>Every month on the ${dayName(sched.day_of_month)}</strong>${sched.active ? '' : ' <span class="badge badge-gray">Paused</span>'}
+          <div class="dr-req-sub">${sched.active && sched.next_run
+            ? `Next: &ldquo;${h(sched.next_title)}&rdquo; on ${when(sched.next_run)}, ${client.contact_email ? `emailed to ${h(client.contact_email)}` : 'you will be told to send the link (no client email)'}`
+            : 'No requests are made while paused.'}</div></div>
+        <div class="dr-req-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="dr-month-edit">Change</button>
+          <button type="button" class="btn btn-outline btn-sm" id="dr-month-pause">${sched.active ? 'Pause' : 'Resume'}</button>
+          <button type="button" class="btn btn-outline btn-sm" id="dr-month-stop">Stop</button>
+        </div>
+      </div>` : '<button type="button" class="btn btn-outline btn-sm dr-month-start" id="dr-month-edit">&#8635; Ask every month</button>';
+    return `<div class="dr-month">${summary}
+      <form id="dr-month-form" class="ws-form dr-form hidden">
+        <div class="form-group"><label for="dr-month-title">What do you need each month?</label>
+          <input id="dr-month-title" class="select-input" maxlength="200" required value="${h(s.title)}">
+          <small class="dr-hint">{month} becomes last month, such as &ldquo;${h(lastMonth())}&rdquo;.</small></div>
+        <div class="form-group"><label for="dr-month-note">Note for the client (optional)</label>
+          <textarea id="dr-month-note" class="ask-textarea" rows="2" maxlength="1000">${h(s.note)}</textarea></div>
+        <div class="dr-month-row">
+          <div class="form-group"><label for="dr-month-day">Ask on the</label>
+            <select id="dr-month-day" class="select-input">${days.map((d) => `<option value="${d}" ${d === s.day_of_month ? 'selected' : ''}>${dayName(d)} of the month</option>`).join('')}</select></div>
+          <div class="form-group"><label for="dr-month-open">Link stays open for</label>
+            <select id="dr-month-open" class="select-input">${[7, 10, 14, 21, 30].map((d) => `<option value="${d}" ${d === s.days_open ? 'selected' : ''}>${d} days</option>`).join('')}</select></div>
+        </div>
+        <label class="dr-auto"><input type="checkbox" id="dr-month-remind" ${s.auto_remind ? 'checked' : ''}>
+          Email reminders every 3 days while nothing arrives (up to 3)</label>
+        <div class="ws-cal-actions"><button type="submit" class="btn btn-primary">${sched ? 'Save' : 'Start monthly requests'}</button>
+          <button type="button" class="btn btn-outline" id="dr-month-cancel">Cancel</button></div>
+      </form></div>`;
+  }
+
+  function bind(clientId, client, sched) {
     const { api, toast } = W();
     const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
+    const saveMonthly = async (body, msg) => {
+      try {
+        await api(`/clients/${clientId}/document-schedule`, { method: 'PUT', json: body });
+        toast(msg);
+        await load(clientId, client);
+      } catch (err) { toast(err.message, 'error'); }
+    };
+    on('dr-month-edit', 'click', () => { $('dr-month-form').classList.remove('hidden'); $('dr-month-title').focus(); });
+    on('dr-month-cancel', 'click', () => $('dr-month-form').classList.add('hidden'));
+    on('dr-month-form', 'submit', (e) => {
+      e.preventDefault();
+      saveMonthly({
+        title: $('dr-month-title').value.trim(),
+        note: $('dr-month-note').value.trim(),
+        day_of_month: Number($('dr-month-day').value),
+        days_open: Number($('dr-month-open').value),
+        auto_remind: $('dr-month-remind').checked,
+        active: sched ? sched.active : true,
+      }, sched ? 'Monthly request saved.' : 'Monthly requests started.');
+    });
+    on('dr-month-pause', 'click', () => {
+      const { title, note, day_of_month: day, days_open: open, auto_remind: remind, active } = sched;
+      saveMonthly({ title, note, day_of_month: day, days_open: open, auto_remind: remind, active: !active },
+        active ? 'Monthly requests paused.' : 'Monthly requests resumed.');
+    });
+    on('dr-month-stop', 'click', async () => {
+      if (!window.confirm('Stop asking this client every month? Requests already sent stay open.')) return;
+      try { await api(`/clients/${clientId}/document-schedule`, { method: 'DELETE' }); toast('Monthly requests stopped.'); await load(clientId, client); } catch (err) { toast(err.message, 'error'); }
+    });
+    document.querySelectorAll('[data-dr-share]').forEach((b) => b.addEventListener('click', async () => {
+      try {
+        const { url } = await api(`/document-requests/${b.dataset.drShare}/link`);
+        const title = b.closest('.dr-req').querySelector('strong').textContent;
+        await load(clientId, client, { title, url });
+        const panel = document.querySelector('.dr-made');
+        if (panel) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      } catch (err) { toast(err.message, 'error'); }
+    }));
     on('dr-ask', 'click', () => { $('dr-form').classList.remove('hidden'); $('dr-title').focus(); });
     on('dr-cancel', 'click', () => $('dr-form').classList.add('hidden'));
     on('dr-form', 'submit', async (e) => {

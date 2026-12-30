@@ -1261,3 +1261,65 @@ def test_waiting_on_clients_and_reminders(page: Any, server: str) -> None:
     page.wait_for_selector("text=Automatic reminders off.")
     reqs = _api(server, f"/clients/{client['id']}/document-requests", None, owner)
     assert reqs[0]["auto_remind"] is False and reqs[0]["reminders_sent"] == 1
+
+
+def test_monthly_request_and_send_link_again(page: Any, server: str) -> None:
+    """ADR 0069: set up a monthly request, pause it, and send an open request's link
+    again on WhatsApp."""
+    from gst_copilot.recon.gstin import check_char
+
+    tag = uuid.uuid4().hex[:6]
+    email = f"ui-month-{tag}@example.in"
+    owner = _api(
+        server,
+        "/auth/signup",
+        {
+            "firm_name": f"Month Firm {tag}",
+            "full_name": "Kiran Rao",
+            "email": email,
+            "password": PASSWORD,
+        },
+    )["token"]
+    g = "27AABCM1234K1Z"
+    client = _api(
+        server,
+        "/clients",
+        {"name": "Mehta Traders", "gstin": g + check_char(g), "contact_phone": "9876543210"},
+        owner,
+    )
+    made = _api(
+        server, f"/clients/{client['id']}/document-requests", {"title": "Bank statement"}, owner
+    )
+
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", email)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.click("[data-tab='tab-clients']")
+    page.click(f"[data-client='{client['id']}']")
+
+    # Send the link again.
+    page.wait_for_selector("[data-dr-share]")
+    page.click("[data-dr-share]")
+    page.wait_for_selector("#dr-link")
+    assert page.input_value("#dr-link") == made["url"]
+    assert (page.get_attribute("#dr-wa", "href") or "").startswith(
+        "https://wa.me/919876543210?text="
+    )
+
+    # Monthly requests.
+    page.click("#dr-month-edit")
+    assert page.input_value("#dr-month-title") == "Purchase and sales invoices, {month}"
+    page.select_option("#dr-month-day", "5")
+    page.click("#dr-month-form button[type=submit]")
+    page.wait_for_selector(".dr-month-sum >> text=Every month on the 5th")
+    assert "Next: \u201cPurchase and sales invoices," in page.inner_text(".dr-month-sum")
+    assert "you will be told to send the link" in page.inner_text(".dr-month-sum")
+    page.click("#dr-month-pause")
+    page.wait_for_selector(".dr-month-sum >> text=Paused")
+    sched = _api(server, f"/clients/{client['id']}/document-schedule", None, owner)
+    assert sched["day_of_month"] == 5 and sched["active"] is False
+    page.once("dialog", lambda d: d.accept())
+    page.click("#dr-month-stop")
+    page.wait_for_selector("#dr-month-edit >> text=Ask every month")

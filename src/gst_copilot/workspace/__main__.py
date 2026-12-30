@@ -102,8 +102,10 @@ async def send_reminders() -> None:
 
 async def send_document_reminders() -> None:
     from gst_copilot.workspace.docreminders import send_document_reminders as run
+    from gst_copilot.workspace.docschedule import run_schedules
 
     async with get_sessionmaker()() as session:
+        print(f"monthly requests: {await run_schedules(session)}")
         print(f"{await run(session)} document reminders sent")
 
 
