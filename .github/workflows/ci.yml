@@ -50,7 +50,7 @@ jobs:
           --health-cmd "pg_isready -U gst -d gst_copilot"
           --health-interval 5s --health-timeout 3s --health-retries 10
       redis:
-        image: redis:7-alpine
+        image: valkey/valkey:8-alpine  # open-source Redis fork (ADR 0064)
         ports: ["6379:6379"]
       # ADR 0062: the Qdrant parity tests run against a real server here.
       qdrant:

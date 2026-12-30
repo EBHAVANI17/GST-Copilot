@@ -18,11 +18,12 @@ services:
       timeout: 3s
       retries: 10
 
+  # Valkey: the open-source (BSD) fork of Redis, same protocol (ADR 0064).
   redis:
-    image: redis:7-alpine
+    image: valkey/valkey:8-alpine
     ports: ["6379:6379"]
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "valkey-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -96,6 +97,35 @@ services:
     volumes:
       - qdrant_data:/qdrant/storage
 
+  # ADR 0064: a free, open-source language model on this machine (Ollama, MIT).
+  #   docker compose --profile llm up -d ollama ollama-pull
+  #   then in .env: DOCKER_LLM_BASE_URL=http://ollama:11434/v1  LLM_MODEL=qwen2.5:7b
+  # qwen2.5:7b (Apache 2.0) needs about 6 GB of RAM; qwen2.5:1.5b runs in about 2 GB.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [llm]
+    ports: ["11434:11434"]
+    volumes:
+      - ollama_models:/root/.ollama
+  ollama-pull:
+    image: ollama/ollama:latest
+    profiles: [llm]
+    environment:
+      OLLAMA_HOST: ollama:11434
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-qwen2.5:7b}"]
+    depends_on: [ollama]
+    restart: "no"
+
+  # ADR 0064: an open-source trace viewer (Jaeger, Apache 2.0) instead of Phoenix.
+  #   docker compose --profile jaeger up -d jaeger
+  #   then TRACING_ENDPOINT=http://jaeger:4318/v1/traces; UI on :16686
+  jaeger:
+    image: jaegertracing/all-in-one:1.57.0
+    profiles: [jaeger]
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports: ["16686:16686", "4318:4318"]
+
   # ADR 0063: metrics, alerts and a dashboard. docker compose --profile monitoring up
   # Prometheus on :9090 (alerts under /alerts), Grafana on :3000 (admin / admin at first).
   prometheus:
@@ -121,6 +151,7 @@ services:
     depends_on: [prometheus]
 
 volumes:
+  ollama_models:
   prometheus_data:
   grafana_data:
   qdrant_data:
