@@ -66,6 +66,7 @@ def tasks_ics(
     *,
     org_name: str,
     now: datetime | None = None,
+    refresh_hours: int | None = None,
 ) -> str:
     stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
     lines = [
@@ -76,6 +77,11 @@ def tasks_ics(
         "METHOD:PUBLISH",
         f"X-WR-CALNAME:{escape(f'{org_name}: compliance tasks')}",
     ]
+    if refresh_hours:  # a subscribed link (ADR 0066): how often to fetch it again
+        lines += [
+            f"REFRESH-INTERVAL;VALUE=DURATION:PT{refresh_hours}H",
+            f"X-PUBLISHED-TTL:PT{refresh_hours}H",
+        ]
     for t, client_name in tasks:
         if t.due_date is None:
             continue

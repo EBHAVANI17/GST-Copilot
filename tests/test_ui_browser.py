@@ -1052,12 +1052,36 @@ def test_task_calendar_month_view_and_download(page: Any, server: str) -> None:
     page.wait_for_selector("#drawer-title >> text=GSTR-9 annual")
     page.click("#drawer-close")
 
+    page.click("#btn-task-ics")
+    page.wait_for_selector("#drawer-title >> text=Add to my calendar")
     with page.expect_download() as dl:
-        page.click("#btn-task-ics")
+        page.click("#cal-download")
     path = dl.value.path()
     body = open(path, encoding="utf-8").read()
     assert dl.value.suggested_filename == "gst-copilot-tasks.ics"
     assert body.startswith("BEGIN:VCALENDAR") and body.count("BEGIN:VEVENT") == 5
+
+    # ADR 0066: a live link the calendar app keeps fetching.
+    page.check("input[name='cal-scope'][value='all']")
+    page.click("#cal-link-make")
+    page.wait_for_selector("#cal-link-url")
+    assert page.locator(".ws-cal-scope").is_hidden()
+    url = page.input_value("#cal-link-url")
+    assert "/calendar/feed/gcf_" in url and url.endswith(".ics")
+    google = page.get_attribute("#cal-link-google", "href") or ""
+    assert google.startswith("https://calendar.google.com/calendar/r?cid=webcal")
+    assert (page.get_attribute("#cal-link-webcal", "href") or "").startswith("webcal://")
+    feed = page.request.get(url)
+    assert feed.status == 200 and feed.text().count("BEGIN:VEVENT") == 5
+    # Reopened: the link is not shown again, only that it is on.
+    page.click("#drawer-close")
+    page.click("#btn-task-ics")
+    page.wait_for_selector("#drawer-body .badge >> text=On")
+    assert page.locator("#cal-link-url").count() == 0
+    page.click("#cal-link-off")
+    page.wait_for_selector("#cal-link-make >> text=Make my private link")
+    assert page.request.get(url).status == 404
+    page.click("#drawer-close")
 
     # The choice is remembered.
     page.reload()

@@ -351,3 +351,17 @@
   .ws-cal-legend { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .ws-cal-chip { transition: none; } .ws-cal-chip:hover { transform: none; } }
+
+/* Calendar apps panel (ADR 0066) */
+.ws-cal-panel { display: flex; flex-direction: column; gap: 0.7rem; padding-bottom: 1.1rem; margin-bottom: 1.1rem; border-bottom: 1px solid var(--border); }
+.ws-cal-panel:last-child { border-bottom: 0; }
+.ws-cal-hint { margin: 0; font-size: 0.8125rem; color: var(--text-muted); }
+.ws-cal-ok { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--success); }
+.ws-cal-warn { margin: 0; font-size: 0.75rem; color: var(--warning); background: var(--warning-light); border-radius: 8px; padding: 0.5rem 0.65rem; }
+.ws-cal-linkrow { display: flex; gap: 0.5rem; }
+.ws-cal-linkbox { flex: 1; min-width: 0; font: inherit; font-family: ui-monospace, Menlo, monospace; font-size: 0.75rem; padding: 0.5rem 0.6rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-muted); color: var(--text-main); }
+.ws-cal-apps, .ws-cal-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ws-cal-apps .btn { text-decoration: none; }
+.ws-cal-scope { border: 1px solid var(--border); border-radius: 10px; padding: 0.5rem 0.75rem; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.875rem; }
+.ws-cal-scope legend { font-size: 0.75rem; font-weight: 700; color: var(--text-muted); padding: 0 0.25rem; }
+.ws-cal-scope[hidden] { display: none; }

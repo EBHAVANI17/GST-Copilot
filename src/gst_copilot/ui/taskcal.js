@@ -106,7 +106,7 @@
 
   async function downloadIcs() {
     const g = window.gstcWs;
-    const btn = $('btn-task-ics');
+    const btn = $('cal-download') || $('btn-task-ics');
     btn.disabled = true;
     try {
       const res = await fetch(`/tasks/calendar.ics?${g.taskParams()}`);
@@ -127,13 +127,96 @@
     }
   }
 
+  // ------------------------------------------------ calendar apps (ADR 0066)
+
+  const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'not yet');
+
+  async function openCalendarPanel() {
+    const g = window.gstcWs;
+    let link;
+    try { link = await g.api('/calendar/link'); } catch (err) { g.toast(err.message, 'error'); return; }
+    window.openDrawer('Add to my calendar', 'CALENDAR', panelHtml(link, g.h));
+    bindPanel(link);
+  }
+
+  function panelHtml(link, h) {
+    const live = link.url
+      ? `<p class="ws-cal-ok">Your private link is ready. Copy it now: for your safety it is shown only once.</p>
+        <div class="ws-cal-linkrow"><input id="cal-link-url" class="ws-cal-linkbox" readonly value="${h(link.url)}" aria-label="Your private calendar link">
+          <button type="button" class="btn btn-secondary" id="cal-link-copy">Copy</button></div>
+        <div class="ws-cal-apps">
+          <a class="btn btn-primary" id="cal-link-google" target="_blank" rel="noopener noreferrer"
+            href="https://calendar.google.com/calendar/r?cid=${encodeURIComponent(link.webcal_url)}">Add to Google Calendar</a>
+          <a class="btn btn-secondary" id="cal-link-webcal" href="${h(link.webcal_url)}">Open in Outlook or Apple Calendar</a>
+        </div>
+        <p class="ws-cal-hint">Outlook on the web: Add calendar, Subscribe from web, paste the link. Google refreshes subscribed calendars every few hours, so a change can take a while to appear.</p>`
+      : link.active
+        ? `<dl class="ws-dl"><dt>Status</dt><dd><span class="badge badge-green">On</span></dd>
+            <dt>Shows</dt><dd>${link.scope === 'all' ? 'All tasks you can see' : 'Tasks assigned to you'}</dd>
+            <dt>Made</dt><dd>${h(fmtWhen(link.created_at))}</dd>
+            <dt>Last fetched</dt><dd>${h(fmtWhen(link.last_used_at))}</dd></dl>
+          <p class="ws-cal-hint">Lost the link? Make a new one: the old one stops working at once.</p>`
+        : '<p class="ws-cal-hint">A private link your calendar app checks every few hours, so new and finished tasks show up on their own.</p>';
+    const scope = link.scope || 'mine';
+    return `
+      <section class="ws-cal-panel">
+        <h4 class="panel-subtitle">Live link (keeps itself up to date)</h4>
+        ${live}
+        <fieldset class="ws-cal-scope" ${link.url ? 'hidden' : ''}>
+          <legend>The link shows</legend>
+          <label><input type="radio" name="cal-scope" value="mine" ${scope === 'mine' ? 'checked' : ''}> Tasks assigned to me</label>
+          <label><input type="radio" name="cal-scope" value="all" ${scope === 'all' ? 'checked' : ''}> All tasks I can see</label>
+        </fieldset>
+        <div class="ws-cal-actions">
+          ${link.url ? '' : `<button type="button" class="btn btn-primary" id="cal-link-make">${link.active ? 'Make a new link' : 'Make my private link'}</button>`}
+          ${link.active ? '<button type="button" class="btn btn-outline ws-danger" id="cal-link-off">Turn off</button>' : ''}
+        </div>
+        <p class="ws-cal-warn">Anyone who has the link can see these task titles and client names, without signing in. Keep it to yourself.
+          It stops working if you turn it off, make a new one, sign out everywhere or change your password, or if your account is deactivated.</p>
+      </section>
+      <section class="ws-cal-panel">
+        <h4 class="panel-subtitle">One-time download</h4>
+        <p class="ws-cal-hint">A calendar file of the tasks on screen now (with the filters you chose). It does not update; import it again to refresh.</p>
+        <button type="button" class="btn btn-secondary" id="cal-download">Download calendar file (.ics)</button>
+      </section>`;
+  }
+
+  function bindPanel(link) {
+    const g = window.gstcWs;
+    const on = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
+    on('cal-download', downloadIcs);
+    on('cal-link-copy', async () => {
+      const box = $('cal-link-url');
+      try { await navigator.clipboard.writeText(box.value); g.toast('Link copied.'); } catch (_) { box.select(); g.toast('Press Ctrl+C to copy the selected link.'); }
+    });
+    on('cal-link-make', async () => {
+      if (link.active && !window.confirm('Make a new link? Calendars using the old link stop updating.')) return;
+      const picked = document.querySelector('input[name="cal-scope"]:checked');
+      try {
+        const made = await g.api('/calendar/link', { method: 'POST', json: { scope: picked ? picked.value : 'mine' } });
+        $('drawer-body').innerHTML = panelHtml(made, g.h);
+        bindPanel(made);
+      } catch (err) { g.toast(err.message, 'error'); }
+    });
+    on('cal-link-off', async () => {
+      if (!window.confirm('Turn off your calendar link? Calendars using it stop updating.')) return;
+      try {
+        await g.api('/calendar/link', { method: 'DELETE' });
+        g.toast('Calendar link turned off.');
+        const now = { active: false };
+        $('drawer-body').innerHTML = panelHtml(now, g.h);
+        bindPanel(now);
+      } catch (err) { g.toast(err.message, 'error'); }
+    });
+  }
+
   function bind() {
     if (!$('tasks-calendar') || !window.gstcWs) return;
     document.querySelectorAll('[data-task-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.taskView)));
     $('cal-prev').addEventListener('click', () => move(-1));
     $('cal-next').addEventListener('click', () => move(1));
     $('cal-today').addEventListener('click', () => move(0));
-    $('btn-task-ics').addEventListener('click', downloadIcs);
+    $('btn-task-ics').addEventListener('click', openCalendarPanel);
     let saved = null;
     try { saved = localStorage.getItem('gstc.taskView'); } catch (_) { /* private mode */ }
     if (saved === 'calendar') {
