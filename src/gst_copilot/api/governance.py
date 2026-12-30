@@ -23,8 +23,10 @@ from gst_copilot.db.models import (
     AskLog,
     Base,
     Client,
+    ClientDocument,
     ClientMember,
     ComplianceTask,
+    DocumentRequest,
     Filing,
     FilingNote,
     Notice,
@@ -121,6 +123,41 @@ async def export_firm(principal: Owner, session: Session) -> Response:
                     .join(TicketMessage, TicketMessage.id == TicketAttachment.message_id)
                     .where(TicketAttachment.org_id == oid, TicketMessage.internal.is_(False))
                     .order_by(TicketAttachment.id)
+                )
+            ).all()
+        ],
+        # ADR 0067: requests without their link hashes; files listed, not included.
+        "document_requests": [
+            {k: v for k, v in r.items() if k != "token_hash"}
+            for r in await rows(DocumentRequest, DocumentRequest.org_id == oid)
+        ],
+        "client_documents": [
+            {
+                "id": d.id,
+                "client_id": d.client_id,
+                "request_id": d.request_id,
+                "filename": d.filename,
+                "content_type": d.content_type,
+                "size": d.size,
+                "sha256": d.sha256,
+                "sender_name": d.sender_name,
+                "uploaded_at": _value(d.uploaded_at),
+            }
+            for d in (
+                await session.execute(
+                    select(
+                        ClientDocument.id,
+                        ClientDocument.client_id,
+                        ClientDocument.request_id,
+                        ClientDocument.filename,
+                        ClientDocument.content_type,
+                        ClientDocument.size,
+                        ClientDocument.sha256,
+                        ClientDocument.sender_name,
+                        ClientDocument.uploaded_at,
+                    )
+                    .where(ClientDocument.org_id == oid)
+                    .order_by(ClientDocument.id)
                 )
             ).all()
         ],

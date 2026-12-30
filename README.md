@@ -155,6 +155,9 @@ Vector search can run on Qdrant instead of pgvector: see [docs/qdrant.md](docs/q
 Production monitoring (Prometheus metrics and alerts, a Grafana dashboard, and a daily
 quality report on real answers): see [docs/monitoring.md](docs/monitoring.md).
 
+Ask a client for documents with a secure upload link they open on their phone, with no
+account needed: see [docs/document-requests.md](docs/document-requests.md).
+
 Everything can run on free, open-source software, including the answering model
 (Qwen2.5 on Ollama or llama.cpp): see [docs/free-and-open-source.md](docs/free-and-open-source.md).
 

@@ -17,6 +17,8 @@ from gst_copilot.config import get_settings
 from gst_copilot.db.models import (
     Activity,
     AskLog,
+    ClientDocument,
+    DocumentRequest,
     EmailOutbox,
     ErrorEvent,
     JobRun,
@@ -76,6 +78,19 @@ async def purge_expired(session: AsyncSession, now: datetime | None = None) -> d
         ("user_sessions", UserSession, UserSession.expires_at, 30),
         ("notifications", Notification, Notification.created_at, 90),
     ]
+    # ADR 0067: files clients sent follow the firm's own retention, if it set one (GST
+    # records must be kept six years, so there is no platform default). Requests that
+    # ended over a year ago go; their files stay.
+    counts["client_documents"] = 0
+    for org_id, days in firms:
+        result = await session.execute(
+            delete(ClientDocument).where(
+                ClientDocument.org_id == org_id,
+                ClientDocument.uploaded_at < now - timedelta(days=days),
+            )
+        )
+        counts["client_documents"] += int(result.rowcount or 0)  # type: ignore[attr-defined]
+    ops.append(("document_requests", DocumentRequest, DocumentRequest.expires_at, 365))
     for key, table, column, days in ops:
         result = await session.execute(delete(table).where(column < now - timedelta(days=days)))
         counts[key] = int(result.rowcount or 0)  # type: ignore[attr-defined]

@@ -1088,3 +1088,85 @@ def test_task_calendar_month_view_and_download(page: Any, server: str) -> None:
     page.wait_for_selector("body[data-ws-ready='1']", state="attached")
     page.click("[data-tab='tab-tasks']")
     page.wait_for_selector("#tasks-calendar:not(.hidden)")
+
+
+def test_ask_a_client_for_documents(page: Any, server: str, tmp_path: Any) -> None:
+    """ADR 0067: staff ask for papers; the client uploads with no account; staff see them."""
+    from gst_copilot.recon.gstin import check_char
+
+    tag = uuid.uuid4().hex[:6]
+    email = f"ui-docs-{tag}@example.in"
+    owner = _api(
+        server,
+        "/auth/signup",
+        {
+            "firm_name": f"Docs Firm {tag}",
+            "full_name": "Kiran Rao",
+            "email": email,
+            "password": PASSWORD,
+        },
+    )["token"]
+    g = "27AABCD1234K1Z"
+    client = _api(
+        server,
+        "/clients",
+        {"name": "Gupta Steels", "gstin": g + check_char(g), "contact_phone": "98765 43210"},
+        owner,
+    )
+
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", email)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.click("[data-tab='tab-clients']")
+    page.click(f"[data-client='{client['id']}']")
+    page.wait_for_selector("#dr-ask")
+    page.click("#dr-ask")
+    page.fill("#dr-title", "Purchase invoices, Dec 2026")
+    page.fill("#dr-note", "Both branches please")
+    page.click("#dr-form button[type=submit]")
+    page.wait_for_selector("#dr-link")
+    link = page.input_value("#dr-link")
+    assert "/ui/upload.html#gdr_" in link
+    wa = page.get_attribute("#dr-wa", "href") or ""
+    assert wa.startswith("https://wa.me/919876543210?text=") and "upload.html" in wa
+
+    # The client: a fresh browser with no sign-in.
+    pdf = tmp_path / "bill-001.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF")
+    other = page.context.browser.new_context(viewport={"width": 390, "height": 844})
+    up = other.new_page()
+    errors: list[str] = []
+    up.on("pageerror", lambda e: errors.append(str(e)))
+    up.on(
+        "console", lambda m: errors.append(m.text) if "Content Security Policy" in m.text else None
+    )
+    up.goto(link)
+    up.wait_for_selector("#up-main:not(.hidden)")
+    assert up.inner_text("#up-title") == "Purchase invoices, Dec 2026"
+    assert up.inner_text("#up-client") == "Gupta Steels"
+    assert "Both branches please" in up.inner_text("#up-note")
+    up.set_input_files("#up-files", str(pdf))
+    up.wait_for_selector("#up-send:not([disabled])")
+    up.fill("#up-name", "Mr. Gupta")
+    up.click("#up-send")
+    up.wait_for_selector("#up-status.ok")
+    assert "Sent 1 file" in up.inner_text("#up-status")
+    assert "1 file received so far" in up.inner_text("#up-received")
+    # A broken link explains itself.
+    up.goto(link.split("#")[0] + "#gdr_" + "A" * 43)
+    up.reload()
+    up.wait_for_selector("#up-gone:not(.hidden)")
+    other.close()
+    assert errors == [], errors
+
+    # Back at the firm: the file is on the client.
+    page.click("#drawer-close")
+    page.click(f"[data-client='{client['id']}']")
+    page.wait_for_selector(".dr-doc-name >> text=bill-001.pdf")
+    assert "from Mr. Gupta" in page.inner_text(".dr-docs")
+    assert "1 file received" in page.inner_text(".dr-reqs")
+    with page.expect_download() as dl:
+        page.click(".dr-doc-name >> text=bill-001.pdf")
+    assert dl.value.suggested_filename == "bill-001.pdf"

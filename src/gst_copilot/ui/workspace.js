@@ -1069,9 +1069,11 @@
       </select></div>` : ''}
       <h4 class="panel-subtitle ws-mt">Open tasks (${open.length})</h4>
       <div id="cl-tasks">${taskRowsCompact(open)}</div>
+      <div id="cl-docs" class="ws-mt"></div>
       <h4 class="panel-subtitle ws-mt">Client history</h4>
       <div class="ws-feed">${feed(d.activity)}</div>`);
     bindTaskLinks(document.getElementById('cl-tasks'));
+    if (window.gstcDocReq) window.gstcDocReq.load(id, c); // ADR 0067
     document.getElementById('client-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {

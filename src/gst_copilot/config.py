@@ -272,6 +272,11 @@ class Settings(BaseSettings):
     # not mismatches.
     recon_tolerance_rupees: float = 1.0
 
+    # --- Document requests (ADR 0067) ---
+    # Files clients send are kept in the database. Neon's free plan holds 0.5 GB in
+    # all, so each firm's total is capped; raise it on a bigger database.
+    client_documents_max_mb: int = 400
+
     # --- LLM (any OpenAI-compatible API: Ollama, OpenAI, Groq, OpenRouter...) ---
     # Leave llm_base_url empty to run in retrieval-only mode (no generation).
     llm_base_url: str = ""
