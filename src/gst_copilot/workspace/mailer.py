@@ -76,19 +76,20 @@ async def send_email_checked(to: str, subject: str, body: str) -> str | None:
     return None
 
 
-async def send_email(to: str, subject: str, body: str) -> bool:
+async def _deliver(to: str, subject: str, body: str) -> str | None:
+    """Send one email through the configured backend: None when sent, else why not."""
     s = get_settings()
     if s.email_backend == "none":
-        return False
+        return "Email is off (EMAIL_BACKEND=none)."
     if s.email_backend == "memory":
         OUTBOX.append(Mail(to, subject, body))
-        return True
+        return None
     if s.email_backend == "console":
         log.info(
             "email (console backend)",
             extra={"fields": {"to": to, "subject": subject, "body": body}},
         )
-        return True
+        return None
     msg = EmailMessage()
     msg["From"] = s.email_from
     msg["To"] = to
@@ -96,10 +97,30 @@ async def send_email(to: str, subject: str, body: str) -> bool:
     msg.set_content(body)
     try:
         await asyncio.to_thread(_smtp_send, msg)
-    except Exception:
+    except Exception as exc:
         log.exception("email failed", extra={"fields": {"subject": subject}})
+        return f"{type(exc).__name__}: {exc}"
+    return None
+
+
+async def deliver(to: str, subject: str, body: str) -> str | None:
+    """Indirection so tests can make delivery fail."""
+    return await _deliver(to, subject, body)
+
+
+async def send_email(
+    to: str, subject: str, body: str, *, kind: str = "other", org_id: int | None = None
+) -> bool:
+    """Send and record in the email outbox (ADR 0053): a failure is retried later."""
+    if get_settings().email_backend == "none":
         return False
-    return True
+    from gst_copilot.ops.outbox import record_and_send
+
+    return await record_and_send(deliver_now, to, subject, body, kind, org_id)
+
+
+async def deliver_now(to: str, subject: str, body: str) -> str | None:
+    return await deliver(to, subject, body)
 
 
 def link(path: str) -> str:

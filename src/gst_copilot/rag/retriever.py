@@ -80,6 +80,10 @@ def _to_chunk(r: Any) -> RetrievedChunk:
 async def vector_search(
     session: AsyncSession, query_vector: list[float], n: int, as_of: date | None = None
 ) -> dict[int, RetrievedChunk]:
+    if get_settings().vector_store == "qdrant":  # ADR 0062
+        from gst_copilot.rag.qdrant_store import qdrant_vector_search
+
+        return await qdrant_vector_search(query_vector, n, as_of=as_of)
     stmt = _base(query_vector, as_of=as_of).order_by("distance").limit(n)
     rows = (await session.execute(stmt)).all()
     return {r.id: _to_chunk(r) for r in rows}

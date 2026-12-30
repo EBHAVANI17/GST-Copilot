@@ -17,6 +17,7 @@ from gst_copilot.workspace.access import can_see, visible_tasks
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CurrentUser, Manager, Principal
 from gst_copilot.workspace.duedates import DISCLAIMER, annual_item
+from gst_copilot.workspace.notify import commenters, notify, reviewers
 from gst_copilot.workspace.schemas import TaskOut
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
@@ -166,6 +167,16 @@ async def create_task(body: TaskIn, principal: CurrentUser, session: Session) ->
         kind="task.created",
         summary=f'{principal.user.full_name} created task "{t.title}" for {c.name}',
     )
+    await notify(
+        session,
+        org_id=principal.org.id,
+        to=[t.assignee_id],
+        actor_id=principal.user.id,
+        kind="task.assigned",
+        title=f'{principal.user.full_name} assigned you "{t.title}"',
+        body=c.name,
+        link=f"task:{t.id}",
+    )
     await session.commit()
     return TaskOut.of(t, c.name)
 
@@ -200,6 +211,7 @@ async def update_task(
     if "assignee_id" in fields:
         await _check_assignee(session, principal, body.assignee_id)
     before = t.status
+    before_assignee = t.assignee_id
     for f in fields:
         value = getattr(body, f)
         if f in {"title", "status", "priority"} and value is None:
@@ -220,6 +232,30 @@ async def update_task(
         kind="task.updated",
         summary=f'{principal.user.full_name} updated "{t.title}": {what}',
     )
+    who, where = principal.user.full_name, client.name if client else ""
+
+    async def tell(to: list[int | None], kind: str, title: str) -> None:
+        await notify(
+            session,
+            org_id=principal.org.id,
+            to=to,
+            actor_id=principal.user.id,
+            kind=kind,
+            title=title,
+            body=where,
+            link=f"task:{t.id}",
+        )
+
+    if t.assignee_id != before_assignee:
+        await tell([t.assignee_id], "task.assigned", f'{who} assigned you "{t.title}"')
+    if t.status == "review" and before != "review":
+        await tell(
+            list(await reviewers(session, principal.org.id)),
+            "task.review",
+            f'{who} sent "{t.title}" for review',
+        )
+    elif t.status == "done" and before != "done":
+        await tell([t.assignee_id], "task.done", f'{who} marked "{t.title}" done')
     await session.commit()
     return TaskOut.of(t, client.name if client else None)
 
@@ -329,6 +365,17 @@ async def add_comment(
         task_id=t.id,
         kind="task.comment",
         summary=f'{principal.user.full_name} commented on "{t.title}"',
+    )
+    # The assignee, whoever created the task and everyone else in the conversation.
+    await notify(
+        session,
+        org_id=principal.org.id,
+        to=[t.assignee_id, t.created_by, *await commenters(session, t.id)],
+        actor_id=principal.user.id,
+        kind="task.comment",
+        title=f'{principal.user.full_name} commented on "{t.title}"',
+        body=c.body[:300],
+        link=f"task:{t.id}",
     )
     await session.commit()
     return CommentOut(

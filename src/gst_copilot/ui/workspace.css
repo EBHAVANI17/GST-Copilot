@@ -245,3 +245,59 @@
 #tds-exceptions td:first-child { min-width: 0; width: 36px; }
 #tds-exceptions td:nth-child(2), #tds-exceptions td:nth-child(3) { white-space: normal; min-width: 140px; }
 #tds-rates-table th.num, #tds-rates-table td.num { text-align: right; }
+
+/* Help and support (ADR 0049) */
+.support-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.support-thread { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.support-thread li { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--bg-card, #fff); }
+.support-thread li.from-support { background: var(--primary-light); border-color: transparent; margin-left: 24px; }
+.support-thread li.from-firm { margin-right: 24px; }
+.support-msg-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 6px; }
+.support-msg-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.support-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Announcements (ADR 0050) */
+.announcements { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; }
+.announcement {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px;
+  background: var(--primary-light); color: var(--text-main, inherit); border: 1px solid transparent; font-size: 14px;
+}
+.announcement.warning { background: var(--warning-light); }
+.announcement.maintenance { background: var(--warning-light); border-color: rgba(180, 83, 9, 0.25); }
+.ann-label {
+  flex: none; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--primary); padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.6);
+}
+.announcement.warning .ann-label, .announcement.maintenance .ann-label { color: #b45309; }
+.ann-text { flex: 1; min-width: 0; line-height: 1.45; }
+.ann-text span { color: var(--text-muted); }
+.ann-close { flex: none; border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: var(--text-muted); padding: 2px 6px; border-radius: 6px; }
+.ann-close:hover { background: rgba(0, 0, 0, 0.06); }
+
+/* ADR 0054: confirm-email reminder and signed-in devices */
+.ann-action { flex: none; }
+.device-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.device-row {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border, #e5e7eb);
+  border-radius: 12px; background: var(--surface, #fff); transition: opacity .25s ease, transform .25s ease;
+}
+.device-row.current { border-color: var(--primary, #2563eb); box-shadow: 0 0 0 3px var(--primary-light, rgba(37, 99, 235, .12)); }
+.device-row.leaving { opacity: 0; transform: translateX(16px); }
+.device-icon { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--primary-light, #eef2ff); color: var(--primary, #2563eb); font-size: 18px; }
+.device-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.device-text span { font-size: 13px; color: var(--text-muted, #6b7280); }
+
+/* ADR 0055: files on support tickets */
+.file-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.file-chip {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 10px 6px 6px;
+  border: 1px solid var(--border, #e5e7eb); border-radius: 10px; background: var(--surface, #fff);
+  cursor: pointer; font: inherit; font-size: 13px; color: inherit; transition: border-color .15s, transform .15s, box-shadow .15s;
+}
+.file-chip:hover { border-color: var(--primary, #2563eb); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(15, 23, 42, .08); }
+.file-ext { flex: none; padding: 3px 6px; border-radius: 6px; background: var(--primary-light, #eef2ff); color: var(--primary, #2563eb); font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+.file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.file-size { color: var(--text-muted, #6b7280); font-size: 12px; }
+.file-pick { cursor: pointer; }
+.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.file-hint { font-size: 12px; margin-top: 6px; }

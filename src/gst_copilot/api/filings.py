@@ -40,6 +40,7 @@ from gst_copilot.workspace.access import visible_clients
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CurrentUser, Manager, Principal
 from gst_copilot.workspace.duedates import monthly_items
+from gst_copilot.workspace.notify import notify, reviewers
 
 router = APIRouter(prefix="/filings", tags=["filings"])
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -267,6 +268,16 @@ async def _save_draft(
         kind="filing.prepared",
         summary=f"Prepared {_label(f, c)} {note}",
         details={"filing_id": f.id, "total_tax": summary.get("total_tax")},
+    )
+    await notify(
+        session,
+        org_id=principal.org.id,
+        to=await reviewers(session, principal.org.id),
+        actor_id=principal.user.id,
+        kind="filing.review",
+        title=f"{principal.user.full_name} prepared {_label(f, c)}: ready for review",
+        body=c.name,
+        link=f"filing:{f.id}",
     )
     await session.commit()
     await session.refresh(f)
@@ -743,6 +754,16 @@ async def approve(filing_id: int, principal: Manager, session: Session) -> Filin
         summary=f"Approved {_label(f, c)}",
         details={"filing_id": f.id},
     )
+    await notify(
+        session,
+        org_id=principal.org.id,
+        to=[f.prepared_by],
+        actor_id=principal.user.id,
+        kind="filing.approved",
+        title=f"{principal.user.full_name} approved {_label(f, c)}",
+        body=c.name,
+        link=f"filing:{f.id}",
+    )
     await session.commit()
     await session.refresh(f)
     return await _out(session, f, c)
@@ -767,6 +788,16 @@ async def reopen(filing_id: int, principal: Manager, session: Session) -> Filing
         kind="filing.reopened",
         summary=f"Reopened {_label(f, c)}",
         details={"filing_id": f.id},
+    )
+    await notify(
+        session,
+        org_id=principal.org.id,
+        to=[f.prepared_by],
+        actor_id=principal.user.id,
+        kind="filing.reopened",
+        title=f"{principal.user.full_name} reopened {_label(f, c)}",
+        body=c.name,
+        link=f"filing:{f.id}",
     )
     await session.commit()
     await session.refresh(f)
@@ -1083,6 +1114,16 @@ async def add_note(
         kind="filing.note",
         summary=f"Raised a review point on {_label(f, c)}",
         details={"filing_id": f.id, "note_id": n.id},
+    )
+    await notify(
+        session,
+        org_id=principal.org.id,
+        to=[f.prepared_by],
+        actor_id=principal.user.id,
+        kind="filing.note",
+        title=f"{principal.user.full_name} raised a review point on {_label(f, c)}",
+        body=body.text[:300],
+        link=f"filing:{f.id}",
     )
     await session.commit()
     return next(x for x in await _notes(session, f.id) if x.id == n.id)

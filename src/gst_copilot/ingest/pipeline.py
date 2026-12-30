@@ -97,6 +97,10 @@ async def ingest_manifest(
 
     # One transaction: either the whole run is saved, or none of it.
     await session.commit()
+    if settings.vector_store == "qdrant":  # keep the vector index in step (ADR 0062)
+        from gst_copilot.rag.qdrant_store import sync_from_postgres
+
+        await sync_from_postgres(session)
     report.seconds = round(time.perf_counter() - start, 2)
     return report
 

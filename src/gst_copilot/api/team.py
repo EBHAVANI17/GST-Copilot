@@ -209,6 +209,8 @@ async def _send_invite(principal: Principal, user: User) -> bool:
             link(f"/ui/#setpw={token}"),
             hours,
         ),
+        kind="invite",
+        org_id=user.org_id,
     )
 
 

@@ -1,0 +1,112 @@
+# promtool test rules monitoring/alerts_test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+
+tests:
+  - name: down after five minutes, not before
+    interval: 1m
+    input_series:
+      - series: 'up{job="gst-copilot",instance="api:8000"}'
+        values: "1 1 0 0 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: GstCopilotDown
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: GstCopilotDown
+        exp_alerts:
+          - exp_labels: {severity: page, job: gst-copilot, instance: "api:8000"}
+            exp_annotations:
+              summary: GST Copilot is not answering /metrics
+              description: Prometheus could not scrape api:8000 for 5 minutes.
+
+  - name: model failing pages; a healthy model does not
+    interval: 1m
+    input_series:
+      # 10 answers a minute; from minute 0, 3 of them fail.
+      - series: 'gst_answers_total{mode="generated",outcome="answered"}'
+        values: "0+7x40"
+      - series: 'gst_answers_total{mode="generated",outcome="error"}'
+        values: "0+3x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: LanguageModelFailing
+        exp_alerts:
+          - exp_labels: {severity: page}
+            exp_annotations:
+              summary: The language model is failing
+              description: "30% of questions got 'model unavailable'."
+      - eval_time: 30m
+        alertname: HighRefusalRate
+        exp_alerts: []
+
+  - name: refusals need enough traffic
+    interval: 1m
+    input_series:
+      # Busy: 1 refused in 2 answers, 2 a minute.
+      - series: 'gst_answers_total{mode="generated",outcome="refused"}'
+        values: "0+1x200"
+      - series: 'gst_answers_total{mode="generated",outcome="answered"}'
+        values: "0+1x200"
+    alert_rule_test:
+      - eval_time: 120m
+        alertname: HighRefusalRate
+        exp_alerts:
+          - exp_labels: {severity: ticket}
+            exp_annotations:
+              summary: Many questions are refused
+              description: >-
+                50% refused over the last hour. Check retrieval
+                (index, embedding model, corpus) before the prompt.
+
+  - name: a quiet hour never alerts
+    interval: 10m
+    input_series:
+      # 1 refused out of 1 answer every 10 minutes: 6 an hour, under the 20 needed.
+      - series: 'gst_answers_total{mode="generated",outcome="refused"}'
+        values: "0+1x30"
+    alert_rule_test:
+      - eval_time: 240m
+        alertname: HighRefusalRate
+        exp_alerts: []
+
+  - name: invented citations
+    interval: 1m
+    input_series:
+      - series: 'gst_answers_total{mode="generated",outcome="answered"}'
+        values: "0+2x120"
+      - series: 'gst_answer_invalid_citations_total'
+        values: "0+0.2x120"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: InventedCitations
+        exp_alerts:
+          - exp_labels: {severity: ticket}
+            exp_annotations:
+              summary: The model cites passages it was not given
+              description: >-
+                10% invalid citations per answer (removed before
+                users saw them). A model or prompt change is the usual cause.
+
+  - name: slow first token
+    interval: 1m
+    input_series:
+      # Every answer takes between 10 and 30 seconds to start.
+      - series: 'gst_answer_stage_seconds_bucket{stage="first_token",le="5.0"}'
+        values: "0x60"
+      - series: 'gst_answer_stage_seconds_bucket{stage="first_token",le="10.0"}'
+        values: "0x60"
+      - series: 'gst_answer_stage_seconds_bucket{stage="first_token",le="30.0"}'
+        values: "0+1x60"
+      - series: 'gst_answer_stage_seconds_bucket{stage="first_token",le="+Inf"}'
+        values: "0+1x60"
+      - series: 'gst_answer_stage_seconds_count{stage="first_token"}'
+        values: "0+1x60"
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: SlowFirstToken
+        exp_alerts:
+          - exp_labels: {severity: ticket}
+            exp_annotations:
+              summary: Answers are slow to start
+              description: "95th percentile time to first token is 29s."

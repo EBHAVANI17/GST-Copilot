@@ -483,7 +483,7 @@ askForm.addEventListener('submit', async (e) => {
   askErrorEl.textContent = '';
   askResultContainer.classList.remove('hidden');
   askRefusalAlert.classList.add('hidden');
-  askAnswerEl.innerHTML = '';
+  askAnswerEl.innerHTML = ''; askAnswerEl.dataset.raw = '';
   askCursor.classList.remove('hidden');
   askDisclaimer.textContent = '';
   askModelMeta.textContent = '';
@@ -567,12 +567,12 @@ askForm.addEventListener('submit', async (e) => {
             }
           } else if (eventType === 'token') {
             accumulatedText += data.text || '';
-            askAnswerEl.innerHTML = renderAnswerMarkdown(accumulatedText, citedList);
+            askAnswerEl.innerHTML = renderAnswerMarkdown(accumulatedText, citedList); askAnswerEl.dataset.raw = accumulatedText;
           } else if (eventType === 'done') {
             state.currentAskId = data.ask_id;
             citedList = data.cited || [];
             accumulatedText = data.answer || accumulatedText;
-            askAnswerEl.innerHTML = renderAnswerMarkdown(accumulatedText, citedList);
+            askAnswerEl.innerHTML = renderAnswerMarkdown(accumulatedText, citedList); askAnswerEl.dataset.raw = accumulatedText;
             renderSourcesList(state.currentPassages, citedList);
 
             if (data.refused) {
@@ -615,7 +615,7 @@ askForm.addEventListener('submit', async (e) => {
       accumulatedText = data.answer || '';
       citedList = (data.passages || []).filter((p) => p.cited).map((p) => p.ref);
 
-      askAnswerEl.innerHTML = renderAnswerMarkdown(accumulatedText, citedList);
+      askAnswerEl.innerHTML = renderAnswerMarkdown(accumulatedText, citedList); askAnswerEl.dataset.raw = accumulatedText;
       renderSourcesList(state.currentPassages, citedList);
 
       if (data.refused) askRefusalAlert.classList.remove('hidden');

@@ -1,7 +1,9 @@
 """Database engine and sessions (SQLAlchemy 2, async, asyncpg driver)."""
 
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from contextvars import ContextVar, Token
 from functools import lru_cache
 from typing import Any
 
@@ -80,3 +82,29 @@ async def ping_database() -> None:
     """Raise if the database can't answer a trivial query."""
     async with get_engine().connect() as conn:
         await conn.execute(text("SELECT 1"))
+
+
+# ADR 0053: records that must not depend on a request's own session (the email outbox,
+# error events, job runs) use a short session of their own, from the same database the
+# request uses. The request middleware sets the source (tests override get_session);
+# outside a request (the worker, the CLI) it is the configured database.
+SessionSource = Callable[[], AsyncGenerator[AsyncSession, None]]
+_side_source: ContextVar[SessionSource | None] = ContextVar("side_session_source", default=None)
+
+
+def set_side_source(source: SessionSource | None) -> Token[SessionSource | None]:
+    return _side_source.set(source)
+
+
+def reset_side_source(token: Token[SessionSource | None]) -> None:
+    _side_source.reset(token)
+
+
+@asynccontextmanager
+async def side_session(source: SessionSource | None = None) -> AsyncIterator[AsyncSession]:
+    gen: Any = (source or _side_source.get() or get_session)()
+    session = await gen.__anext__()
+    try:
+        yield session
+    finally:
+        await gen.aclose()

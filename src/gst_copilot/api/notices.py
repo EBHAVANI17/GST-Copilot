@@ -23,6 +23,7 @@ from gst_copilot.notices.reply import draft_reply, law_extracts
 from gst_copilot.workspace.access import visible_clients
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CurrentUser, Manager, Principal
+from gst_copilot.workspace.notify import notify
 
 router = APIRouter(prefix="/notices", tags=["notices"])
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -319,6 +320,16 @@ async def create_notice(body: NoticeIn, principal: CurrentUser, session: Session
         kind="notice.created",
         summary=f"{principal.user.full_name} logged {_label(n)} for {c.name}"
         + (f", reply due {body.reply_due:%d %b %Y}" if body.reply_due else ""),
+    )
+    await notify(
+        session,
+        org_id=principal.org.id,
+        to=[assignee],
+        actor_id=principal.user.id,
+        kind="notice.assigned",
+        title=f"{principal.user.full_name} gave you {_label(n)} to reply to",
+        body=c.name + (f", reply due {body.reply_due:%d %b %Y}" if body.reply_due else ""),
+        link=f"task:{t.id}",
     )
     await session.commit()
     await session.refresh(n)

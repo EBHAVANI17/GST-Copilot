@@ -718,7 +718,7 @@
       render().catch((e) => W().toast(e.message, 'error')));
   }
 
-  window.gstcFilings = { render };
+  window.gstcFilings = { render, open: openFiling };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
   else bind();
 })();

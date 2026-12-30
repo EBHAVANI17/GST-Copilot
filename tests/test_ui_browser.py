@@ -5,11 +5,14 @@ a migrated database in DATABASE_URL, and no other server on the chosen port).
 Set PLAYWRIGHT_CHROMIUM_PATH to use an already-installed Chromium.
 """
 
+import json
 import os
 import socket
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -30,6 +33,11 @@ def _free_port() -> int:
         return int(s.getsockname()[1])
 
 
+# The platform admin for this run (the test database outlives one run).
+PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+PLATFORM_EMAIL = f"ui-platform-{uuid.uuid4().hex[:8]}@example.in"
+
+
 @pytest.fixture(scope="module")
 def server() -> Iterator[str]:
     port = _free_port()
@@ -47,6 +55,7 @@ def server() -> Iterator[str]:
         "GOOGLE_CLIENT_SECRET": "ui-test-secret",
         "MICROSOFT_CLIENT_ID": "",
         "MICROSOFT_CLIENT_SECRET": "",
+        "PLATFORM_ADMIN_EMAILS": PLATFORM_EMAIL,
     }
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "gst_copilot.api.main:app", "--port", str(port)],
@@ -73,15 +82,33 @@ def server() -> Iterator[str]:
 @pytest.fixture
 def page(server: str) -> Iterator[Any]:
     with playwright.sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_PATH"))
+        browser = pw.chromium.launch(
+            executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_PATH"),
+            # ADR 0060: a fake microphone (a test tone) that needs no permission prompt.
+            args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+        )
         page = browser.new_page(viewport={"width": 1400, "height": 1000})
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(str(e)))
+        # ADR 0053: anything the Content-Security-Policy blocks fails the test.
+        page.on(
+            "console",
+            lambda m: errors.append(m.text) if "Content Security Policy" in m.text else None,
+        )
         page.on("dialog", lambda d: d.accept())
         page.goto(f"{server}/ui/")
         yield page
         browser.close()
         assert errors == [], errors
+
+
+def _until(page: Any, fn: str, timeout: float = 10.0) -> None:
+    """Wait until a JS function returns true. Playwright's wait_for_function evaluates a
+    string with eval, which the page's Content-Security-Policy blocks (ADR 0053)."""
+    end = time.monotonic() + timeout
+    while not page.evaluate(fn):
+        assert time.monotonic() < end, f"timed out waiting for {fn}"
+        time.sleep(0.05)
 
 
 def _signup(page: Any, firm: str) -> str:
@@ -171,7 +198,7 @@ def test_gstr1_filing_in_sandbox(page: Any) -> None:
     page.wait_for_selector("#filings-table >> text=No returns prepared")
     page.click("#btn-new-filing")
     page.click("#fn-sample")
-    page.wait_for_function("document.getElementById('fn-file').files.length === 1")
+    _until(page, "() => document.getElementById('fn-file').files.length === 1")
     page.click("#fn-submit")
     page.wait_for_selector("#fd-approve")
     assert "65,160.00" in page.inner_text("#drawer-body")
@@ -200,7 +227,7 @@ def test_gstr3b_prepare_with_sample_registers(page: Any) -> None:
     page.click('[data-tab="tab-returns"]')
     page.click("#btn-new-3b")
     page.click("#f3-sample")
-    page.wait_for_function("document.getElementById('f3-2b').files.length === 1")
+    _until(page, "() => document.getElementById('f3-2b').files.length === 1")
     page.fill("#f3-rcm-igst", "900")
     page.click("#f3-submit")
     page.wait_for_selector("#g3-setoff")
@@ -226,7 +253,7 @@ def test_uae_vat201_prepare(page: Any) -> None:
     page.click('[data-tab="tab-returns"]')
     page.click("#btn-new-vat")
     page.click("#fv-sample")
-    page.wait_for_function("document.getElementById('fv-purchases').files.length === 1")
+    _until(page, "() => document.getElementById('fv-purchases').files.length === 1")
     page.fill("#fv-file-on", "2027-01-20")
     page.click("#fv-submit")
     page.wait_for_selector("#vat-net")
@@ -252,7 +279,7 @@ def test_review_point_and_working_paper(page: Any) -> None:
     page.click('[data-tab="tab-returns"]')
     page.click("#btn-new-filing")
     page.click("#fn-sample")
-    page.wait_for_function("document.getElementById('fn-file').files.length === 1")
+    _until(page, "() => document.getElementById('fn-file').files.length === 1")
     page.click("#fn-submit")
     page.wait_for_selector("#fd-note-form")
     page.fill("#fd-note-text", "Tie the B2B total to the sales ledger")
@@ -288,7 +315,7 @@ def test_tds_statement(page: Any) -> None:
     page.wait_for_selector("#ft-sample")
     assert "BLRA12345B" in page.inner_text("#ft-client")
     page.click("#ft-sample")
-    page.wait_for_function("document.getElementById('ft-file').files.length === 1")
+    _until(page, "() => document.getElementById('ft-file').files.length === 1")
     page.click("#ft-submit")
     page.wait_for_selector("#tds-total")
     assert "25,595.00" in page.inner_text("#tds-total")
@@ -300,7 +327,7 @@ def test_tds_statement(page: Any) -> None:
     page.select_option("#ft-form-kind", "TCS143")
     page.wait_for_selector("text=Collectee register")
     page.click("#ft-sample")
-    page.wait_for_function("document.getElementById('ft-file').files.length === 1")
+    _until(page, "() => document.getElementById('ft-file').files.length === 1")
     page.click("#ft-submit")
     page.wait_for_selector("#tds-total >> text=22,990.00")
     assert "5% applies" in page.inner_text("#tds-exceptions")
@@ -323,8 +350,638 @@ def test_sign_in_with_google_button_and_errors(page: Any, server: str) -> None:
         "https://accounts.google.com/o/oauth2/v2/auth?client_id=ui-test-client"
     )
     # Coming back with a refusal explains it on the sign-in screen.
-    page.goto("about:blank")  # a hash-only change would not reload the page
+    # The fixture already opened /ui/: a hash-only change would not reload the page,
+    # and the hash is read at start-up, as after a real sign-in redirect. Load it fresh.
+    page.goto("about:blank")
     page.goto(f"{server}/ui/#sso-error=no-account")
     page.wait_for_selector("#auth-error:not(.hidden)")
     assert "Ask your firm's admin to add you" in page.inner_text("#auth-error")
     assert page.evaluate("window.location.hash") == ""
+    # A background request refused while signed out must not clear that message.
+    assert page.evaluate("fetch('/clients').then((r) => r.status)") == 401
+    page.wait_for_timeout(300)
+    assert page.locator("#auth-error").is_visible()
+    assert "Ask your firm's admin to add you" in page.inner_text("#auth-error")
+
+
+def test_platform_users_super_admin(page: Any, server: str) -> None:
+    # Another firm signs up on its own (outside this browser).
+    other = f"ui-rao-{uuid.uuid4().hex[:8]}@example.in"
+    req = urllib.request.Request(
+        f"{server}/auth/signup",
+        data=json.dumps(
+            {
+                "firm_name": "Rao Associates",
+                "full_name": "Rao Owner",
+                "email": other,
+                "password": PASSWORD,
+            }
+        ).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req) as r:  # noqa: S310 (local test server)
+        assert r.status == 201
+    # The platform admin signs up and opens Platform > Users.
+    page.click('[data-auth-mode="signup"]')
+    page.fill("#signup-firm", "Platform Owner Co")
+    page.fill("#signup-name", "Platform Owner")
+    page.fill("#signup-email", PLATFORM_EMAIL)
+    page.fill("#signup-password", PASSWORD)
+    page.click("#signup-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.click("#nav-platform")
+    page.wait_for_selector("#platform-stats .ws-stat")
+    page.click("#open-admin")
+    # The admin console: overview first.
+    page.wait_for_selector("body[data-ready='1']", state="attached")
+    page.wait_for_selector("#chart svg")
+    page.click('.nav-item[data-route="users"]')
+    page.wait_for_selector("#u-table tbody tr")
+    page.fill("#u-q", other)
+    _until(page, "() => document.querySelectorAll('#u-table tbody tr').length === 1")
+    assert "Rao Associates" in page.inner_text("#u-table")
+    page.click("#u-table tbody tr")
+    page.wait_for_selector("#panel:not([hidden]) [data-act='reset-password']")
+    page.click("[data-act='reset-password']")
+    page.click("#dialog-ok")
+    page.wait_for_selector("#u-secret")
+    assert len(page.inner_text("#u-secret").strip()) >= 10
+    page.click("#panel-close")
+    # The firm's page shows its people and the change.
+    page.click("#u-table tbody tr a.link")
+    page.wait_for_selector(".hero h1 >> text=Rao Associates")
+    page.click("[data-tab='activity']")
+    page.wait_for_selector("#fd-tab >> text=reset the password for Rao Owner")
+    page.click('.nav-item[data-route="log"]')
+    page.wait_for_selector("#l-card >> text=reset the password for Rao Owner")
+
+
+def _api_signup(server: str, firm: str, name: str, email: str) -> None:
+    req = urllib.request.Request(
+        f"{server}/auth/signup",
+        data=json.dumps(
+            {"firm_name": firm, "full_name": name, "email": email, "password": PASSWORD}
+        ).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req):  # noqa: S310 (local test server)
+            pass
+    except urllib.error.HTTPError as err:  # already signed up by another test
+        assert err.code == 409, err.code
+
+
+def test_support_ticket_round_trip(page: Any, server: str) -> None:
+    _api_signup(server, "Platform Owner Co", "Platform Owner", PLATFORM_EMAIL)
+    # A firm raises a ticket from Help and support.
+    _signup(page, "Ticket Firm")
+    page.click("#nav-support")
+    page.wait_for_selector("#support-table tbody")
+    page.click("#btn-new-ticket")
+    page.fill("#tk-subject", "Cannot download GSTR-1 JSON")
+    page.select_option("#tk-category", "filing")
+    page.fill("#tk-body", "The download button does nothing.")
+    page.click("#ticket-form button[type=submit]")
+    page.wait_for_selector(".support-thread >> text=The download button does nothing.")
+    # ADR 0055: attach a screenshot to the ticket.
+    page.set_input_files(
+        "#tk-file",
+        {"name": "portal-error.png", "mimeType": "image/png", "buffer": PNG_BYTES},
+    )
+    page.wait_for_selector(".support-thread .file-chip >> text=portal-error.png")
+    page.click("#drawer-close")
+    page.wait_for_selector("#support-table >> text=Cannot download GSTR-1 JSON")
+
+    # The platform admin answers in the console (a second browser session).
+    admin = page.context.browser.new_page(viewport={"width": 1400, "height": 1000})
+    admin.goto(f"{server}/ui/")
+    admin.wait_for_selector("#login-form:not(.hidden)")
+    admin.fill("#login-email", PLATFORM_EMAIL)
+    admin.fill("#login-password", PASSWORD)
+    admin.click("#login-form button[type=submit]")
+    admin.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    admin.goto(f"{server}/ui/admin.html#/support")
+    admin.wait_for_selector("#t-table >> text=Cannot download GSTR-1 JSON")
+    admin.click("#t-table tbody tr >> text=Cannot download GSTR-1 JSON")
+    admin.wait_for_selector("#composer")
+    # The admin sees the firm's file and can download it.
+    with admin.expect_download() as dl:
+        admin.click(".file-chip >> text=portal-error.png")
+    assert dl.value.suggested_filename == "portal-error.png"
+    admin.set_input_files(
+        "#c-file",
+        {"name": "steps.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.7\n%..."},
+    )
+    admin.wait_for_selector(".msg.staff .file-chip >> text=steps.pdf")
+    admin.click("[data-mode='note']")
+    admin.fill("#c-body", "Check the browser console.")
+    admin.click("#c-send")
+    admin.wait_for_selector(".msg.note >> text=Check the browser console.")
+    admin.fill("#c-body", "Fixed: please try again.")
+    admin.click("#c-send")
+    admin.wait_for_selector(".msg.staff >> text=Fixed: please try again.")
+    assert "Waiting on customer" in admin.inner_text(".page-head")
+
+    # The firm sees the reply, never the internal note, and marks it solved.
+    page.click("#support-table tbody tr")
+    page.wait_for_selector(".support-thread >> text=Fixed: please try again.")
+    assert "browser console" not in page.inner_text(".support-thread")
+    page.click("#tk-resolve")
+    page.wait_for_selector(".support-meta >> text=Resolved")
+
+
+def test_announcement_and_system_status(page: Any, server: str) -> None:
+    _api_signup(server, "Platform Owner Co", "Platform Owner", PLATFORM_EMAIL)
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", PLATFORM_EMAIL)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    title = f"Maintenance {uuid.uuid4().hex[:6]}"
+    page.goto(f"{server}/ui/admin.html#/system")
+    page.wait_for_selector("[data-check='email']")
+    assert "Platform admins" in page.inner_text("#content")
+    page.goto(f"{server}/ui/admin.html#/announcements")
+    page.click("#a-new")
+    page.fill("#a-title", title)
+    page.fill("#a-body", "Sunday 10 pm to 11 pm IST")
+    page.select_option("#a-level", "maintenance")
+    page.click("#a-form button[type=submit]")
+    page.wait_for_selector(f"#a-card >> text={title}")
+    assert "Live" in page.inner_text("#a-card")
+
+    # Any firm sees the banner, and can close it.
+    firm = page.context.browser.new_page(viewport={"width": 1400, "height": 1000})
+    firm.goto(f"{server}/ui/")
+    _signup(firm, "Banner Firm")
+    firm.wait_for_selector(f"#announcements >> text={title}")
+    firm.click(f"[data-ann] >> text={title} >> xpath=.. >> xpath=.. >> .ann-close")
+    firm.wait_for_selector(f"#announcements >> text={title}", state="detached")
+
+
+def test_quick_search_and_firm_notes(page: Any, server: str) -> None:
+    _api_signup(server, "Platform Owner Co", "Platform Owner", PLATFORM_EMAIL)
+    firm = f"Kolkata Desk {uuid.uuid4().hex[:6]}"
+    _api_signup(server, firm, "Sourav Ghosh", f"ui-kd-{uuid.uuid4().hex[:8]}@example.in")
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", PLATFORM_EMAIL)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.goto(f"{server}/ui/admin.html#/overview")
+    page.wait_for_selector("body[data-ready='1']", state="attached")
+    # Ctrl+K: type part of the firm's name, Enter opens it.
+    page.keyboard.press("Control+k")
+    page.wait_for_selector("#palette:not([hidden])")
+    page.fill("#palette-q", firm[-6:])
+    page.wait_for_selector(".palette-group >> text=Firms")
+    page.keyboard.press("Enter")
+    page.wait_for_selector(f".hero h1 >> text={firm}")
+    page.click("[data-tab='notes']")
+    page.fill("#fd-note", "Renewal call in March")
+    page.check("#fd-note-pin")
+    page.click("#fd-note-form button[type=submit]")
+    page.wait_for_selector(".note.pinned >> text=Renewal call in March")
+    # "/" opens it too; a page name works.
+    page.keyboard.press("Escape")
+    page.click("body")
+    page.keyboard.press("/")
+    page.fill("#palette-q", "system")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("[data-check='email']")
+
+
+def test_plans_and_trial_reminder(page: Any, server: str) -> None:
+    _api_signup(server, "Platform Owner Co", "Platform Owner", PLATFORM_EMAIL)
+    tag = uuid.uuid4().hex[:6]
+    firm, owner = f"Trial Firm {tag}", f"ui-trial-{tag}@example.in"
+    _api_signup(server, firm, "Kavya Rao", owner)
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", PLATFORM_EMAIL)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    # Add a plan in the console.
+    page.goto(f"{server}/ui/admin.html#/plans")
+    page.wait_for_selector("#pl-new")
+    page.click("#pl-new")
+    page.fill("#pl-name", f"Growth {tag}")
+    assert page.input_value("#pl-key") == f"growth-{tag}"
+    page.fill("#pl-seats", "12")
+    page.fill("#pl-price", "2499")
+    page.click("#pl-form button[type=submit]")
+    page.wait_for_selector(f".plan-card >> text=Growth {tag}")
+    # Move the firm to it and give it a week's trial.
+    page.keyboard.press("Control+k")
+    page.fill("#palette-q", firm)
+    page.wait_for_selector(".palette-group >> text=Firms")
+    page.keyboard.press("Enter")
+    page.wait_for_selector(f".hero h1 >> text={firm}")
+    page.click("[data-tab='settings']")
+    page.select_option("#fd-plan", f"growth-{tag}")
+    assert page.input_value("#fd-seats") == "12"
+    page.click("#fd-form button[type=submit]")
+    page.wait_for_selector(f".hero >> text=Growth {tag} plan")
+    page.click("[data-tab='settings']")
+    page.click("[data-extend='7']")
+    page.click("#fd-trial-form button[type=submit]")
+    page.wait_for_selector(".hero >> text=Trial: 7 days left")
+    # The firm's owner sees the reminder and their plan.
+    page.context.clear_cookies()
+    page.goto(f"{server}/ui/")
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", owner)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector(".announcement >> text=Your free trial ends in 7 days")
+    page.click("[data-ann-close^='trial-']")
+    page.wait_for_selector("[data-ann^='trial-']", state="detached")
+    page.click("#nav-team")
+    page.wait_for_selector(f"#team-seats >> text=Growth {tag} plan, free trial until")
+
+
+def test_email_log_and_background_jobs(page: Any, server: str) -> None:
+    _api_signup(server, "Platform Owner Co", "Platform Owner", PLATFORM_EMAIL)
+    req = urllib.request.Request(
+        f"{server}/auth/forgot",
+        data=json.dumps({"email": PLATFORM_EMAIL}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req):  # noqa: S310 (local test server)
+        pass
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", PLATFORM_EMAIL)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.goto(f"{server}/ui/admin.html#/emails")
+    page.wait_for_selector("#e-table tr[data-email] >> text=Reset your GST Copilot password")
+    page.click("#e-chips [data-chip='sent']")
+    page.wait_for_selector("#e-table .pill.ok >> text=Sent")
+    page.click("#e-retry-due")
+    page.wait_for_selector(".toast >> text=Nothing is due for a retry.")
+    page.click('.nav-item[data-route="system"]')
+    page.wait_for_selector("#s-jobs tr[data-job='due-reminders']")
+    page.wait_for_selector("#s-errors")
+    page.wait_for_selector("[data-check='errors']")
+
+
+def test_confirm_email_and_signed_in_devices(page: Any, server: str) -> None:
+    """ADR 0054: the confirm-email reminder, the link, and the list of devices."""
+    from gst_copilot.workspace.security import sign_blob
+
+    tag = uuid.uuid4().hex[:6]
+    email = f"ui-verify-{tag}@example.in"
+    _api_signup(server, f"Verify Firm {tag}", "Neha Joshi", email)
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", email)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.wait_for_selector("#announcements >> text=Confirm your email address")
+    page.click("#btn-verify-resend")
+    page.wait_for_selector(f"text=We sent a new link to {email}")
+    # Signed-in devices: this browser is listed as the current one.
+    page.click("#user-menu-btn")
+    page.click("#btn-devices")
+    page.wait_for_selector(".device-row.current >> text=This device")
+    page.click("#drawer-close")
+    # The link from the email confirms the address and the reminder goes.
+    uid = page.evaluate("fetch('/auth/me').then((r) => r.json()).then((m) => m.user.id)")
+    token = sign_blob({"uid": uid, "email": email}, 3600, "verify-email")
+    page.goto("about:blank")  # an email link opens a fresh page
+    page.goto(f"{server}/ui/#verify={token}")
+    page.wait_for_selector("text=Your email address is confirmed")
+    page.wait_for_selector("#announcements >> text=Confirm your email address", state="detached")
+
+
+def test_sidebar_collapses_and_slides_in(page: Any, server: str) -> None:
+    """ADR 0056: the workspace sidebar collapses to icons (remembered), opens as a
+    drawer on phones; the console sidebar collapses too."""
+    _api_signup(server, "Platform Owner Co", "Platform Owner", PLATFORM_EMAIL)
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", PLATFORM_EMAIL)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    width = "document.getElementById('app-sidebar').getBoundingClientRect().width"
+    page.wait_for_timeout(400)
+    assert page.evaluate(width) > 200
+    page.click("#sidebar-toggle")
+    page.wait_for_selector(".app-layout.shell.sb-mini", state="attached")
+    _until(page, f"() => {width} < 90")
+    assert page.get_attribute("[data-tab='tab-tasks']", "title") == "Tasks"
+    page.click("[data-tab='tab-tasks']")
+    page.wait_for_selector("#tab-tasks.active", state="attached")
+    page.reload()
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    assert page.evaluate("document.querySelector('.app-layout').classList.contains('sb-mini')")
+    page.keyboard.press("Control+b")
+    page.wait_for_selector(".app-layout.shell:not(.sb-mini)", state="attached")
+
+    # On a phone the sidebar is a drawer: open, pick a section, it closes.
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.wait_for_selector("#sidebar-open", state="visible")
+    page.click("#sidebar-open")
+    page.wait_for_selector(".app-layout.sb-open-m", state="attached")
+    page.click("[data-tab='tab-clients']")
+    page.wait_for_selector(".app-layout:not(.sb-open-m)", state="attached")
+    page.wait_for_selector("#tab-clients.active", state="attached")
+    page.set_viewport_size({"width": 1400, "height": 1000})
+
+    # The admin console's sidebar collapses as well.
+    page.goto(f"{server}/ui/admin.html#/overview")
+    page.wait_for_selector("#collapse-btn")
+    page.click("#collapse-btn")
+    page.wait_for_selector("#console.mini", state="attached")
+    page.reload()
+    page.wait_for_selector("#console.mini", state="attached")
+    page.click("#collapse-btn")
+    page.wait_for_selector("#console:not(.mini)", state="attached")
+
+
+def _api(server: str, path: str, body: dict[str, Any], token: str | None = None) -> Any:
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(
+        f"{server}{path}", data=json.dumps(body).encode(), headers=headers, method="POST"
+    )
+    with urllib.request.urlopen(req) as r:  # noqa: S310 (local test server)
+        return json.loads(r.read() or b"null")
+
+
+def test_bell_shows_and_opens_an_assigned_task(page: Any, server: str) -> None:
+    """ADR 0057: a teammate assigns a task; the bell counts it and opens it."""
+    from gst_copilot.recon.gstin import check_char
+
+    tag = uuid.uuid4().hex[:6]
+    owner_email, kavya = f"ui-bell-{tag}@example.in", f"ui-kavya-{tag}@example.in"
+    owner = _api(
+        server,
+        "/auth/signup",
+        {
+            "firm_name": f"Bell Firm {tag}",
+            "full_name": "Arun Iyer",
+            "email": owner_email,
+            "password": PASSWORD,
+        },
+    )["token"]
+    # The admin sets the password (this server emails invites instead of showing one).
+    member = _api(
+        server,
+        "/org/users",
+        {"email": kavya, "full_name": "Kavya Rao", "password": PASSWORD},
+        owner,
+    )
+    g = "29AABCB1234K1Z"
+    client = _api(server, "/clients", {"name": "Bharat Mills", "gstin": g + check_char(g)}, owner)
+    _api(
+        server,
+        "/tasks",
+        {
+            "client_id": client["id"],
+            "title": "Reply to ASMT-10",
+            "assignee_id": member["user"]["id"],
+        },
+        owner,
+    )
+
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", kavya)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.wait_for_selector("#bell-count:not([hidden]) >> text=1")
+    page.click("#bell-btn")
+    item = page.locator('.bell-item.unread:has-text("Arun Iyer assigned you")')
+    item.wait_for()
+    assert "Bharat Mills" in page.inner_text("#bell-list")
+    item.click()
+    page.wait_for_selector("#drawer-title >> text=Reply to ASMT-10")
+    page.wait_for_selector("#bell-count", state="hidden")
+    page.click("#drawer-close")
+    page.click("#bell-btn")
+    page.click("[data-bell-filter='unread']")
+    page.wait_for_selector(".bell-empty >> text=You are all caught up.")
+
+
+def test_quick_search_finds_and_opens(page: Any, server: str) -> None:
+    """ADR 0057: Ctrl+K finds a client by GSTIN and jumps to sections."""
+    from gst_copilot.recon.gstin import check_char
+
+    tag = uuid.uuid4().hex[:6]
+    email = f"ui-qs-{tag}@example.in"
+    owner = _api(
+        server,
+        "/auth/signup",
+        {
+            "firm_name": f"Search Firm {tag}",
+            "full_name": "Isha Menon",
+            "email": email,
+            "password": PASSWORD,
+        },
+    )["token"]
+    g = "33AACCK7890R1Z"
+    gstin = g + check_char(g)
+    _api(server, "/clients", {"name": f"Kaveri Exports {tag}", "gstin": gstin}, owner)
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", email)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.keyboard.press("Control+k")
+    page.wait_for_selector("#qs:not([hidden])")
+    page.fill("#qs-input", gstin[2:10].lower())
+    page.wait_for_selector(f".qs-hit.on >> text=Kaveri Exports {tag}")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#qs", state="hidden")
+    page.wait_for_selector(f"#drawer-title >> text=Kaveri Exports {tag}")
+    page.click("#drawer-close")
+    # Sections by name: arrow down to the second match and open it.
+    page.click("#qs-open")
+    page.fill("#qs-input", "re")
+    page.wait_for_selector(".qs-group >> text=Go to")
+    page.wait_for_selector(".qs-title >> text=Dashboard", state="detached")  # filtered
+    titles = page.locator(".qs-hit .qs-title").all_inner_texts()
+    assert titles[:3] == ["Research", "Reconciliation", "Returns"]
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#tab-reconcile.active", state="attached")
+    # Escape closes without moving.
+    page.keyboard.press("Control+k")
+    page.keyboard.press("Escape")
+    page.wait_for_selector("#qs", state="hidden")
+
+
+SPEECH_STUB = """
+window.__spoken = [];
+window.speechSynthesis.speak = (u) => {
+  window.__spoken.push({ text: u.text, lang: u.lang });
+  window.__utterance = u;
+};
+window.speechSynthesis.cancel = () => {
+  const u = window.__utterance;
+  window.__utterance = null;
+  if (u) u.dispatchEvent(new Event('end'));
+};
+"""
+
+
+def test_ask_by_voice_and_listen_to_the_answer(page: Any, server: str) -> None:
+    """ADR 0060: the mic records real audio and fills the question; Listen reads the
+    answer without citation tags. The transcription server is faked at the network."""
+    tag = uuid.uuid4().hex[:6]
+    email = f"ui-voice-{tag}@example.in"
+    _api(
+        server,
+        "/auth/signup",
+        {
+            "firm_name": f"Voice Firm {tag}",
+            "full_name": "Deepa Nair",
+            "email": email,
+            "password": PASSWORD,
+        },
+    )
+    uploads: list[bytes] = []
+
+    def fake_transcribe(route: Any) -> None:
+        uploads.append(route.request.post_data_buffer or b"")
+        route.fulfill(
+            json={
+                "text": "Can I claim ITC on GSTR-3B?",
+                "raw": "can i claim i t c on g s t r three b",
+                "language": "en",
+                "duration_ms": 640.0,
+                "provider": "openai",
+            }
+        )
+
+    page.route(
+        "**/voice/config",
+        lambda r: r.fulfill(
+            json={"stt": "server", "tts": "browser", "max_seconds": 60, "language": "en-IN"}
+        ),
+    )
+    page.route("**/voice/transcribe", fake_transcribe)
+    page.add_init_script(SPEECH_STUB)
+    page.goto(f"{server}/ui/")
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", email)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.click(".nav-tab[data-tab='tab-ask']")
+
+    page.click("#ask-mic")
+    page.wait_for_selector("#ask-mic[data-state='recording']")
+    page.wait_for_selector("#ask-voice-status >> text=Listening")
+    page.wait_for_timeout(1200)  # record a little of the fake microphone
+    page.click("#ask-mic")
+    page.wait_for_selector("#ask-mic[data-state='idle']")
+    assert page.input_value("#ask-input") == "Can I claim ITC on GSTR-3B?"
+    assert page.inner_text("#ask-voice-status") == "Check the question, then press Ask."
+    # A real recording went up: WebM, which starts with the EBML magic bytes.
+    assert len(uploads) == 1 and b"\x1a\x45\xdf\xa3" in uploads[0]
+
+    # Listen: reads the answer aloud in Indian English, without citation tags.
+    page.evaluate("""() => {
+      document.getElementById('ask-result-container').classList.remove('hidden');
+      const a = document.getElementById('ask-answer-text');
+      a.dataset.raw = '**Yes.** ITC is allowed u/s 16 [CGST-ACT-2017#16] on Rs. 5,000.';
+      a.textContent = 'Yes. ITC is allowed';
+    }""")
+    page.click("#ask-listen")
+    page.wait_for_selector("#ask-listen.on >> text=Stop reading")
+    spoken = page.evaluate("window.__spoken")
+    assert spoken == [
+        {"text": "Yes. ITC is allowed under section 16 on rupees 5,000.", "lang": "en-IN"}
+    ]
+    page.click("#ask-listen")
+    page.wait_for_selector("#ask-listen:not(.on) >> text=Listen")
+
+
+def test_sort_client_documents(page: Any, server: str, tmp_path: Any) -> None:
+    """ADR 0061: photos dropped on the Invoices page come back labelled by type; an
+    unsure one is marked for a person to check. The model is faked at the network."""
+    from PIL import Image
+
+    tag = uuid.uuid4().hex[:6]
+    email = f"ui-docs-{tag}@example.in"
+    _api(
+        server,
+        "/auth/signup",
+        {
+            "firm_name": f"Docs Firm {tag}",
+            "full_name": "Arjun Rao",
+            "email": email,
+            "password": PASSWORD,
+        },
+    )
+    paths = []
+    for name, color in (("inv1.jpg", "white"), ("ewb.jpg", "yellow"), ("blur.jpg", "gray")):
+        p = tmp_path / name
+        Image.new("RGB", (60, 80), color).save(p, "JPEG")
+        paths.append(str(p))
+    sent: list[str] = []
+
+    def guess(key: str, title: str, c: float) -> dict[str, Any]:
+        return {"key": key, "title": title, "confidence": c}
+
+    def fake_classify(route: Any) -> None:
+        sent.append(route.request.headers.get("content-type", ""))
+        inv, ewb = guess("tax_invoice", "Tax invoice", 0.91), guess("eway_bill", "E-way bill", 0.83)
+        route.fulfill(
+            json={
+                "results": [
+                    {
+                        "filename": "inv1.jpg",
+                        **inv,
+                        "advice": "Check it in Invoice details.",
+                        "top": [inv, guess("receipt", "Shop receipt", 0.05)],
+                    },
+                    {
+                        "filename": "ewb.jpg",
+                        **ewb,
+                        "advice": "Match it to its invoice.",
+                        "top": [ewb, inv],
+                    },
+                    {
+                        "filename": "blur.jpg",
+                        "key": "unsure",
+                        "title": "Unsure",
+                        "confidence": 0.31,
+                        "advice": "Could be a receipt; check it by eye.",
+                        "top": [guess("receipt", "Shop receipt", 0.31), inv],
+                    },
+                ]
+            }
+        )
+
+    page.route(
+        "**/documents/types",
+        lambda r: r.fulfill(
+            json={
+                "enabled": True,
+                "types": [{"key": "tax_invoice", "title": "Tax invoice", "advice": "x"}],
+            }
+        ),
+    )
+    page.route("**/documents/classify", fake_classify)
+    page.goto(f"{server}/ui/")
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", email)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.click(".nav-tab[data-tab='tab-invoice']")
+    page.set_input_files("#input-docsort", paths)
+    page.wait_for_selector(".docsort-card >> nth=2")
+    # The three photos went up in one multipart request.
+    assert len(sent) == 1 and sent[0].startswith("multipart/form-data")
+    types = [" ".join(t.split()) for t in page.locator(".docsort-type").all_inner_texts()]
+    assert types == ["Tax invoice 91%", "E-way bill 83%", "Unsure 31%"]
+    assert page.locator(".docsort-card.unsure").count() == 1
+    assert "Also possible: Shop receipt 31%" in page.inner_text(".docsort-card.unsure")
+    assert page.inner_text("#docsort-status") == "Done. 1 needs a look by eye."
+    assert page.locator(".docsort-card img").first.get_attribute("src").startswith("blob:")

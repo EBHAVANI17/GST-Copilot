@@ -134,7 +134,29 @@ python -m gst_copilot.client "What are the conditions for taking input tax credi
 # 3. Evaluate on your golden set; usage report from real questions
 python -m gst_copilot.evals evals/golden.jsonl
 python -m gst_copilot.observe --days 7
+
+# 4. Standard metrics on the same answers (pip install -e ".[evals]"; evals/README.md)
+python -m gst_copilot.evals.ragas_run reports/eval-<time>.dataset.jsonl     # Ragas
+GSTC_EVAL_DATASET=reports/eval-<time>.dataset.jsonl pytest -m llm_eval tests/llm_evals   # DeepEval
+cd evals/promptfoo && npx promptfoo@latest eval -j 1                          # Promptfoo
 ```
+
+Traces of every answer (embed, retrieve, rerank, generate, tokens, errors) can go to
+Arize Phoenix or Langfuse over OpenTelemetry: see [docs/tracing.md](docs/tracing.md).
+
+Questions can be spoken (Whisper, or the browser's own recognition) and answers read
+aloud: see [docs/voice.md](docs/voice.md).
+
+Clients' photos and scans can be sorted by type (invoice, e-way bill, bank statement,
+receipt, notice...) with CLIP, zero-shot: see [docs/document-sorting.md](docs/document-sorting.md).
+
+Vector search can run on Qdrant instead of pgvector: see [docs/qdrant.md](docs/qdrant.md).
+
+Production monitoring (Prometheus metrics and alerts, a Grafana dashboard, and a daily
+quality report on real answers): see [docs/monitoring.md](docs/monitoring.md).
+
+Everything can run on free, open-source software, including the answering model
+(Qwen2.5 on Ollama or llama.cpp): see [docs/free-and-open-source.md](docs/free-and-open-source.md).
 
 ## Results
 
@@ -263,7 +285,8 @@ src/gst_copilot/
   ingest/            manifest → extract → repair → section chunks → embed → store
   rag/               retriever, reranker, glossary, section expansion, prompt, LLM, ask service
   observe/           ask logs, usage report, tokens and cost
-  evals/             golden sets, metrics, checker, LLM judge, evaluation CLI
+  evals/             golden sets, metrics, checker, LLM judge, evaluation CLI,
+                     Ragas / DeepEval / Promptfoo adapters (ADR 0058)
   client.py          terminal client for streamed answers
 corpus/              manifest.csv (committed) and raw/ documents (not committed)
 evals/               golden.jsonl and holdout.jsonl

@@ -66,3 +66,35 @@ def percentile(values: Sequence[float], p: float) -> float:
 def ratio(numerator: float, denominator: int) -> float | None:
     """None (not 0) when there is nothing to measure, so reports don't mislead."""
     return round(numerator / denominator, 3) if denominator else None
+
+
+# --- ID-based context precision and recall (the Ragas definitions, no LLM needed) ---
+# The golden set already says which (document, section) pairs hold the answer, so
+# retrieval can be scored exactly. Ragas' LLM versions estimate the same numbers by
+# asking a model whether each passage is relevant; these are the ground truth.
+
+
+def context_precision(retrieved_ids: Sequence[str], reference_ids: set[str]) -> float | None:
+    """Rank-aware precision: the mean of precision@k at each rank holding a relevant
+    passage. 1.0 when every relevant passage comes before every irrelevant one.
+    None when there is nothing to find (unanswerable or no expected sections)."""
+    if not reference_ids:
+        return None
+    hits, total = 0, 0.0
+    for k, rid in enumerate(retrieved_ids, start=1):
+        if rid in reference_ids:
+            hits += 1
+            total += hits / k
+    return total / hits if hits else 0.0
+
+
+def context_id_recall(retrieved_ids: Sequence[str], reference_ids: set[str]) -> float | None:
+    """Share of the expected (document, section) pairs that were retrieved at all."""
+    if not reference_ids:
+        return None
+    return len(reference_ids & set(retrieved_ids)) / len(reference_ids)
+
+
+def mean_of(values: Sequence[float | None]) -> float | None:
+    present = [v for v in values if v is not None]
+    return round(sum(present) / len(present), 3) if present else None

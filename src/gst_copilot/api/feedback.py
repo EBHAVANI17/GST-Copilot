@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gst_copilot import metrics
 from gst_copilot.db.session import get_session
 from gst_copilot.observe.store import set_feedback
 from gst_copilot.workspace.deps import ToolUser
@@ -32,4 +33,5 @@ async def feedback_endpoint(
     org_id = principal.org.id if principal else None
     if not await set_feedback(session, body.ask_id, body.rating, body.note, org_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No answer with ask_id {body.ask_id}.")
+    metrics.observe_feedback(body.rating)
     return FeedbackResponse()

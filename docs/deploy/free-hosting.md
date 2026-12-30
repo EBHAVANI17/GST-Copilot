@@ -48,8 +48,29 @@ Render URL.
    3. Then set `ALLOW_SIGNUP=false` in Render (Environment), so strangers cannot
       create firms on your instance.
 4. **Optional settings** (Render, then Environment):
-   - `PLATFORM_ADMIN_EMAILS=you@example.com`: shows the Platform tab. You must turn on
-     2FA.
+   - `PLATFORM_ADMIN_EMAILS=you@example.com`: opens the admin console for you, at
+     `/ui/admin.html` or from the Platform tab. You must turn on 2FA (account menu,
+     Two-factor sign-in) before it appears.
+     - **Overview:** growth, active users and a "needs attention" list.
+     - **Support:** tickets firms raise from the Support tab in their workspace. With
+       email set up, you are emailed about new tickets and replies.
+     - **Announcements:** banners in every firm's workspace, for maintenance or news.
+     - **System status:** which of these settings are working, and how to fix the rest.
+       Open it after changing environment variables.
+     - Press Ctrl+K anywhere in the console to find a firm, user or ticket. Each firm has a
+       private Notes tab for your own records.
+     - Set up what you sell under Plans (seats, price shown, free trial days, which plan
+       new sign-ups get). Give or extend a firm's trial on its Plan and seats tab.
+     - Email log shows every email sent, and why one failed; failures are retried by
+       themselves (needs JOBS_TOKEN). System status lists the background jobs' last runs
+       and any server errors with their request IDs.
+     - On the live site /metrics and the API docs are closed: set METRICS_TOKEN to read
+       metrics, API_DOCS_ENABLED=true for the docs.
+     - **Firms:** every firm, its plan, seats and activity.
+     - **Users:** every user of every firm, with search and filters. Manage a user to
+       reset their password, unlock them, sign them out, turn off two-factor or
+       deactivate them.
+     - **Admin log:** what you changed.
    - Email invites and password resets: `EMAIL_BACKEND=smtp`, `SMTP_HOST`,
      `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM` and `APP_BASE_URL`
      (your Render URL). A free SMTP service such as Brevo works: step by step in

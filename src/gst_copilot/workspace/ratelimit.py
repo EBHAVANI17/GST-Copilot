@@ -24,6 +24,8 @@ AUTH_PATHS = {
     "/auth/signup",
     "/auth/forgot",
     "/auth/set-password",
+    "/auth/verify-email",
+    "/auth/verify-email/resend",
 }
 TOOL_PATHS = {
     "/ask",
@@ -33,6 +35,9 @@ TOOL_PATHS = {
     "/notices/read",
     "/check-invoice",
     "/check-invoice/upload",
+    "/voice/transcribe",
+    "/voice/speak",
+    "/documents/classify",
 }
 EXEMPT_PREFIXES = ("/health", "/ready", "/ui", "/metrics", "/docs", "/openapi.json", "/redoc")
 SESSION_COOKIE = "gstc_session"

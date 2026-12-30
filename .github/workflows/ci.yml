@@ -26,6 +26,13 @@ jobs:
         run: mypy src
       - name: Unit tests
         run: pytest -q
+      # ADR 0063: alert rules are valid and fire (or stay quiet) as their tests expect.
+      - name: Alert rules
+        run: |
+          docker run --rm -v "$PWD/monitoring:/m" -w /m --entrypoint promtool \
+            prom/prometheus:v3.5.0 check rules alerts.yml
+          docker run --rm -v "$PWD/monitoring:/m" -w /m --entrypoint promtool \
+            prom/prometheus:v3.5.0 test rules alerts_test.yml
 
   # 2. Real Postgres + Redis: run migrations and hit /ready against them.
   integration:
@@ -43,12 +50,17 @@ jobs:
           --health-cmd "pg_isready -U gst -d gst_copilot"
           --health-interval 5s --health-timeout 3s --health-retries 10
       redis:
-        image: redis:7-alpine
+        image: valkey/valkey:8-alpine  # open-source Redis fork (ADR 0064)
         ports: ["6379:6379"]
+      # ADR 0062: the Qdrant parity tests run against a real server here.
+      qdrant:
+        image: qdrant/qdrant:v1.21.0
+        ports: ["6333:6333"]
     env:
       APP_ENV: ci
       DATABASE_URL: postgresql+asyncpg://gst:gst@localhost:5432/gst_copilot
       REDIS_URL: redis://localhost:6379/0
+      QDRANT_TEST_URL: http://localhost:6333
       # No model downloads in CI; the real models are tested locally.
       EMBEDDING_PROVIDER: fake
       RERANKER: fake
@@ -61,7 +73,9 @@ jobs:
       - run: pip install -e ".[dev]"
       - name: Migrate
         run: alembic upgrade head
-      - name: Integration tests (real Postgres + pgvector)
+      - name: Wait for Qdrant
+        run: for i in $(seq 1 30); do curl -sf http://localhost:6333/readyz && break; sleep 2; done
+      - name: Integration tests (real Postgres + pgvector, Qdrant parity)
         run: pytest -q -m integration
       - name: Firm workspace tests on Postgres (M7)
         run: |

@@ -116,6 +116,9 @@ class Settings(BaseSettings):
     # "Authorization: Bearer <token>"; otherwise restrict /metrics at your proxy.
     metrics_enabled: bool = True
     metrics_token: str = ""
+    # In staging and production /metrics without METRICS_TOKEN answers 404 (ADR 0053).
+    # The interactive API docs (/docs, /openapi.json) are off there unless this is true.
+    api_docs_enabled: bool = False
     # Where links in emails point, e.g. https://gst.example.in (no trailing slash).
     app_base_url: str = "http://localhost:8000"
     # "Sign in with Google / Microsoft" (ADR 0047). A provider shows on the sign-in page
@@ -164,6 +167,13 @@ class Settings(BaseSettings):
     # merged with Reciprocal Rank Fusion. Hybrid lowered section_hit@5 (0.875 -> 0.75) on
     # the golden set, so it stays opt-in until a reranker is added (see ADR 0005).
     retrieval_mode: Literal["hybrid", "vector"] = "vector"
+    # Where vector search runs (ADR 0062). "pgvector": in Postgres (default). "qdrant":
+    # a Qdrant index kept in step with Postgres; keyword search stays in Postgres.
+    vector_store: Literal["pgvector", "qdrant"] = "pgvector"
+    qdrant_url: str = ""  # e.g. http://qdrant:6333 or a Qdrant Cloud URL
+    qdrant_api_key: str = ""
+    qdrant_path: str = ""  # embedded Qdrant in a local folder (no server); empty + no URL = memory
+    qdrant_collection: str = "gst_chunks"
     # How many candidates each search returns before fusion.
     retrieval_candidates: int = 30
     # RRF constant: score = sum of 1 / (rrf_k + rank). 60 is the usual default.
@@ -197,11 +207,65 @@ class Settings(BaseSettings):
     # Store every /ask in the ask_logs table (question, passages, answer, timings).
     # Questions can contain personal or business details: see ADR 0012 on retention.
     ask_log_enabled: bool = True
+    # Traces of each answer (ADR 0059), sent over OTLP/HTTP to Arize Phoenix, Langfuse or
+    # any OpenTelemetry backend. Empty = off. Phoenix: http://localhost:6006/v1/traces
+    tracing_endpoint: str = ""
+    tracing_headers: str = ""  # "Name=value,Name2=value2" sent with every export
+    # Question and answer text in traces. Off: they can name clients and amounts.
+    tracing_capture_content: bool = False
+    tracing_service_name: str = "gst-copilot"
+    # Langfuse shortcut: with both keys (and no TRACING_ENDPOINT) traces go to
+    # <langfuse_host>/api/public/otel/v1/traces with the keys as Basic auth.
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_host: str = "https://cloud.langfuse.com"
 
     # --- Safety (M5, ADR 0025) ---
     # Longest question /ask accepts, after trimming spaces. Longer ones get 422: a
     # long question is more room for instructions aimed at the model, and more tokens.
     ask_max_question_chars: int = 1000
+
+    # --- Voice: spoken questions and answers read aloud (ADR 0060) ---
+    # "off": the browser's own speech recognition (if it has one); "openai": an
+    # OpenAI-compatible /audio/transcriptions server (OpenAI, Groq, Speaches...);
+    # "local": faster-whisper in this process (pip install ".[voice]").
+    stt_provider: Literal["off", "openai", "local"] = "off"
+    stt_base_url: str = ""  # empty = the LLM server's URL
+    stt_api_key: str = ""
+    # OpenAI: whisper-1. Groq: whisper-large-v3-turbo. local: small.en, base.en, ...
+    stt_model: str = "whisper-1"
+    stt_language: str = "en"  # empty = let Whisper detect (e.g. for Hindi questions)
+    stt_timeout_seconds: float = 60.0
+    stt_max_seconds: int = 60  # the page stops recording after this long
+    # "browser": the page reads answers aloud with the device's voices (free, offline);
+    # "openai": an OpenAI-compatible /audio/speech server (OpenAI tts-1, Kokoro-FastAPI).
+    tts_provider: Literal["browser", "openai"] = "browser"
+    tts_base_url: str = ""
+    tts_api_key: str = ""
+    tts_model: str = "tts-1"
+    tts_voice: str = "alloy"
+    # Language for browser recognition and voices: Indian English by default.
+    voice_locale: str = "en-IN"
+
+    # --- Sorting scanned documents by type with CLIP (ADR 0061) ---
+    # "clip" downloads fastembed's CLIP ViT-B/32 (about 600 MB, from Hugging Face) on
+    # first use; needs about 1 GB of RAM, so leave "off" on a 512 MB free host.
+    doc_classifier: Literal["off", "clip"] = "off"
+    doc_classifier_model: str = "Qdrant/clip-ViT-B-32"
+    doc_classifier_min_confidence: float = 0.45  # below this the answer is "Unsure"
+    doc_classifier_cache_dir: str = ""  # empty = fastembed's default cache
+
+    # --- Quality of real answers (ADR 0063; python -m gst_copilot.evals.online) ---
+    quality_min_answers: int = 20  # no verdict on less traffic than this
+    quality_min_votes: int = 10
+    quality_low_evidence_score: float = 0.5  # best passage below this = weak evidence
+    quality_max_refusal_rate: float = 0.35
+    quality_max_invalid_citation_rate: float = 0.02
+    quality_max_uncited_rate: float = 0.05
+    quality_max_weak_evidence_rate: float = 0.25
+    quality_max_not_helpful_rate: float = 0.25
+    quality_max_truncation_rate: float = 0.05
+    quality_max_p95_first_token_ms: float = 8000
 
     # --- ITC reconciliation (M4, ADR 0019) ---
     # Differences up to this many rupees (taxable value or total tax) are rounding,
@@ -234,6 +298,11 @@ class Settings(BaseSettings):
     judge_timeout_seconds: float = 300.0
     # Which prompt in rag/prompt.py PROMPTS to use. m2-v7 won the ablation.
     prompt_version: Literal["m1-v1", "m2-v2", "m2-v3", "m2-v4", "m2-v5", "m2-v6", "m2-v7"] = "m2-v7"
+
+    @property
+    def is_deployed(self) -> bool:
+        """Staging or production: closed-by-default settings apply (ADR 0053)."""
+        return self.app_env in ("staging", "production")
 
     @property
     def chunker_version(self) -> str:

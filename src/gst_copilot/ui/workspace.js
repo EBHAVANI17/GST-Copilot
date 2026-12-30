@@ -145,7 +145,9 @@
         localStorage.removeItem(TOKEN_KEY);
         showAuth('Your session ended. Please sign in again.');
       } else if (ws.config && ws.config.auth_required) {
-        showAuth();
+        // Already on the sign-in screen: keep any message it shows (e.g. why a Google
+        // sign-in failed) rather than let a background request's 401 clear it.
+        if (document.getElementById('auth-screen').classList.contains('hidden')) showAuth();
       }
     }
     return res;
@@ -334,6 +336,7 @@
       try { await api('/auth/logout-all', { method: 'POST' }); } catch (_) { /* signing out anyway */ }
       signOut();
     });
+    document.getElementById('btn-devices').addEventListener('click', () => openDevicesDrawer());
     document.getElementById('btn-change-password').addEventListener('click', () => openPasswordDrawer(false));
     document.getElementById('btn-two-factor').addEventListener('click', () => openTwoFactorDrawer(false));
     document.getElementById('btn-reminders').addEventListener('click', async () => {
@@ -433,43 +436,48 @@
   }
 
   async function renderPlatform() {
-    const q = document.getElementById('platform-search').value.trim();
-    const [stats, firms] = await Promise.all([
-      api('/platform/stats'),
-      api(`/platform/firms${q ? `?q=${encodeURIComponent(q)}` : ''}`),
-    ]);
+    const stats = await api('/platform/stats');
     document.getElementById('platform-stats').innerHTML = [
       ['Firms', `${stats.active_firms} active of ${stats.firms}`],
-      ['Members', stats.members],
-      ['With 2FA', stats.members_with_2fa],
-      ['Clients', stats.clients],
+      ['New firms, 30 days', stats.new_firms_30d],
+      ['Users', stats.members],
+      ['Signed in, 30 days', stats.signed_in_30d],
     ].map(([k, v]) => `<div class="ws-stat"><span class="ws-stat-label">${h(k)}</span><span class="ws-stat-value">${h(v)}</span></div>`).join('');
-    const table = document.getElementById('platform-table');
-    table.innerHTML = `
-      <thead><tr><th>Firm</th><th>Plan</th><th>Seats</th><th>Members</th><th>Clients</th><th>Open tasks</th><th>Last activity</th><th>Status</th></tr></thead>
-      <tbody>${firms.map((f) => `
-        <tr class="${f.is_active ? '' : 'ws-muted'}">
-          <td><strong>${h(f.name)}</strong><div class="ws-task-sub">${h(f.slug)}</div></td>
-          <td><input type="text" class="text-input ws-inline-select" value="${h(f.plan)}" data-plan="${f.id}" maxlength="30" aria-label="Plan"></td>
-          <td><input type="number" class="text-input ws-inline-select ws-seat-input" value="${f.seat_limit}" min="0" data-seats="${f.id}" aria-label="Seat limit (0 = unlimited)"></td>
-          <td>${f.members}</td><td>${f.clients}</td><td>${f.open_tasks}</td>
-          <td>${f.last_activity_at ? fmtWhen(f.last_activity_at) : '-'}</td>
-          <td><button type="button" class="text-link" data-firm-active="${f.id}" data-active="${f.is_active}">${f.is_active ? 'Active: deactivate' : 'Deactivated: activate'}</button></td>
-        </tr>`).join('')}</tbody>`;
-    const save = async (id, body, message) => {
-      try { await api(`/platform/firms/${id}`, { method: 'PATCH', json: body }); toast(message); } catch (err) { toast(err.message, 'error'); }
-      renderPlatform().catch(() => {});
-    };
-    table.querySelectorAll('[data-plan]').forEach((el) => el.addEventListener('change', () => save(el.dataset.plan, { plan: el.value.trim() }, 'Plan saved.')));
-    table.querySelectorAll('[data-seats]').forEach((el) => el.addEventListener('change', () => save(el.dataset.seats, { seat_limit: Number(el.value) }, 'Seat limit saved.')));
-    table.querySelectorAll('[data-firm-active]').forEach((b) => b.addEventListener('click', () => {
-      const active = b.dataset.active === 'true';
-      if (active && !confirm('Deactivate this firm? All its members are signed out and cannot sign in.')) return;
-      save(b.dataset.firmActive, { is_active: !active }, active ? 'Firm deactivated.' : 'Firm activated.');
-    }));
   }
 
   // ------------------------------------------------------- two-factor (M10)
+
+  // ADR 0054: where this person is signed in; sign out any one of them.
+  async function openDevicesDrawer() {
+    openDrawer('Signed-in devices', 'ACCOUNT', '<div class="loading-text">Loading...</div>');
+    const body = document.getElementById('drawer-body');
+    let rows = [];
+    try { rows = await api('/auth/sessions'); } catch (err) {
+      body.innerHTML = `<div class="alert alert-error">${h(err.message)}</div>`;
+      return;
+    }
+    const ago = (iso) => {
+      const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+      return m < 5 ? 'Active now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    };
+    body.innerHTML = `
+      <p class="section-desc">Sign out anywhere you do not recognise. Older sign-ins from before this list existed are not shown; "Sign out on all devices" ends those too.</p>
+      <ul class="device-list" id="device-list">${rows.map((d) => `
+        <li class="device-row${d.current ? ' current' : ''}" data-device="${d.id}">
+          <span class="device-icon" aria-hidden="true">${/iPhone|Android/.test(d.device) ? '&#9744;' : '&#9635;'}</span>
+          <span class="device-text"><strong>${h(d.device)}</strong>
+            <span>${d.current ? 'This device' : h(ago(d.last_seen_at))}${d.ip_hint ? ` &middot; ${h(d.ip_hint)}` : ''} &middot; signed in ${h(new Date(d.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }))}</span></span>
+          ${d.current ? '<span class="badge badge-green">Current</span>' : `<button type="button" class="btn btn-sm btn-outline" data-end="${d.id}">Sign out</button>`}
+        </li>`).join('') || '<li class="empty-state">No other devices.</li>'}</ul>`;
+    body.querySelectorAll('[data-end]').forEach((b) => b.addEventListener('click', async () => {
+      try {
+        await api(`/auth/sessions/${b.dataset.end}`, { method: 'DELETE' });
+        b.closest('li').classList.add('leaving');
+        setTimeout(() => b.closest('li').remove(), 250);
+        toast('Signed out that device.');
+      } catch (err) { toast(err.message, 'error'); }
+    }));
+  }
 
   function openTwoFactorDrawer(forced) {
     const on = ws.me.user.totp_enabled;
@@ -593,10 +601,76 @@
       else openTwoFactorDrawer(true);
       return;
     }
+    renderAnnouncements();
+    if (ws.verifiedNotice) {
+      const n = ws.verifiedNotice; ws.verifiedNotice = null;
+      if (n.startsWith('!')) toast(n.slice(1), 'error'); else toast(n);
+    }
     await Promise.all([loadUsers(), loadClientOptions()]);
-    goto('tab-dashboard');
+    // A link from a support email (/ui/#support) opens Help and support.
+    if (window.location.hash === '#support') {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      goto('tab-support');
+    } else {
+      goto('tab-dashboard');
+    }
     document.body.dataset.wsReady = '1'; // the workspace has loaded: browser tests wait for this
     if (user.must_change_password) openPasswordDrawer(true);
+  }
+
+  // Banners from the people who run the platform (ADR 0050). Closing one hides it on
+  // this browser; a new announcement shows again.
+  const DISMISSED_KEY = 'gst_dismissed_announcements';
+  async function renderAnnouncements() {
+    const box = document.getElementById('announcements');
+    if (!box) return;
+    let items = [];
+    try { items = await api('/announcements/current'); } catch (_) { items = []; }
+    // ADR 0052: owners and admins get a reminder in a trial's last week and after it ends.
+    if (can('manage_firm')) {
+      try {
+        const plan = await api('/org/plan');
+        if (plan.trial_state === 'ending' || plan.trial_state === 'ended') {
+          const until = new Date(`${plan.trial_ends_at}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+          const left = plan.trial_days_left;
+          items.unshift({
+            id: `trial-${plan.trial_ends_at}`,
+            level: 'warning',
+            title: plan.trial_state === 'ended' ? `Your free trial ended on ${until}.`
+              : left === 0 ? 'Your free trial ends today.' : `Your free trial ends in ${left} day${left === 1 ? '' : 's'} (${until}).`,
+            body: 'To keep going on your plan, raise a ticket in Support and we will set it up.',
+          });
+        }
+      } catch (_) { /* plan is optional */ }
+    }
+    let dismissed = [];
+    try { dismissed = JSON.parse(localStorage.getItem(DISMISSED_KEY) || '[]').map(String); } catch (_) { dismissed = []; }
+    const shown = items.filter((a) => !dismissed.includes(String(a.id)));
+    // ADR 0054: until the address is confirmed, a reminder that cannot be dismissed.
+    if (ws.me && ws.me.user.email_verified === false) {
+      shown.unshift({ id: 'verify', level: 'warning', verify: true,
+        title: `Confirm your email address (${ws.me.user.email}).`,
+        body: 'Open the link we sent you. Invites and password resets go to this address.' });
+    }
+    box.hidden = shown.length === 0;
+    box.innerHTML = shown.map((a) => `
+      <div class="announcement ${h(a.level)}" role="status" data-ann="${a.id}">
+        <span class="ann-label">${a.level === 'maintenance' ? 'Maintenance' : a.level === 'warning' ? 'Important' : 'News'}</span>
+        <span class="ann-text"><strong>${h(a.title)}</strong>${a.body ? ` <span>${h(a.body)}</span>` : ''}</span>
+        ${a.verify ? '<button type="button" class="btn btn-sm btn-outline ann-action" id="btn-verify-resend">Send the link again</button>'
+          : `<button type="button" class="ann-close" aria-label="Dismiss announcement" data-ann-close="${a.id}">&times;</button>`}
+      </div>`).join('');
+    const resend = document.getElementById('btn-verify-resend');
+    if (resend) resend.addEventListener('click', async () => {
+      resend.disabled = true;
+      try { toast((await api('/auth/verify-email/resend', { method: 'POST' })).detail); }
+      catch (err) { toast(err.message, 'error'); resend.disabled = false; }
+    });
+    box.querySelectorAll('[data-ann-close]').forEach((b) => b.addEventListener('click', () => {
+      const id = String(b.dataset.annClose);
+      localStorage.setItem(DISMISSED_KEY, JSON.stringify([...dismissed, id].slice(-50)));
+      renderAnnouncements();
+    }));
   }
 
   function goto(tabId) {
@@ -636,6 +710,7 @@
         'tab-platform': renderPlatform,
         'tab-notices': () => (window.gstcNotices ? window.gstcNotices.render() : Promise.resolve()),
         'tab-returns': () => (window.gstcFilings ? window.gstcFilings.render() : Promise.resolve()),
+        'tab-support': () => (window.gstcSupport ? window.gstcSupport.render() : Promise.resolve()),
         'tab-invoice': renderRates,
       };
       const fn = loaders[tab.dataset.tab];
@@ -1045,10 +1120,11 @@
 
   async function renderTeam() {
     await loadUsers();
-    const org = await api('/org');
-    document.getElementById('team-seats').textContent = org.seat_limit
+    const [org, plan] = await Promise.all([api('/org'), api('/org/plan').catch(() => null)]);
+    const planText = plan ? `${plan.name} plan${plan.trial_ends_at ? (plan.trial_state === 'ended' ? ', trial ended' : `, free trial until ${new Date(`${plan.trial_ends_at}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`) : ''}. ` : '';
+    document.getElementById('team-seats').textContent = planText + (org.seat_limit
       ? `${org.seats_used} of ${org.seat_limit} seats in use. Deactivated members do not use a seat.`
-      : `${org.seats_used} active members. Your plan has unlimited seats.`;
+      : `${org.seats_used} active members. Your plan has unlimited seats.`);
     const scopeBox = document.getElementById('team-scope');
     scopeBox.classList.toggle('hidden', !can('manage_firm'));
     document.getElementById('team-scope-select').value = org.staff_client_scope || 'all';
@@ -1320,11 +1396,6 @@
       } catch (err) { toast(err.message, 'error'); }
     });
     document.getElementById('btn-delete-firm').addEventListener('click', openDeleteFirm);
-    let platformTimer;
-    document.getElementById('platform-search').addEventListener('input', () => {
-      clearTimeout(platformTimer);
-      platformTimer = setTimeout(() => renderPlatform().catch((err) => toast(err.message, 'error')), 250);
-    });
     document.getElementById('activity-filter-kind').addEventListener('change', () => renderActivity());
     document.getElementById('btn-new-rate').addEventListener('click', openNewRate);
     const rateInput = document.getElementById('input-import-rates');
@@ -1338,7 +1409,7 @@
   }
 
   // Shared with notices.js (M13).
-  window.gstcWs = { ws, api, h, fmtDate, toast, can, userOptions, userName, goto };
+  window.gstcWs = { ws, api, h, fmtDate, toast, can, userOptions, userName, goto, openTask, openClient };
 
   async function boot() {
     bindAuth();
@@ -1367,6 +1438,15 @@
         showAuth(SSO_ERRORS[back[3]] || SSO_ERRORS.failed);
         return;
       }
+    }
+    const v = window.location.hash.match(/^#verify=([A-Za-z0-9_\-.]+)$/);
+    if (v) {
+      // ADR 0054: the link from the confirmation email.
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      try {
+        await api('/auth/verify-email', { method: 'POST', json: { token: v[1] } });
+        ws.verifiedNotice = 'Thank you. Your email address is confirmed.';
+      } catch (err) { ws.verifiedNotice = `!${err.message}`; }
     }
     const m = window.location.hash.match(/^#setpw=([A-Za-z0-9_\-.]+)$/);
     if (m) {

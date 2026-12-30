@@ -18,11 +18,12 @@ services:
       timeout: 3s
       retries: 10
 
+  # Valkey: the open-source (BSD) fork of Redis, same protocol (ADR 0064).
   redis:
-    image: redis:7-alpine
+    image: valkey/valkey:8-alpine
     ports: ["6379:6379"]
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "valkey-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -38,7 +39,9 @@ services:
       db: {condition: service_healthy}
 
   api:
-    build: .
+    build:
+      context: .
+      args: {EXTRAS: "tracing,qdrant"}  # traces stay off until TRACING_ENDPOINT is set
     env_file: .env
     environment:
       DATABASE_URL: postgresql+asyncpg://gst:gst@db:5432/gst_copilot
@@ -68,6 +71,90 @@ services:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
 
+  # Arize Phoenix: a local trace viewer (ADR 0059). Only with the profile:
+  #   docker compose --profile observability up
+  # and in .env: TRACING_ENDPOINT=http://phoenix:6006/v1/traces
+  # Then open http://localhost:6006. Traces stay on this machine.
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    profiles: [observability]
+    environment:
+      PHOENIX_WORKING_DIR: /data
+      PHOENIX_TELEMETRY_ENABLED: "false"
+    ports: ["6006:6006"]
+    volumes:
+      - phoenix_data:/data
+
+  # ADR 0062: Qdrant as the vector index. docker compose --profile qdrant up, then set
+  # VECTOR_STORE=qdrant and QDRANT_URL=http://qdrant:6333 and run
+  # python -m gst_copilot.rag.qdrant_store sync once.
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    profiles: [qdrant]
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    ports: ["6333:6333"]
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  # ADR 0064: a free, open-source language model on this machine (Ollama, MIT).
+  #   docker compose --profile llm up -d ollama ollama-pull
+  #   then in .env: DOCKER_LLM_BASE_URL=http://ollama:11434/v1  LLM_MODEL=qwen2.5:7b
+  # qwen2.5:7b (Apache 2.0) needs about 6 GB of RAM; qwen2.5:1.5b runs in about 2 GB.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [llm]
+    ports: ["11434:11434"]
+    volumes:
+      - ollama_models:/root/.ollama
+  ollama-pull:
+    image: ollama/ollama:latest
+    profiles: [llm]
+    environment:
+      OLLAMA_HOST: ollama:11434
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-qwen2.5:7b}"]
+    depends_on: [ollama]
+    restart: "no"
+
+  # ADR 0064: an open-source trace viewer (Jaeger, Apache 2.0) instead of Phoenix.
+  #   docker compose --profile jaeger up -d jaeger
+  #   then TRACING_ENDPOINT=http://jaeger:4318/v1/traces; UI on :16686
+  jaeger:
+    image: jaegertracing/all-in-one:1.57.0
+    profiles: [jaeger]
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports: ["16686:16686", "4318:4318"]
+
+  # ADR 0063: metrics, alerts and a dashboard. docker compose --profile monitoring up
+  # Prometheus on :9090 (alerts under /alerts), Grafana on :3000 (admin / admin at first).
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    ports: ["9090:9090"]
+  grafana:
+    image: grafana/grafana:11.6.0
+    profiles: [monitoring]
+    environment:
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/gst-copilot.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+
 volumes:
+  ollama_models:
+  prometheus_data:
+  grafana_data:
+  qdrant_data:
+  phoenix_data:
   pgdata:
   model_cache:

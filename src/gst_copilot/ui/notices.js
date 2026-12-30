@@ -219,7 +219,7 @@
       render().catch((e) => W().toast(e.message, 'error')));
   }
 
-  window.gstcNotices = { render };
+  window.gstcNotices = { render, open: openNotice };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
   else bind();
 })();

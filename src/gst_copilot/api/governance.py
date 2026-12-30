@@ -30,7 +30,10 @@ from gst_copilot.db.models import (
     Notice,
     Organization,
     RateEntry,
+    SupportTicket,
     TaskComment,
+    TicketAttachment,
+    TicketMessage,
     User,
     UserIdentity,
 )
@@ -90,6 +93,37 @@ async def export_firm(principal: Owner, session: Session) -> Response:
         "filings": await rows(Filing, Filing.org_id == oid),
         "filing_notes": await rows(FilingNote, FilingNote.org_id == oid),
         "rates": await rows(RateEntry, RateEntry.org_id == oid),
+        "support_tickets": await rows(SupportTicket, SupportTicket.org_id == oid),
+        # The platform's internal notes are not the firm's data.
+        "support_messages": await rows(
+            TicketMessage, TicketMessage.org_id == oid, TicketMessage.internal.is_(False)
+        ),
+        # Attached files are listed, not included: download them from the ticket.
+        "support_attachments": [
+            {
+                "id": a.id,
+                "ticket_id": a.ticket_id,
+                "filename": a.filename,
+                "content_type": a.content_type,
+                "size": a.size,
+                "created_at": _value(a.created_at),
+            }
+            for a in (
+                await session.execute(
+                    select(
+                        TicketAttachment.id,
+                        TicketAttachment.ticket_id,
+                        TicketAttachment.filename,
+                        TicketAttachment.content_type,
+                        TicketAttachment.size,
+                        TicketAttachment.created_at,
+                    )
+                    .join(TicketMessage, TicketMessage.id == TicketAttachment.message_id)
+                    .where(TicketAttachment.org_id == oid, TicketMessage.internal.is_(False))
+                    .order_by(TicketAttachment.id)
+                )
+            ).all()
+        ],
         "activity": await rows(Activity, Activity.org_id == oid),
     }
     try:
