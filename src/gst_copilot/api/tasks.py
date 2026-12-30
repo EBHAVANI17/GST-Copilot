@@ -3,7 +3,7 @@
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -17,6 +17,7 @@ from gst_copilot.workspace.access import can_see, visible_tasks
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CurrentUser, Manager, Principal
 from gst_copilot.workspace.duedates import DISCLAIMER, annual_item
+from gst_copilot.workspace.ics import tasks_ics
 from gst_copilot.workspace.notify import commenters, notify, reviewers
 from gst_copilot.workspace.schemas import TaskOut
 
@@ -84,17 +85,34 @@ async def _task(session: AsyncSession, principal: Principal, task_id: int) -> Co
     return t
 
 
-@router.get("", response_model=list[TaskOut])
-async def list_tasks(
-    principal: CurrentUser,
-    session: Session,
-    status_: Annotated[str | None, Query(alias="status", description="Comma-separated")] = None,
-    assignee: Annotated[str | None, Query(description='"me", "none" or a user id')] = None,
-    client_id: int | None = None,
-    due_within_days: Annotated[int | None, Query(ge=0, le=366)] = None,
-    overdue: bool = False,
-    limit: Annotated[int, Query(ge=1, le=1000)] = 500,
-) -> list[TaskOut]:
+class TaskFilters:
+    """The task-list filters, shared by the list and the calendar file."""
+
+    def __init__(
+        self,
+        status_: Annotated[str | None, Query(alias="status", description="Comma-separated")] = None,
+        assignee: Annotated[str | None, Query(description='"me", "none" or a user id')] = None,
+        client_id: int | None = None,
+        due_within_days: Annotated[int | None, Query(ge=0, le=366)] = None,
+        overdue: bool = False,
+        due_from: Annotated[date | None, Query(description="Due on or after (calendar)")] = None,
+        due_to: Annotated[date | None, Query(description="Due on or before (calendar)")] = None,
+    ) -> None:
+        self.status = status_
+        self.assignee = assignee
+        self.client_id = client_id
+        self.due_within_days = due_within_days
+        self.overdue = overdue
+        self.due_from = due_from
+        self.due_to = due_to
+
+
+Filters = Annotated[TaskFilters, Depends()]
+
+
+async def _query_tasks(
+    session: AsyncSession, principal: Principal, f: TaskFilters, limit: int
+) -> list[tuple[ComplianceTask, str]]:
     stmt = (
         select(ComplianceTask, Client.name)
         .join(Client, Client.id == ComplianceTask.client_id)
@@ -103,28 +121,61 @@ async def list_tasks(
     vis = visible_tasks(principal)
     if vis is not None:
         stmt = stmt.where(vis)
-    if status_:
-        stmt = stmt.where(ComplianceTask.status.in_([s.strip() for s in status_.split(",")]))
-    if assignee == "me":
+    if f.status:
+        stmt = stmt.where(ComplianceTask.status.in_([s.strip() for s in f.status.split(",")]))
+    if f.assignee == "me":
         stmt = stmt.where(ComplianceTask.assignee_id == principal.user.id)
-    elif assignee == "none":
+    elif f.assignee == "none":
         stmt = stmt.where(ComplianceTask.assignee_id.is_(None))
-    elif assignee and assignee.isdigit():
-        stmt = stmt.where(ComplianceTask.assignee_id == int(assignee))
-    if client_id is not None:
-        stmt = stmt.where(ComplianceTask.client_id == client_id)
+    elif f.assignee and f.assignee.isdigit():
+        stmt = stmt.where(ComplianceTask.assignee_id == int(f.assignee))
+    if f.client_id is not None:
+        stmt = stmt.where(ComplianceTask.client_id == f.client_id)
     today = date.today()
-    if overdue:
+    if f.overdue:
         stmt = stmt.where(ComplianceTask.status != "done", ComplianceTask.due_date < today)
-    if due_within_days is not None:
-        stmt = stmt.where(ComplianceTask.due_date <= today + timedelta(days=due_within_days))
+    if f.due_within_days is not None:
+        stmt = stmt.where(ComplianceTask.due_date <= today + timedelta(days=f.due_within_days))
+    if f.due_from is not None:
+        stmt = stmt.where(ComplianceTask.due_date >= f.due_from)
+    if f.due_to is not None:
+        stmt = stmt.where(ComplianceTask.due_date <= f.due_to)
     stmt = stmt.order_by(
         ComplianceTask.status == "done",
         ComplianceTask.due_date.is_(None),
         ComplianceTask.due_date,
         ComplianceTask.id,
     ).limit(limit)
-    return [TaskOut.of(t, name) for t, name in (await session.execute(stmt))]
+    return [(t, name) for t, name in await session.execute(stmt)]
+
+
+@router.get("", response_model=list[TaskOut])
+async def list_tasks(
+    principal: CurrentUser,
+    session: Session,
+    filters: Filters,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 500,
+) -> list[TaskOut]:
+    rows = await _query_tasks(session, principal, filters, limit)
+    return [TaskOut.of(t, name) for t, name in rows]
+
+
+@router.get(
+    "/calendar.ics",
+    response_class=Response,
+    responses={200: {"content": {"text/calendar": {}}}},
+)
+async def tasks_calendar(principal: CurrentUser, session: Session, filters: Filters) -> Response:
+    """The same tasks as the list, as an iCalendar file for Google, Outlook or Apple
+    Calendar: one all-day event on each due date. Tasks without a due date are left out."""
+    rows = await _query_tasks(session, principal, filters, 1000)
+    tasks = [(t, name) for t, name in rows if t.due_date is not None]
+    body = tasks_ics(tasks, org_name=principal.org.name)
+    return Response(
+        body,
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="gst-copilot-tasks.ics"'},
+    )
 
 
 @router.get("/{task_id}", response_model=TaskOut)

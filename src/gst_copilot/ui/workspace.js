@@ -785,13 +785,20 @@
     }));
   }
 
-  async function renderTasks() {
+  function taskParams() {
     const params = new URLSearchParams();
     const assignee = document.getElementById('task-filter-assignee').value;
     const status = document.getElementById('task-filter-status').value;
     if (assignee) params.set('assignee', assignee);
     if (status) params.set('status', status);
     if (document.getElementById('task-filter-overdue').checked) params.set('overdue', 'true');
+    return params;
+  }
+
+  async function renderTasks() {
+    const params = taskParams();
+    // ADR 0065: the same filters drive the month calendar (taskcal.js).
+    if (ws.taskView === 'calendar' && window.gstcTaskCal) { await window.gstcTaskCal.render(params); return; }
     const tasks = await api(`/tasks?${params}`);
     const mgr = can('assign_tasks');
     const table = document.getElementById('tasks-table');
@@ -1409,7 +1416,7 @@
   }
 
   // Shared with notices.js (M13).
-  window.gstcWs = { ws, api, h, fmtDate, toast, can, userOptions, userName, goto, openTask, openClient };
+  window.gstcWs = { ws, api, h, fmtDate, toast, can, userOptions, userName, goto, openTask, openClient, taskParams, renderTasks };
 
   async function boot() {
     bindAuth();

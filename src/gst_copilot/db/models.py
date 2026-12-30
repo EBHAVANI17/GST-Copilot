@@ -216,6 +216,25 @@ class UserSession(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class CalendarFeed(Base):
+    """A person's private calendar link (ADR 0066). Google, Outlook or Apple Calendar
+    fetch it without signing in, so the link itself is the secret: only its SHA-256 is
+    stored. One per person; making a new one replaces the old."""
+
+    __tablename__ = "calendar_feeds"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    scope: Mapped[str] = mapped_column(String(10), default="mine")  # mine | all
+    # The person's token_version when made: "sign out everywhere" or a new password
+    # bumps it, which ends the link too.
+    token_version: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Notification(Base):
     """Something for one person to look at (ADR 0057): a task assigned to them, a comment,
     a return to review, a support reply. Shown under the bell; kept 90 days."""
@@ -676,4 +695,5 @@ WORKSPACE_TABLES = [
     UserSession.__table__,
     TicketAttachment.__table__,
     Notification.__table__,
+    CalendarFeed.__table__,
 ]
