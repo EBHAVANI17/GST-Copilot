@@ -382,3 +382,21 @@
 .dr-doc-name { font-weight: 600; font-size: 0.875rem; color: var(--primary); overflow-wrap: anywhere; }
 .dr-doc-note { font-size: 0.8125rem; color: var(--text-main); font-style: italic; }
 .dr-doc-del { position: absolute; top: 0.45rem; right: 0.45rem; }
+
+/* Document reminders (ADR 0068) */
+.dr-auto { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.84rem; color: var(--text-secondary, #5b5b5b); margin: 0.15rem 0 0.35rem; cursor: pointer; }
+.dr-auto input { margin-top: 0.2rem; accent-color: var(--primary, #3F7A36); }
+.dr-wait { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.dr-wait-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.7rem 0.4rem; border-top: 1px solid var(--border, #e7dccb); border-radius: 8px; }
+.dr-wait-row:first-child { border-top: 0; }
+.dr-wait-row:hover, .dr-wait-row:focus-visible { background: var(--surface-hover, rgba(63, 122, 54, 0.06)); outline: none; }
+.dr-wait-main { display: flex; flex-direction: column; min-width: 0; }
+.dr-wait-main span { color: var(--text-secondary, #5b5b5b); font-size: 0.88rem; }
+.dr-wait-meta { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; font-size: 0.82rem; color: var(--text-secondary, #5b5b5b); }
+.dr-wait-soon { color: #b45309; }
+.dr-wait-sum, .dr-wait-more { font-size: 0.85rem; color: var(--text-secondary, #5b5b5b); }
+.dr-wait-more { padding: 0.5rem 0.4rem 0; }
+@media (max-width: 640px) {
+  .dr-wait-row { flex-direction: column; align-items: flex-start; gap: 0.35rem; }
+  .dr-wait-meta { justify-content: flex-start; }
+}

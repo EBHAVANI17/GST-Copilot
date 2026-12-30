@@ -2,6 +2,7 @@ name: daily-jobs
 
 # Render's free plan has no background worker, so the daily jobs run from here:
 #   due-reminders    emails each employee their overdue and due-soon tasks
+#   document-reminders  emails clients about papers the firm is still waiting for
 #   retention-purge  deletes activity history older than each firm's retention period
 #
 # Set up once (both values must match):
@@ -35,6 +36,11 @@ jobs:
           if [ -z "$JOBS_TOKEN" ]; then echo "::warning::JOBS_TOKEN secret is not set"; exit 0; fi
           curl -sS --fail-with-body --max-time 120 -X POST \
             -H "Authorization: Bearer ${JOBS_TOKEN}" "${APP_URL%/}/internal/jobs/due-reminders"
+      - name: Client document reminders
+        run: |
+          if [ -z "$JOBS_TOKEN" ]; then exit 0; fi
+          curl -sS --fail-with-body --max-time 120 -X POST \
+            -H "Authorization: Bearer ${JOBS_TOKEN}" "${APP_URL%/}/internal/jobs/document-reminders"
       - name: Retention purge
         run: |
           if [ -z "$JOBS_TOKEN" ]; then exit 0; fi

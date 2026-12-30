@@ -49,6 +49,15 @@ async def due_reminders(ctx: dict[str, Any]) -> int:
         return await send_due_reminders(session)
 
 
+async def document_reminders(ctx: dict[str, Any]) -> int:
+    """Daily email to clients about documents the firm is still waiting for (ADR 0068)."""
+    from gst_copilot.db.session import get_sessionmaker
+    from gst_copilot.workspace.docreminders import send_document_reminders
+
+    async with get_sessionmaker()() as session:
+        return await send_document_reminders(session)
+
+
 async def retention_purge(ctx: dict[str, Any]) -> dict[str, int]:
     """Daily: delete activity and Ask Law logs past their retention period (M11)."""
     from gst_copilot.db.session import get_sessionmaker
@@ -64,10 +73,15 @@ async def startup(ctx: dict[str, Any]) -> None:
 
 
 class WorkerSettings:
-    functions = [ping, ingest, due_reminders, retention_purge]
+    functions = [ping, ingest, due_reminders, document_reminders, retention_purge]
     # 03:31 UTC = 09:01 IST, every day.
+    # 04:43 UTC = 10:13 IST: client document reminders, in office hours.
     # 21:47 UTC = 03:17 IST: retention purge at a quiet hour.
-    cron_jobs = [cron(due_reminders, hour=3, minute=31), cron(retention_purge, hour=21, minute=47)]
+    cron_jobs = [
+        cron(due_reminders, hour=3, minute=31),
+        cron(document_reminders, hour=4, minute=43),
+        cron(retention_purge, hour=21, minute=47),
+    ]
     on_startup = startup
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
     max_jobs = 10

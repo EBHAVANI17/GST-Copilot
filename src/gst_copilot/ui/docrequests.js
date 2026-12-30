@@ -52,8 +52,13 @@
         <div class="dr-req-main"><strong>${h(r.title)}</strong>
           <span class="badge ${STATE_BADGE[r.state]}">${STATE_LABEL[r.state]}</span></div>
         <div class="dr-req-sub">${r.files} file${r.files === 1 ? '' : 's'} received &middot;
-          ${r.state === 'open' ? `open until ${when(r.expires_at)}` : `asked ${when(r.created_at)}`}</div>
+          ${r.state === 'open' ? `open until ${when(r.expires_at)}` : `asked ${when(r.created_at)}`}
+          ${r.reminders_sent ? ` &middot; reminded ${r.reminders_sent} time${r.reminders_sent === 1 ? '' : 's'}, last ${when(r.last_reminder_at)}` : ''}</div>
+        ${r.state === 'open' ? `<label class="dr-auto"><input type="checkbox" data-dr-auto="${r.id}" ${r.auto_remind ? 'checked' : ''}>
+          Email the client a reminder every 3 days while nothing arrives (up to 3)</label>` : ''}
         <div class="dr-req-actions">
+          ${r.state === 'open' ? `<button type="button" class="btn btn-secondary btn-sm" data-dr-remind="${r.id}" ${r.can_remind ? '' : 'disabled'}
+            title="${r.can_remind ? 'Email the client the upload link again now' : 'Add the client\u2019s email address, or make a new link, to send reminders'}">Remind now</button>` : ''}
           <button type="button" class="btn btn-outline btn-sm" data-dr-renew="${r.id}">${r.state === 'open' ? 'New link' : 'Reopen with a new link'}</button>
           ${r.state === 'open' ? `<button type="button" class="btn btn-outline btn-sm" data-dr-close="${r.id}">Close</button>` : ''}
         </div>
@@ -95,6 +100,8 @@
           <textarea id="dr-note" class="ask-textarea" rows="2" maxlength="1000" placeholder="Please include the bills from both branches."></textarea></div>
         <div class="form-group"><label for="dr-days">Link stays open for</label>
           <select id="dr-days" class="select-input"><option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option></select></div>
+        <label class="dr-auto"><input type="checkbox" id="dr-remind" ${client.contact_email ? 'checked' : 'disabled'}>
+          ${client.contact_email ? `Email ${h(client.contact_email)} a reminder every 3 days while nothing arrives (up to 3)` : 'Automatic email reminders need the client\u2019s email address (Edit client)'}</label>
         <div class="ws-cal-actions"><button type="submit" class="btn btn-primary">Make upload link</button>
           <button type="button" class="btn btn-outline" id="dr-cancel">Cancel</button></div>
       </form>
@@ -114,7 +121,8 @@
       if (title.length < 3) { toast('Say what you need, for example "Purchase invoices, Dec 2026".', 'error'); return; }
       try {
         const made = await api(`/clients/${clientId}/document-requests`, {
-          method: 'POST', json: { title, note: $('dr-note').value.trim(), days: Number($('dr-days').value) },
+          method: 'POST',
+          json: { title, note: $('dr-note').value.trim(), days: Number($('dr-days').value), auto_remind: $('dr-remind').checked },
         });
         await load(clientId, client, made);
       } catch (err) { toast(err.message, 'error'); }
@@ -130,11 +138,56 @@
     document.querySelectorAll('[data-dr-close]').forEach((b) => b.addEventListener('click', async () => {
       try { await api(`/document-requests/${b.dataset.drClose}/close`, { method: 'POST' }); toast('Request closed. The link no longer works.'); await load(clientId, client); } catch (err) { toast(err.message, 'error'); }
     }));
+    document.querySelectorAll('[data-dr-remind]').forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true;
+      try {
+        await api(`/document-requests/${b.dataset.drRemind}/remind`, { method: 'POST' });
+        toast(`Reminder emailed to ${client.contact_email}.`);
+        await load(clientId, client);
+      } catch (err) { b.disabled = false; toast(err.message, 'error'); }
+    }));
+    document.querySelectorAll('[data-dr-auto]').forEach((box) => box.addEventListener('change', async () => {
+      try {
+        await api(`/document-requests/${box.dataset.drAuto}`, { method: 'PATCH', json: { auto_remind: box.checked } });
+        toast(box.checked ? 'Automatic reminders on.' : 'Automatic reminders off.');
+      } catch (err) { box.checked = !box.checked; toast(err.message, 'error'); }
+    }));
     document.querySelectorAll('[data-dr-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!window.confirm('Delete this file for good?')) return;
       try { await api(`/client-documents/${b.dataset.drDel}`, { method: 'DELETE' }); toast('File deleted.'); await load(clientId, client); } catch (err) { toast(err.message, 'error'); }
     }));
   }
 
-  window.gstcDocReq = { load };
+  // Dashboard: open requests across the firm, the longest waiting first (ADR 0068).
+  async function renderWaiting() {
+    const card = $('dash-waiting-card');
+    if (!card) return;
+    const { api, h, openClient, goto } = W();
+    let rows = [];
+    try { rows = await api('/document-requests'); } catch (_) { card.classList.add('hidden'); return; }
+    card.classList.toggle('hidden', !rows.length);
+    if (!rows.length) return;
+    const day = 24 * 3600 * 1000;
+    const nothing = rows.filter((r) => !r.files).length;
+    $('dash-waiting-sum').textContent = `${rows.length} open request${rows.length === 1 ? '' : 's'}${nothing ? `, ${nothing} with nothing received` : ''}`;
+    $('dash-waiting').innerHTML = rows.slice(0, 8).map((r) => {
+      const waited = Math.max(0, Math.floor((Date.now() - new Date(r.created_at)) / day));
+      const left = Math.max(0, Math.ceil((new Date(r.expires_at) - Date.now()) / day));
+      return `<li class="dr-wait-row ws-clickable" data-dr-client="${r.client_id}" tabindex="0" role="button">
+        <span class="dr-wait-main"><strong>${h(r.client_name || '')}</strong><span>${h(r.title)}</span></span>
+        <span class="dr-wait-meta">
+          ${r.files ? `<span class="badge badge-green">${r.files} file${r.files === 1 ? '' : 's'}</span>` : '<span class="badge badge-amber">Nothing yet</span>'}
+          <span>${waited ? `${waited} day${waited === 1 ? '' : 's'} waiting` : 'asked today'}</span>
+          <span>${left <= 2 ? `<strong class="dr-wait-soon">link ends in ${left} day${left === 1 ? '' : 's'}</strong>` : `${left} days left`}</span>
+          ${r.reminders_sent ? `<span>reminded ${r.reminders_sent}&times;</span>` : (r.auto_remind && r.can_remind ? '<span>auto reminders on</span>' : '')}
+        </span></li>`;
+    }).join('') + (rows.length > 8 ? `<li class="dr-wait-more">and ${rows.length - 8} more</li>` : '');
+    $('dash-waiting').querySelectorAll('[data-dr-client]').forEach((el) => {
+      const open = () => { goto('tab-clients'); openClient(Number(el.dataset.drClient)); };
+      el.addEventListener('click', open);
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    });
+  }
+
+  window.gstcDocReq = { load, renderWaiting };
 })();
