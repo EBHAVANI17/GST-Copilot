@@ -1,0 +1,38 @@
+/* Client upload page (ADR 0067). Phone first. */
+* { box-sizing: border-box; }
+.hidden { display: none !important; }
+.up-body { margin: 0; min-height: 100vh; background: var(--bg-app); color: var(--text-main); font-family: var(--font-sans); display: flex; justify-content: center; padding: 1.25rem 0.9rem 2.5rem; }
+.up-card { width: 100%; max-width: 34rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-card); padding: 1.4rem 1.25rem 1.6rem; align-self: flex-start; animation: up-in 0.35s ease-out; }
+@keyframes up-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.up-head { display: flex; align-items: center; gap: 0.7rem; padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); }
+.up-firm { margin: 0; font-weight: 700; font-size: 1rem; }
+.up-sub, .up-muted, .up-meta, .up-safe { margin: 0; color: var(--text-muted); font-size: 0.8125rem; }
+.up-for { margin: 0 0 0.25rem; font-size: 0.875rem; color: var(--text-muted); }
+.up-title { margin: 0 0 0.6rem; font-size: 1.35rem; line-height: 1.25; }
+.up-note { margin: 0 0 0.6rem; padding: 0.6rem 0.75rem; background: var(--bg-muted); border-radius: 10px; font-size: 0.9rem; white-space: pre-wrap; }
+.up-meta { margin-bottom: 1rem; }
+#up-form { display: flex; flex-direction: column; gap: 0.55rem; }
+.up-drop { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 1.4rem 1rem; border: 2px dashed var(--border-hover); border-radius: 14px; background: var(--bg-muted); cursor: pointer; text-align: center; transition: border-color 0.15s, background 0.15s; }
+.up-drop:hover, .up-drop.over, .up-drop:focus-within { border-color: var(--primary); background: var(--primary-light); }
+.up-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.up-drop-icon { font-size: 1.8rem; color: var(--primary); line-height: 1; }
+.up-drop-main { font-weight: 700; }
+.up-drop-sub { font-size: 0.8125rem; color: var(--text-muted); }
+.up-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.up-list li { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.85rem; padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 8px; }
+.up-list li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.up-list li.bad { border-color: var(--danger); color: var(--danger); }
+.up-label { font-size: 0.8125rem; font-weight: 600; color: var(--text-muted); margin-top: 0.3rem; }
+.up-input { font: inherit; font-size: 1rem; padding: 0.6rem 0.7rem; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-card); color: var(--text-main); width: 100%; }
+.up-input:focus { outline: 2px solid var(--border-focus); outline-offset: 0; }
+.up-progress { height: 8px; background: var(--bg-muted); border-radius: 999px; overflow: hidden; }
+.up-bar { height: 100%; width: 0; background: var(--primary); transition: width 0.2s; }
+.up-status { margin: 0; min-height: 1.2em; font-size: 0.9rem; }
+.up-status.ok { color: var(--success); font-weight: 600; }
+.up-status.err { color: var(--danger); }
+.up-btn { font: inherit; font-weight: 700; font-size: 1rem; padding: 0.8rem 1rem; border: 0; border-radius: 12px; background: var(--primary); color: #fff; cursor: pointer; transition: background 0.15s, transform 0.1s; }
+.up-btn:hover:not(:disabled) { background: var(--primary-hover); }
+.up-btn:active:not(:disabled) { transform: scale(0.99); }
+.up-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.up-safe { margin-top: 1rem; }
+@media (prefers-reduced-motion: reduce) { .up-card { animation: none; } }

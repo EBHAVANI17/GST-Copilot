@@ -110,6 +110,8 @@ def classify(request: Request) -> tuple[str, int] | None:
         return None
     if request.method == "POST" and path in AUTH_PATHS:
         return f"auth:{client_ip(request)}", s.rate_limit_auth_per_minute
+    if path.startswith("/public/"):  # client upload links (ADR 0067): no account, per IP
+        return f"public:{client_ip(request)}", s.rate_limit_tools_per_minute
     if path in TOOL_PATHS:
         return f"tool:{_caller(request)}", s.rate_limit_tools_per_minute
     return f"api:{_caller(request)}", s.rate_limit_api_per_minute

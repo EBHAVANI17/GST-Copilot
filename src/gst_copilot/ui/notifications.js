@@ -8,6 +8,7 @@
   const ICON = {
     task: '<path d="M7 5h9M7 10h9M7 15h9" stroke-linecap="round"/><path d="M3 5l1 1 1.5-1.5M3 10l1 1 1.5-1.5M3 15l1 1 1.5-1.5" stroke-linecap="round" stroke-linejoin="round"/>',
     filing: '<path d="M5 2.5h7l3.5 3.5v11.5H5z" stroke-linejoin="round"/><path d="M12 2.5V6h3.5M8 10h5M8 13.5h5" stroke-linecap="round"/>',
+    client: '<path d="M4 3.5h8l4 4V16.5H4z" stroke-linejoin="round"/><path d="M12 3.5v4h4M10 9.5v5M7.8 11.7 10 9.5l2.2 2.2" stroke-linecap="round" stroke-linejoin="round"/>',
     support: '<circle cx="10" cy="10" r="7.25"/><path d="M7.9 7.6a2.2 2.2 0 1 1 3 2.05c-.55.24-.9.75-.9 1.35v.4M10 14.1h.01" stroke-linecap="round"/>',
   };
   const state = { unread: 0, items: [], filter: 'all', timer: null, seen: null };
@@ -93,6 +94,7 @@
     if (area === 'task' && g.openTask) { g.goto('tab-tasks'); await g.openTask(id); }
     else if (area === 'filing' && window.gstcFilings) { g.goto('tab-returns'); await window.gstcFilings.open(id); }
     else if (area === 'support' && window.gstcSupport) { g.goto('tab-support'); await window.gstcSupport.open(id); }
+    else if (area === 'client' && g.openClient) { g.goto('tab-clients'); await g.openClient(id); }
   }
 
   function bind() {

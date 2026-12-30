@@ -365,3 +365,20 @@
 .ws-cal-scope { border: 1px solid var(--border); border-radius: 10px; padding: 0.5rem 0.75rem; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.875rem; }
 .ws-cal-scope legend { font-size: 0.75rem; font-weight: 700; color: var(--text-muted); padding: 0 0.25rem; }
 .ws-cal-scope[hidden] { display: none; }
+
+/* Documents from the client (ADR 0067) */
+.dr-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.6rem; }
+.dr-head .panel-subtitle { margin: 0; }
+.dr-form { background: var(--bg-muted); border-radius: 12px; padding: 0.8rem; margin-bottom: 0.8rem; }
+.dr-made { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.75rem; margin-bottom: 0.8rem; border: 1px solid var(--primary); border-radius: 12px; background: var(--primary-light); }
+.dr-made .ws-cal-apps .btn { text-decoration: none; }
+.dr-reqs, .dr-docs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+.dr-req, .dr-doc { position: relative; border: 1px solid var(--border); border-radius: 10px; padding: 0.55rem 0.7rem; display: flex; flex-direction: column; gap: 0.2rem; }
+.dr-req-main { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.875rem; }
+.dr-req-sub, .dr-doc-sub { font-size: 0.75rem; color: var(--text-muted); }
+.dr-req-actions { display: flex; gap: 0.4rem; margin-top: 0.2rem; }
+.dr-h5 { margin: 0.9rem 0 0.45rem; font-size: 0.8125rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.dr-doc { padding-right: 2rem; }
+.dr-doc-name { font-weight: 600; font-size: 0.875rem; color: var(--primary); overflow-wrap: anywhere; }
+.dr-doc-note { font-size: 0.8125rem; color: var(--text-main); font-style: italic; }
+.dr-doc-del { position: absolute; top: 0.45rem; right: 0.45rem; }

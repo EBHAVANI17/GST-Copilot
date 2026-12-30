@@ -29,6 +29,7 @@ from gst_copilot.api.check_invoice import router as check_invoice_router
 from gst_copilot.api.clients import router as clients_router
 from gst_copilot.api.console import router as console_router
 from gst_copilot.api.dashboard import router as dashboard_router
+from gst_copilot.api.document_requests import router as document_requests_router
 from gst_copilot.api.documents import router as documents_router
 from gst_copilot.api.feedback import router as feedback_router
 from gst_copilot.api.filings import router as filings_router
@@ -148,6 +149,7 @@ def create_app() -> FastAPI:
     app.include_router(voice_router)  # spoken questions, answers read aloud (ADR 0060)
     app.include_router(documents_router)  # sort scanned documents with CLIP (ADR 0061)
     app.include_router(calendar_feed_router)  # private calendar links (ADR 0066)
+    app.include_router(document_requests_router)  # client upload links (ADR 0067)
 
     @app.get("/metrics", include_in_schema=False)
     async def metrics_endpoint(request: Request) -> Response:

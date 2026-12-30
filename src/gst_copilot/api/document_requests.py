@@ -1,0 +1,557 @@
+"""Document requests: a secure upload link for a client (ADR 0067).
+
+A firm asks a client for papers ("Purchase invoices, Dec 2026"), and the client opens
+the link on their phone and uploads, with no account. How it stays safe:
+- The link holds 256 random bits, and only its SHA-256 is stored. The token sits after
+  the `#` in the page address, and the page sends it in a header, never in a URL path,
+  so it does not reach server logs or Referer headers.
+- It ends when it expires (1 to 60 days), when someone closes it, or when the client is
+  archived.
+- The client can only add files. They never see what was sent before, only how many.
+- Files are judged by their first bytes, not their names. Only PDF, images, Excel, CSV
+  and text are taken, never HTML, SVG or scripts. Downloads are always saved, never
+  shown in the page.
+- There are caps per file, per request and per firm, and the public routes are
+  rate-limited per IP.
+"""
+
+import hashlib
+import secrets
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
+
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gst_copilot.api.calendar_feed import _base_url
+from gst_copilot.api.clients import get_client
+from gst_copilot.api.support import safe_name
+from gst_copilot.api.support import sniff as sniff_attachment
+from gst_copilot.config import get_settings
+from gst_copilot.db.models import Client, ClientDocument, DocumentRequest, Organization
+from gst_copilot.db.session import get_session
+from gst_copilot.workspace.activity import add_activity
+from gst_copilot.workspace.deps import CurrentUser, Principal
+from gst_copilot.workspace.notify import notify
+
+router = APIRouter(tags=["document requests"])
+Session = Annotated[AsyncSession, Depends(get_session)]
+
+PREFIX = "gdr_"
+MAX_FILE_BYTES = 10 * 1024 * 1024
+MAX_FILES_PER_UPLOAD = 10
+MAX_FILES_PER_REQUEST = 50
+MAX_REQUEST_BYTES = 150 * 1024 * 1024
+_GONE = HTTPException(
+    status.HTTP_404_NOT_FOUND,
+    "This upload link has ended or is not valid. Ask your accountant for a new one.",
+)
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _aware(d: datetime | None) -> datetime | None:
+    return d if d is None or d.tzinfo else d.replace(tzinfo=UTC)
+
+
+def token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def sniff(name: str, data: bytes) -> str | None:
+    """As for ticket attachments, plus WebP (phone cameras)."""
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return sniff_attachment(name, data)
+
+
+def state(r: DocumentRequest, now: datetime | None = None) -> str:
+    if r.closed_at is not None:
+        return "closed"
+    expires = _aware(r.expires_at)
+    if expires is not None and expires <= (now or _now()):
+        return "expired"
+    return "open"
+
+
+# ------------------------------------------------------------------ firm side
+
+
+class RequestIn(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    note: str = Field(default="", max_length=1000)
+    days: int = Field(default=14, ge=1, le=60)
+
+
+class RequestOut(BaseModel):
+    id: int
+    client_id: int
+    title: str
+    note: str
+    state: str
+    expires_at: datetime
+    created_at: datetime
+    created_by: int | None
+    files: int
+    last_upload_at: datetime | None
+    # Only in the answer that makes the link: it is never shown again.
+    url: str | None = None
+
+
+class DocumentOut(BaseModel):
+    id: int
+    request_id: int | None
+    request_title: str | None
+    filename: str
+    content_type: str
+    size: int
+    sender_name: str
+    sender_note: str
+    uploaded_at: datetime
+
+
+async def _file_counts(session: AsyncSession, ids: list[int]) -> dict[int, int]:
+    if not ids:
+        return {}
+    rows = await session.execute(
+        select(ClientDocument.request_id, func.count())
+        .where(ClientDocument.request_id.in_(ids))
+        .group_by(ClientDocument.request_id)
+    )
+    return {rid: n for rid, n in rows if rid is not None}
+
+
+def _out(r: DocumentRequest, files: int, url: str | None = None) -> RequestOut:
+    return RequestOut(
+        id=r.id,
+        client_id=r.client_id,
+        title=r.title,
+        note=r.note,
+        state=state(r),
+        expires_at=r.expires_at,
+        created_at=r.created_at,
+        created_by=r.created_by,
+        files=files,
+        last_upload_at=r.last_upload_at,
+        url=url,
+    )
+
+
+def _new_token() -> str:
+    return PREFIX + secrets.token_urlsafe(32)
+
+
+def _link(request: Request, token: str) -> str:
+    return f"{_base_url(request)}/ui/upload.html#{token}"
+
+
+async def _request_for(
+    session: AsyncSession, principal: Principal, request_id: int
+) -> DocumentRequest:
+    r = await session.get(DocumentRequest, request_id)
+    if r is None or r.org_id != principal.org.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such request.")
+    await get_client(session, principal, r.client_id)  # visibility (404 if hidden)
+    return r
+
+
+@router.post(
+    "/clients/{client_id}/document-requests",
+    response_model=RequestOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def make_request(
+    client_id: int, body: RequestIn, request: Request, principal: CurrentUser, session: Session
+) -> RequestOut:
+    c = await get_client(session, principal, client_id)
+    if not c.is_active:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Restore this client first.")
+    token = _new_token()
+    now = _now()
+    r = DocumentRequest(
+        org_id=principal.org.id,
+        client_id=c.id,
+        created_by=principal.user.id,
+        title=body.title.strip(),
+        note=body.note.strip(),
+        token_hash=token_hash(token),
+        expires_at=now + timedelta(days=body.days),
+        created_at=now,
+    )
+    session.add(r)
+    add_activity(
+        session,
+        org_id=principal.org.id,
+        user_id=principal.user.id,
+        client_id=c.id,
+        kind="document_request",
+        summary=f'Asked {c.name} for documents: "{r.title}" (link valid {body.days} days)',
+    )
+    await session.commit()
+    return _out(r, 0, url=_link(request, token))
+
+
+@router.get("/clients/{client_id}/document-requests", response_model=list[RequestOut])
+async def list_requests(
+    client_id: int, principal: CurrentUser, session: Session
+) -> list[RequestOut]:
+    await get_client(session, principal, client_id)
+    reqs = (
+        (
+            await session.execute(
+                select(DocumentRequest)
+                .where(
+                    DocumentRequest.client_id == client_id,
+                    DocumentRequest.org_id == principal.org.id,
+                )
+                .order_by(DocumentRequest.created_at.desc())
+                .limit(100)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    counts = await _file_counts(session, [r.id for r in reqs])
+    return [_out(r, counts.get(r.id, 0)) for r in reqs]
+
+
+@router.post("/document-requests/{request_id}/new-link", response_model=RequestOut)
+async def renew_link(
+    request_id: int, request: Request, principal: CurrentUser, session: Session
+) -> RequestOut:
+    """A fresh link for the same request (the old one stops working), open again for
+    14 more days. For a lost link, or one sent to the wrong person."""
+    r = await _request_for(session, principal, request_id)
+    token = _new_token()
+    r.token_hash = token_hash(token)
+    r.closed_at = None
+    r.expires_at = max(_aware(r.expires_at) or _now(), _now() + timedelta(days=14))
+    add_activity(
+        session,
+        org_id=principal.org.id,
+        user_id=principal.user.id,
+        client_id=r.client_id,
+        kind="document_request",
+        summary=f'Made a new upload link for "{r.title}" (the old link no longer works)',
+    )
+    await session.commit()
+    counts = await _file_counts(session, [r.id])
+    return _out(r, counts.get(r.id, 0), url=_link(request, token))
+
+
+@router.post("/document-requests/{request_id}/close", response_model=RequestOut)
+async def close_request(request_id: int, principal: CurrentUser, session: Session) -> RequestOut:
+    r = await _request_for(session, principal, request_id)
+    if r.closed_at is None:
+        r.closed_at = _now()
+        add_activity(
+            session,
+            org_id=principal.org.id,
+            user_id=principal.user.id,
+            client_id=r.client_id,
+            kind="document_request",
+            summary=f'Closed the request "{r.title}"',
+        )
+        await session.commit()
+    counts = await _file_counts(session, [r.id])
+    return _out(r, counts.get(r.id, 0))
+
+
+@router.get("/clients/{client_id}/documents", response_model=list[DocumentOut])
+async def list_documents(
+    client_id: int, principal: CurrentUser, session: Session
+) -> list[DocumentOut]:
+    await get_client(session, principal, client_id)
+    rows = await session.execute(
+        select(
+            ClientDocument.id,
+            ClientDocument.request_id,
+            DocumentRequest.title,
+            ClientDocument.filename,
+            ClientDocument.content_type,
+            ClientDocument.size,
+            ClientDocument.sender_name,
+            ClientDocument.sender_note,
+            ClientDocument.uploaded_at,
+        )
+        .outerjoin(DocumentRequest, DocumentRequest.id == ClientDocument.request_id)
+        .where(ClientDocument.client_id == client_id, ClientDocument.org_id == principal.org.id)
+        .order_by(ClientDocument.uploaded_at.desc(), ClientDocument.id.desc())
+        .limit(500)
+    )
+    return [
+        DocumentOut(
+            id=i,
+            request_id=rid,
+            request_title=title,
+            filename=fn,
+            content_type=ct,
+            size=size,
+            sender_name=sn,
+            sender_note=note,
+            uploaded_at=at,
+        )
+        for i, rid, title, fn, ct, size, sn, note, at in rows
+    ]
+
+
+async def _document(session: AsyncSession, principal: Principal, doc_id: int) -> ClientDocument:
+    d = await session.get(ClientDocument, doc_id)
+    if d is None or d.org_id != principal.org.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such document.")
+    await get_client(session, principal, d.client_id)
+    return d
+
+
+@router.get("/client-documents/{doc_id}/download", response_class=Response)
+async def download_document(doc_id: int, principal: CurrentUser, session: Session) -> Response:
+    d = await _document(session, principal, doc_id)
+    quoted = d.filename.replace('"', "")
+    return Response(
+        content=d.data,
+        media_type=d.content_type,
+        headers={
+            # Always saved, never opened in the page: an uploaded file cannot run here.
+            "Content-Disposition": f'attachment; filename="{quoted}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.delete("/client-documents/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_document(doc_id: int, principal: CurrentUser, session: Session) -> Response:
+    if not principal.at_least("manager"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only managers can delete client documents.")
+    d = await _document(session, principal, doc_id)
+    add_activity(
+        session,
+        org_id=principal.org.id,
+        user_id=principal.user.id,
+        client_id=d.client_id,
+        kind="document_deleted",
+        summary=f"Deleted {d.filename}, sent by the client",
+    )
+    await session.delete(d)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------- client side
+
+Token = Annotated[str, Header(alias="X-Upload-Token", max_length=80)]
+
+
+class PublicRequestOut(BaseModel):
+    firm: str
+    client: str
+    title: str
+    note: str
+    expires_at: datetime
+    files_received: int
+    max_file_mb: int = MAX_FILE_BYTES // (1024 * 1024)
+    max_files_per_upload: int = MAX_FILES_PER_UPLOAD
+
+
+class UploadOut(BaseModel):
+    received: list[str]
+    already_had: list[str]
+    files_received: int
+
+
+async def _open_request(
+    session: AsyncSession, token: str
+) -> tuple[DocumentRequest, Client, Organization]:
+    if not token.startswith(PREFIX):
+        raise _GONE
+    row = (
+        await session.execute(
+            select(DocumentRequest, Client, Organization)
+            .join(Client, Client.id == DocumentRequest.client_id)
+            .join(Organization, Organization.id == DocumentRequest.org_id)
+            .where(DocumentRequest.token_hash == token_hash(token))
+        )
+    ).first()
+    if row is None:
+        raise _GONE
+    r, c, org = row
+    if state(r) != "open" or not c.is_active or not org.is_active or c.org_id != r.org_id:
+        raise _GONE
+    return r, c, org
+
+
+async def _received(session: AsyncSession, request_id: int) -> tuple[int, int]:
+    n, size = (
+        await session.execute(
+            select(func.count(), func.coalesce(func.sum(ClientDocument.size), 0)).where(
+                ClientDocument.request_id == request_id
+            )
+        )
+    ).one()
+    return int(n), int(size)
+
+
+@router.get("/public/document-request", response_model=PublicRequestOut)
+async def public_request(token: Token, session: Session) -> PublicRequestOut:
+    r, c, org = await _open_request(session, token)
+    n, _ = await _received(session, r.id)
+    return PublicRequestOut(
+        firm=org.name,
+        client=c.name,
+        title=r.title,
+        note=r.note,
+        expires_at=r.expires_at,
+        files_received=n,
+    )
+
+
+def _limit_body(request: Request) -> None:
+    """Refuse an oversized upload before reading it (Content-Length)."""
+    length = request.headers.get("content-length")
+    cap = MAX_FILES_PER_UPLOAD * MAX_FILE_BYTES + 64 * 1024
+    if length and length.isdigit() and int(length) > cap:
+        raise HTTPException(
+            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            f"Too much at once: send up to {MAX_FILES_PER_UPLOAD} files of "
+            f"{MAX_FILE_BYTES // (1024 * 1024)} MB each.",
+        )
+
+
+@router.post(
+    "/public/document-request/files",
+    response_model=UploadOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(_limit_body)],
+)
+async def public_upload(
+    token: Token,
+    session: Session,
+    files: Annotated[list[UploadFile], File(description="PDF, image, Excel, CSV; 10 MB each")],
+    sender_name: Annotated[str, Form(max_length=100)] = "",
+    note: Annotated[str, Form(max_length=500)] = "",
+) -> UploadOut:
+    r, c, org = await _open_request(session, token)
+    if not files:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Choose at least one file.")
+    if len(files) > MAX_FILES_PER_UPLOAD:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"Send up to {MAX_FILES_PER_UPLOAD} files at a time.",
+        )
+    count, used = await _received(session, r.id)
+    firm_used = int(
+        (
+            await session.execute(
+                select(func.coalesce(func.sum(ClientDocument.size), 0)).where(
+                    ClientDocument.org_id == org.id
+                )
+            )
+        ).scalar_one()
+    )
+    firm_cap = get_settings().client_documents_max_mb * 1024 * 1024
+    known = set(
+        (
+            await session.execute(
+                select(ClientDocument.sha256).where(ClientDocument.request_id == r.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    # Check every file before storing any, so a bad one does not leave half an upload.
+    ready: list[tuple[str, str, bytes, str]] = []
+    already: list[str] = []
+    for upload in files:
+        name = safe_name(upload.filename)
+        data = await upload.read(MAX_FILE_BYTES + 1)
+        if len(data) > MAX_FILE_BYTES:
+            raise HTTPException(
+                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                f"{name} is over {MAX_FILE_BYTES // (1024 * 1024)} MB.",
+            )
+        if not data:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"{name} is empty.")
+        kind = sniff(name, data)
+        if kind is None:
+            raise HTTPException(
+                status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                f"{name}: send a PDF, a photo (JPEG, PNG or WebP), Excel (.xlsx) or CSV file.",
+            )
+        digest = hashlib.sha256(data).hexdigest()
+        if digest in known:
+            already.append(name)
+            continue
+        known.add(digest)
+        ready.append((name, kind, data, digest))
+    size = sum(len(d) for _, _, d, _ in ready)
+    if count + len(ready) > MAX_FILES_PER_REQUEST:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"This request can hold {MAX_FILES_PER_REQUEST} files. "
+            "Ask your accountant for a new link.",
+        )
+    if used + size > MAX_REQUEST_BYTES or firm_used + size > firm_cap:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "There is no more room for files on this request. Ask your accountant for a new link.",
+        )
+    now = _now()
+    sender = " ".join(sender_name.split())[:100]
+    clean_note = " ".join(note.split())[:500]
+    for name, kind, data, digest in ready:
+        session.add(
+            ClientDocument(
+                org_id=org.id,
+                client_id=c.id,
+                request_id=r.id,
+                filename=name,
+                content_type=kind,
+                size=len(data),
+                sha256=digest,
+                data=data,
+                sender_name=sender,
+                sender_note=clean_note,
+                uploaded_at=now,
+            )
+        )
+    if ready:
+        r.last_upload_at = now
+        who = sender or "The client"
+        n = len(ready)
+        add_activity(
+            session,
+            org_id=org.id,
+            user_id=None,
+            client_id=c.id,
+            kind="documents_received",
+            summary=f'{who} sent {n} file{"" if n == 1 else "s"} for "{r.title}"',
+        )
+        await notify(
+            session,
+            org_id=org.id,
+            to=[r.created_by, c.assigned_to],
+            actor_id=None,
+            kind="documents",
+            title=f"{c.name} sent {n} file{'' if n == 1 else 's'}",
+            body=r.title,
+            link=f"client:{c.id}",
+        )
+    await session.commit()
+    return UploadOut(
+        received=[n for n, _, _, _ in ready], already_had=already, files_received=count + len(ready)
+    )

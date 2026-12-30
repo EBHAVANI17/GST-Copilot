@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Send documents to your accountant</title>
+  <link rel="icon" type="image/svg+xml" href="/ui/favicon.svg">
+  <link rel="stylesheet" href="/ui/theme.css">
+  <link rel="stylesheet" href="/ui/upload.css">
+</head>
+<body class="up-body">
+  <main class="up-card" aria-live="polite">
+    <header class="up-head">
+      <img src="/ui/favicon.svg" alt="" class="up-logo" width="36" height="36">
+      <div>
+        <p class="up-firm" id="up-firm">Secure document upload</p>
+        <p class="up-sub">Powered by GST Copilot</p>
+      </div>
+    </header>
+
+    <section id="up-loading"><p class="up-muted">Opening your upload link...</p></section>
+
+    <section id="up-gone" class="hidden">
+      <h1 class="up-title">This link has ended</h1>
+      <p class="up-muted" id="up-gone-text">The link has expired, was closed, or is not complete. Ask your accountant to send a new one.</p>
+    </section>
+
+    <section id="up-main" class="hidden">
+      <p class="up-for">For <strong id="up-client"></strong></p>
+      <h1 class="up-title" id="up-title"></h1>
+      <p class="up-note hidden" id="up-note"></p>
+      <p class="up-meta"><span id="up-received"></span> <span id="up-expires"></span></p>
+
+      <form id="up-form" novalidate>
+        <label class="up-drop" id="up-drop" for="up-files">
+          <input type="file" id="up-files" name="files" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.csv,application/pdf,image/*">
+          <span class="up-drop-icon" aria-hidden="true">&#8682;</span>
+          <span class="up-drop-main">Choose files or take a photo</span>
+          <span class="up-drop-sub" id="up-limits">PDF, photos, Excel or CSV</span>
+        </label>
+        <ul class="up-list" id="up-list"></ul>
+        <label class="up-label" for="up-name">Your name (so your accountant knows who sent it)</label>
+        <input class="up-input" id="up-name" maxlength="100" autocomplete="name">
+        <label class="up-label" for="up-msg">Message (optional)</label>
+        <textarea class="up-input" id="up-msg" rows="2" maxlength="500" placeholder="For example: November bills are still with the supplier"></textarea>
+        <div class="up-progress hidden" id="up-progress"><div class="up-bar" id="up-bar"></div></div>
+        <p class="up-status" id="up-status" role="status"></p>
+        <button type="submit" class="up-btn" id="up-send" disabled>Send files</button>
+      </form>
+      <p class="up-safe">Your files go only to your accountant's firm. They cannot be seen from this page once sent, and you can come back to this link to send more.</p>
+    </section>
+  </main>
+  <script src="/ui/upload.js"></script>
+</body>
+</html>

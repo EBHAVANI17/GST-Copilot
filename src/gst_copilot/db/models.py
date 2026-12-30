@@ -235,6 +235,52 @@ class CalendarFeed(Base):
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class DocumentRequest(Base):
+    """A secure upload link sent to a client for papers the firm needs (ADR 0067), such
+    as "Purchase invoices, Dec 2026". The client needs no account; the link is the key,
+    so only its SHA-256 is stored. It ends when it expires or someone closes it."""
+
+    __tablename__ = "document_requests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    title: Mapped[str] = mapped_column(String(200))
+    note: Mapped[str] = mapped_column(String(1000), default="")
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_upload_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ClientDocument(Base):
+    """A file a client sent through a document request (ADR 0067). Kept in the database,
+    like ticket attachments; only signed-in staff who can see the client can open it."""
+
+    __tablename__ = "client_documents"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    request_id: Mapped[int | None] = mapped_column(
+        ForeignKey("document_requests.id", ondelete="SET NULL"), index=True
+    )
+    filename: Mapped[str] = mapped_column(String(120))
+    content_type: Mapped[str] = mapped_column(String(100))
+    size: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    sender_name: Mapped[str] = mapped_column(String(100), default="")
+    sender_note: Mapped[str] = mapped_column(String(500), default="")
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class Notification(Base):
     """Something for one person to look at (ADR 0057): a task assigned to them, a comment,
     a return to review, a support reply. Shown under the bell; kept 90 days."""
@@ -696,4 +742,6 @@ WORKSPACE_TABLES = [
     TicketAttachment.__table__,
     Notification.__table__,
     CalendarFeed.__table__,
+    DocumentRequest.__table__,
+    ClientDocument.__table__,
 ]
