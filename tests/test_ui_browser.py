@@ -985,3 +985,82 @@ def test_sort_client_documents(page: Any, server: str, tmp_path: Any) -> None:
     assert "Also possible: Shop receipt 31%" in page.inner_text(".docsort-card.unsure")
     assert page.inner_text("#docsort-status") == "Done. 1 needs a look by eye."
     assert page.locator(".docsort-card img").first.get_attribute("src").startswith("blob:")
+
+
+def test_task_calendar_month_view_and_download(page: Any, server: str) -> None:
+    """ADR 0065: tasks on a month grid, and the same tasks as a calendar file."""
+    from datetime import date, timedelta
+
+    from gst_copilot.recon.gstin import check_char
+
+    tag = uuid.uuid4().hex[:6]
+    email = f"ui-cal-{tag}@example.in"
+    owner = _api(
+        server,
+        "/auth/signup",
+        {
+            "firm_name": f"Cal Firm {tag}",
+            "full_name": "Asha Nair",
+            "email": email,
+            "password": PASSWORD,
+        },
+    )["token"]
+    g = "29AABCC1234K1Z"
+    client = _api(server, "/clients", {"name": "Coastal Foods", "gstin": g + check_char(g)}, owner)
+    today = date.today()
+    next_month = (today.replace(day=1) + timedelta(days=32)).replace(day=10)
+    for i in range(4):  # four on one day: three show, then "+1 more"
+        _api(
+            server,
+            "/tasks",
+            {
+                "client_id": client["id"],
+                "title": f"GSTR-1 batch {i + 1}",
+                "due_date": today.isoformat(),
+            },
+            owner,
+        )
+    _api(
+        server,
+        "/tasks",
+        {"client_id": client["id"], "title": "GSTR-9 annual", "due_date": next_month.isoformat()},
+        owner,
+    )
+
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", email)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.click("[data-tab='tab-tasks']")
+    page.select_option("#task-filter-assignee", "")
+    page.click("[data-task-view='calendar']")
+    page.wait_for_selector("#tasks-calendar:not(.hidden)")
+    assert page.locator("#tasks-list").is_hidden()
+
+    day = page.locator(f".ws-cal-day[data-day='{today.isoformat()}']")
+    day.locator(".ws-cal-chip").first.wait_for()
+    assert "ws-cal-today" in (day.get_attribute("class") or "")
+    assert day.locator(".ws-cal-chip:visible").count() == 3
+    day.locator(".ws-cal-more", has_text="+1 more").click()
+    assert day.locator(".ws-cal-chip:visible").count() == 4
+    assert "4 tasks due this month" in page.inner_text("#cal-note")
+
+    page.click("#cal-next")
+    page.wait_for_selector(".ws-cal-chip >> text=GSTR-9 annual")
+    page.click(".ws-cal-chip >> text=GSTR-9 annual")
+    page.wait_for_selector("#drawer-title >> text=GSTR-9 annual")
+    page.click("#drawer-close")
+
+    with page.expect_download() as dl:
+        page.click("#btn-task-ics")
+    path = dl.value.path()
+    body = open(path, encoding="utf-8").read()
+    assert dl.value.suggested_filename == "gst-copilot-tasks.ics"
+    assert body.startswith("BEGIN:VCALENDAR") and body.count("BEGIN:VEVENT") == 5
+
+    # The choice is remembered.
+    page.reload()
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.click("[data-tab='tab-tasks']")
+    page.wait_for_selector("#tasks-calendar:not(.hidden)")

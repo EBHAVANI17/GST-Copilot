@@ -400,12 +400,33 @@
                 <option value="">All</option>
               </select>
               <label class="ws-check"><input type="checkbox" id="task-filter-overdue"> Overdue only</label>
+              <div class="ws-seg" role="group" aria-label="Task view">
+                <button type="button" class="ws-seg-btn active" data-task-view="list" aria-pressed="true">List</button>
+                <button type="button" class="ws-seg-btn" data-task-view="calendar" aria-pressed="false">Calendar</button>
+              </div>
+              <button type="button" class="btn btn-secondary" id="btn-task-ics" title="Download these tasks as a calendar file for Google, Outlook or Apple Calendar">Add to my calendar</button>
               <button type="button" class="btn btn-secondary" id="btn-new-task">New task</button>
               <button type="button" class="btn btn-primary mgr-only hidden" id="btn-generate-tasks">Generate compliance calendar</button>
             </div>
           </div>
-          <div class="table-wrapper">
+          <div class="table-wrapper" id="tasks-list">
             <table class="data-table" id="tasks-table"></table>
+          </div>
+          <div id="tasks-calendar" class="ws-cal hidden">
+            <div class="ws-cal-head">
+              <button type="button" class="btn btn-outline ws-cal-nav" id="cal-prev" aria-label="Previous month">&lsaquo;</button>
+              <h4 class="ws-cal-title" id="cal-title" aria-live="polite"></h4>
+              <button type="button" class="btn btn-outline ws-cal-nav" id="cal-next" aria-label="Next month">&rsaquo;</button>
+              <button type="button" class="btn btn-secondary" id="cal-today">Today</button>
+              <span class="ws-cal-legend">
+                <span class="ws-cal-key ws-cal-chip-open">Open</span>
+                <span class="ws-cal-key ws-cal-chip-review">In review</span>
+                <span class="ws-cal-key ws-cal-chip-overdue">Overdue</span>
+                <span class="ws-cal-key ws-cal-chip-done">Done</span>
+              </span>
+            </div>
+            <div class="ws-cal-grid" id="cal-grid" role="group" aria-labelledby="cal-title"></div>
+            <p class="ws-cal-note" id="cal-note"></p>
           </div>
         </div>
       </section>
@@ -1054,6 +1075,7 @@
   <script src="/ui/notifications.js"></script>
   <script src="/ui/quicksearch.js"></script>
   <script src="/ui/voice.js"></script>
+  <script src="/ui/taskcal.js"></script>
   <script src="/ui/docsort.js"></script>
 </body>
 </html>
