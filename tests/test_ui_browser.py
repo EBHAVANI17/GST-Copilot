@@ -1170,3 +1170,31 @@ def test_ask_a_client_for_documents(page: Any, server: str, tmp_path: Any) -> No
     with page.expect_download() as dl:
         page.click(".dr-doc-name >> text=bill-001.pdf")
     assert dl.value.suggested_filename == "bill-001.pdf"
+
+
+def test_landing_arc_cursor_trail(page: Any, server: str) -> None:
+    """The dotted flight-path cursor trail: drawn while the mouse moves, gone at rest,
+    never in the way of clicks, and off for reduced motion and touch screens."""
+    count = (
+        "(() => { const c = document.querySelector('canvas.arc-cursor');"
+        " const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;"
+        " let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; })()"
+    )
+    page.goto(server + "/")
+    page.wait_for_selector("canvas.arc-cursor", state="attached")
+    for i in range(25):
+        page.mouse.move(200 + i * 20, 400 - i * 8)
+    assert page.evaluate(count) > 0
+    assert (
+        page.evaluate("getComputedStyle(document.querySelector('canvas.arc-cursor')).pointerEvents")
+        == "none"
+    )
+    page.wait_for_timeout(1300)
+    assert page.evaluate(count) == 0
+    for kw in ({"reduced_motion": "reduce"}, {"has_touch": True, "is_mobile": True}):
+        ctx = page.context.browser.new_context(**kw)
+        other = ctx.new_page()
+        other.goto(server + "/")
+        other.wait_for_load_state("load")
+        assert other.evaluate("document.querySelectorAll('canvas.arc-cursor').length") == 0
+        ctx.close()

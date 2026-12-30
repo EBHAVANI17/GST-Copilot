@@ -433,3 +433,16 @@ p { margin: 0; }
   .hero .eyebrow, .hero .display > span, .hero .lead, .hero-cta, .hero-points, .hero-media, .float-card, .reveal { opacity: 1 !important; transform: none !important; }
   .hero-net, .tag { display: none; }
 }
+
+/* Curved arc cursor trail (cursor.js): above everything, never catches a click. */
+.arc-cursor {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 9999;
+}
+@media (prefers-reduced-motion: reduce), (hover: none) {
+  .arc-cursor { display: none; }
+}
