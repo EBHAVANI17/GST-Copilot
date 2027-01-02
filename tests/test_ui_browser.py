@@ -1387,3 +1387,63 @@ def test_bulk_document_requests(page: Any, server: str) -> None:
         assert sc["day_of_month"] == 7
     reqs = _api(server, f"/clients/{ids[2]}/document-requests", None, owner)
     assert reqs == []  # Chopra was not in the first, one-off request
+
+
+def test_new_from_clients_inbox(page: Any, server: str) -> None:
+    """ADR 0071: files a client sends show on the dashboard until someone checks them."""
+    import httpx
+
+    from gst_copilot.recon.gstin import check_char
+
+    tag = uuid.uuid4().hex[:6]
+    email = f"ui-inbox-{tag}@example.in"
+    owner = _api(
+        server,
+        "/auth/signup",
+        {
+            "firm_name": f"Inbox Firm {tag}",
+            "full_name": "Kiran Rao",
+            "email": email,
+            "password": PASSWORD,
+        },
+    )["token"]
+    g = "27AABCI4444I1Z"
+    cid = _api(server, "/clients", {"name": "Iyer Textiles", "gstin": g + check_char(g)}, owner)[
+        "id"
+    ]
+    made = _api(
+        server, f"/clients/{cid}/document-requests", {"title": "Bank statement, Dec 2026"}, owner
+    )
+    tok = made["url"].split("#", 1)[1]
+    pdf = b"%PDF-1.4\n%test\n"
+    r = httpx.post(
+        f"{server}/public/document-request/files",
+        headers={"X-Upload-Token": tok},
+        files=[
+            ("files", ("hdfc-dec.pdf", pdf, "application/pdf")),
+            ("files", ("icici-dec.pdf", pdf + b"2", "application/pdf")),
+        ],
+        data={"sender_name": "Mr Iyer"},
+    )
+    assert r.status_code == 201, r.text
+
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", email)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("#dash-inbox-card:not(.hidden)")
+    assert page.inner_text("#dash-inbox-sum") == "2 files from 1 client"
+    assert page.locator(".dr-inbox-row").count() == 2
+    page.locator("[data-dr-inbox-check]").first.click()
+    page.wait_for_selector("#dash-inbox-sum >> text=1 file from 1 client")
+    assert page.inner_text("#dash-inbox-sum") == "1 file from 1 client"
+
+    # In the client panel the other file is marked New; checking it empties the card.
+    page.click(".dr-inbox-client")
+    page.wait_for_selector(".dr-doc-new")
+    assert page.locator(".dr-doc-new").count() == 1
+    assert page.text_content(".dr-new-count") == "1 new"
+    page.click(".dr-doc-new [data-dr-check]")
+    page.wait_for_selector(".dr-doc-new", state="detached")
+    assert page.locator("[data-dr-to='0']").count() == 2  # both can be marked new again
+    assert _api(server, "/client-documents", None, owner) == []

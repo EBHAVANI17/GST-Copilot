@@ -64,15 +64,18 @@
           ${r.state === 'open' ? `<button type="button" class="btn btn-outline btn-sm" data-dr-close="${r.id}">Close</button>` : ''}
         </div>
       </li>`).join('') : '<li class="ws-empty">No requests yet.</li>';
+    const fresh = docs.filter((d) => !d.reviewed_at).length;
     const docRows = docs.length ? docs.map((d) => `
-      <li class="dr-doc">
+      <li class="dr-doc ${d.reviewed_at ? '' : 'dr-doc-new'}">
         <a class="dr-doc-name" href="/client-documents/${d.id}/download" download>${h(d.filename)}</a>
-        <span class="dr-doc-sub">${size(d.size)} &middot; ${when(d.uploaded_at)}${d.sender_name ? ` &middot; from ${h(d.sender_name)}` : ''}${d.request_title ? ` &middot; ${h(d.request_title)}` : ''}</span>
+        ${d.reviewed_at ? '' : '<span class="badge badge-amber dr-new-tag">New</span>'}
+        <span class="dr-doc-sub">${size(d.size)} &middot; ${when(d.uploaded_at)}${d.sender_name ? ` &middot; from ${h(d.sender_name)}` : ''}${d.request_title ? ` &middot; ${h(d.request_title)}` : ''}${d.reviewed_at ? ` &middot; checked ${when(d.reviewed_at)}${W().userName && d.reviewed_by ? ` by ${h(W().userName(d.reviewed_by) || 'a former member')}` : ''}` : ''}</span>
         ${d.sender_note ? `<span class="dr-doc-note">&ldquo;${h(d.sender_note)}&rdquo;</span>` : ''}
+        <button type="button" class="btn btn-outline btn-sm dr-doc-check" data-dr-check="${d.id}" data-dr-to="${d.reviewed_at ? '0' : '1'}">${d.reviewed_at ? 'Mark as new' : 'Mark checked'}</button>
         ${can('assign_tasks') ? `<button type="button" class="ws-chip-x dr-doc-del" data-dr-del="${d.id}" aria-label="Delete ${h(d.filename)}">&times;</button>` : ''}
       </li>`).join('') : '<li class="ws-empty">Nothing received yet.</li>';
     return `<ul class="dr-reqs">${reqRows}</ul>
-      <h5 class="dr-h5">Files received (${docs.length})</h5>
+      <h5 class="dr-h5">Files received (${docs.length})${fresh ? ` &middot; <span class="dr-new-count">${fresh} new</span>` : ''}</h5>
       <ul class="dr-docs">${docRows}</ul>`;
   }
 
@@ -239,6 +242,62 @@
       if (!window.confirm('Delete this file for good?')) return;
       try { await api(`/client-documents/${b.dataset.drDel}`, { method: 'DELETE' }); toast('File deleted.'); await load(clientId, client); } catch (err) { toast(err.message, 'error'); }
     }));
+    document.querySelectorAll('[data-dr-check]').forEach((b) => b.addEventListener('click', async () => {
+      const reviewed = b.dataset.drTo === '1';
+      b.disabled = true;
+      try {
+        await api('/client-documents/reviewed', { method: 'POST', json: { ids: [Number(b.dataset.drCheck)], reviewed } });
+        toast(reviewed ? 'Marked as checked.' : 'Marked as new.');
+        await load(clientId, client);
+      } catch (err) { b.disabled = false; toast(err.message, 'error'); }
+    }));
+  }
+
+  // Dashboard: files clients sent that nobody has checked yet (ADR 0071).
+  async function renderInbox() {
+    const card = $('dash-inbox-card');
+    if (!card) return;
+    const { api, h, toast, openClient, goto } = W();
+    let rows = [];
+    try { rows = await api('/client-documents'); } catch (_) { card.classList.add('hidden'); return; }
+    card.classList.toggle('hidden', !rows.length);
+    if (!rows.length) return;
+    const clients = new Set(rows.map((d) => d.client_id)).size;
+    $('dash-inbox-sum').textContent = `${rows.length}${rows.length === 200 ? '+' : ''} file${rows.length === 1 ? '' : 's'} from ${clients} client${clients === 1 ? '' : 's'}`;
+    const day = 24 * 3600 * 1000;
+    $('dash-inbox').innerHTML = rows.slice(0, 10).map((d) => {
+      const age = Math.max(0, Math.floor((Date.now() - new Date(d.uploaded_at)) / day));
+      return `<li class="dr-wait-row dr-inbox-row" data-dr-doc="${d.id}">
+        <span class="dr-wait-main">
+          <button type="button" class="dr-inbox-client" data-dr-client="${d.client_id}">${h(d.client_name || '')}</button>
+          <a href="/client-documents/${d.id}/download" download class="dr-inbox-file">${h(d.filename)}</a>
+          <span>${d.request_title ? h(d.request_title) : 'No request'}${d.sender_note ? ` &middot; &ldquo;${h(d.sender_note)}&rdquo;` : ''}</span>
+        </span>
+        <span class="dr-wait-meta">
+          <span>${size(d.size)}</span>
+          <span>${age ? `${age} day${age === 1 ? '' : 's'} ago` : 'today'}</span>
+          <button type="button" class="btn btn-outline btn-sm" data-dr-inbox-check="${d.id}">Mark checked</button>
+        </span></li>`;
+    }).join('') + (rows.length > 10 ? `<li class="dr-wait-more">and ${rows.length - 10} more</li>` : '');
+    const mark = async (ids, msg) => {
+      try {
+        const r = await api('/client-documents/reviewed', { method: 'POST', json: { ids, reviewed: true } });
+        toast(msg(r.changed));
+        await renderInbox();
+      } catch (err) { toast(err.message, 'error'); }
+    };
+    $('dash-inbox').querySelectorAll('[data-dr-inbox-check]').forEach((b) => b.addEventListener('click', () => {
+      b.disabled = true;
+      mark([Number(b.dataset.drInboxCheck)], () => 'Marked as checked.');
+    }));
+    $('dash-inbox').querySelectorAll('[data-dr-client]').forEach((b) => b.addEventListener('click', () => {
+      goto('tab-clients'); openClient(Number(b.dataset.drClient));
+    }));
+    const all = $('dash-inbox-all');
+    all.onclick = () => {
+      if (!window.confirm(`Mark all ${rows.length} files as checked?`)) return;
+      mark(rows.map((d) => d.id), (n) => `${n} file${n === 1 ? '' : 's'} marked as checked.`);
+    };
   }
 
   // Dashboard: open requests across the firm, the longest waiting first (ADR 0068).
@@ -342,5 +401,5 @@
     });
   }
 
-  window.gstcDocReq = { load, renderWaiting, openBulk };
+  window.gstcDocReq = { load, renderWaiting, renderInbox, openBulk };
 })();

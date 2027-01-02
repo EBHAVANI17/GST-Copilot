@@ -422,3 +422,14 @@
 .dr-bulk-list li { display: flex; flex-direction: column; padding: 0.5rem 0.7rem; border: 1px solid var(--border, #e7dccb); border-radius: 10px; }
 .dr-bulk-list li span { font-size: 0.85rem; color: var(--text-secondary, #5b5b5b); }
 .dr-bulk-skip { opacity: 0.75; border-style: dashed !important; }
+
+/* New from clients (ADR 0071) */
+#dash-inbox-card .ws-card-head { gap: 0.75rem; }
+#dash-inbox-all { margin-left: auto; }
+.dr-inbox-client { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--text-primary, #1f1f1f); cursor: pointer; text-align: left; }
+.dr-inbox-client:hover { color: var(--primary, #3F7A36); text-decoration: underline; }
+.dr-inbox-file { font-weight: 600; color: var(--primary, #3F7A36); word-break: break-all; }
+.dr-doc-new { background: rgba(217, 119, 6, 0.06); border-color: rgba(217, 119, 6, 0.35) !important; }
+.dr-new-tag { justify-self: start; align-self: start; width: auto; font-size: 0.7rem; margin: 0.15rem 0; }
+.dr-new-count { color: #b45309; }
+.dr-doc-check { justify-self: start; align-self: start; width: auto; margin-top: 0.35rem; }

@@ -292,6 +292,7 @@ class ClientDocument(Base):
     like ticket attachments; only signed-in staff who can see the client can open it."""
 
     __tablename__ = "client_documents"
+    __table_args__ = (Index("ix_client_documents_unreviewed", "org_id", "reviewed_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     org_id: Mapped[int] = mapped_column(
@@ -309,6 +310,11 @@ class ClientDocument(Base):
     sender_name: Mapped[str] = mapped_column(String(100), default="")
     sender_note: Mapped[str] = mapped_column(String(500), default="")
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # ADR 0071: a staff member looked at it. Unchecked files show in "New from clients".
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    reviewed_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), default=None
+    )
 
 
 class Notification(Base):

@@ -143,6 +143,8 @@ async def export_firm(principal: Owner, session: Session) -> Response:
                 "sha256": d.sha256,
                 "sender_name": d.sender_name,
                 "uploaded_at": _value(d.uploaded_at),
+                "reviewed_at": _value(d.reviewed_at),
+                "reviewed_by": d.reviewed_by,
             }
             for d in (
                 await session.execute(
@@ -156,6 +158,8 @@ async def export_firm(principal: Owner, session: Session) -> Response:
                         ClientDocument.sha256,
                         ClientDocument.sender_name,
                         ClientDocument.uploaded_at,
+                        ClientDocument.reviewed_at,
+                        ClientDocument.reviewed_by,
                     )
                     .where(ClientDocument.org_id == oid)
                     .order_by(ClientDocument.id)

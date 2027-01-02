@@ -145,6 +145,19 @@ class DocumentOut(BaseModel):
     sender_name: str
     sender_note: str
     uploaded_at: datetime
+    reviewed_at: datetime | None = None
+    reviewed_by: int | None = None
+    client_id: int | None = None
+    client_name: str | None = None
+
+
+class ReviewIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=500)
+    reviewed: bool = True
+
+
+class ReviewOut(BaseModel):
+    changed: int
 
 
 async def _file_counts(session: AsyncSession, ids: list[int]) -> dict[int, int]:
@@ -765,6 +778,8 @@ async def list_documents(
             ClientDocument.sender_name,
             ClientDocument.sender_note,
             ClientDocument.uploaded_at,
+            ClientDocument.reviewed_at,
+            ClientDocument.reviewed_by,
         )
         .outerjoin(DocumentRequest, DocumentRequest.id == ClientDocument.request_id)
         .where(ClientDocument.client_id == client_id, ClientDocument.org_id == principal.org.id)
@@ -782,9 +797,102 @@ async def list_documents(
             sender_name=sn,
             sender_note=note,
             uploaded_at=at,
+            reviewed_at=rat,
+            reviewed_by=rby,
         )
-        for i, rid, title, fn, ct, size, sn, note, at in rows
+        for i, rid, title, fn, ct, size, sn, note, at, rat, rby in rows
     ]
+
+
+@router.get("/client-documents", response_model=list[DocumentOut])
+async def new_from_clients(
+    principal: CurrentUser, session: Session, reviewed: bool = False
+) -> list[DocumentOut]:
+    """Files clients sent across the firm (ADR 0071): by default those nobody has checked
+    yet, oldest first, so the longest waiting are seen first. Only clients the caller may
+    see are included."""
+    q = (
+        select(
+            ClientDocument.id,
+            ClientDocument.request_id,
+            DocumentRequest.title,
+            ClientDocument.filename,
+            ClientDocument.content_type,
+            ClientDocument.size,
+            ClientDocument.sender_name,
+            ClientDocument.sender_note,
+            ClientDocument.uploaded_at,
+            ClientDocument.reviewed_at,
+            ClientDocument.reviewed_by,
+            Client.id,
+            Client.name,
+        )
+        .join(Client, Client.id == ClientDocument.client_id)
+        .outerjoin(DocumentRequest, DocumentRequest.id == ClientDocument.request_id)
+        .where(ClientDocument.org_id == principal.org.id)
+    )
+    cond = visible_clients(principal)
+    if cond is not None:
+        q = q.where(cond)
+    if reviewed:
+        q = q.where(ClientDocument.reviewed_at.is_not(None)).order_by(
+            ClientDocument.reviewed_at.desc(), ClientDocument.id.desc()
+        )
+    else:
+        q = q.where(ClientDocument.reviewed_at.is_(None)).order_by(
+            ClientDocument.uploaded_at, ClientDocument.id
+        )
+    rows = await session.execute(q.limit(200))
+    return [
+        DocumentOut(
+            id=i,
+            request_id=rid,
+            request_title=title,
+            filename=fn,
+            content_type=ct,
+            size=size,
+            sender_name=sn,
+            sender_note=note,
+            uploaded_at=at,
+            reviewed_at=rat,
+            reviewed_by=rby,
+            client_id=cid,
+            client_name=cname,
+        )
+        for i, rid, title, fn, ct, size, sn, note, at, rat, rby, cid, cname in rows
+    ]
+
+
+@router.post("/client-documents/reviewed", response_model=ReviewOut)
+async def mark_reviewed(body: ReviewIn, principal: CurrentUser, session: Session) -> ReviewOut:
+    """Mark files as checked (or back to new). Files of clients the caller cannot see
+    are left alone. One audit entry per client."""
+    q = select(ClientDocument, Client.name).join(Client, Client.id == ClientDocument.client_id)
+    q = q.where(ClientDocument.org_id == principal.org.id, ClientDocument.id.in_(set(body.ids)))
+    cond = visible_clients(principal)
+    if cond is not None:
+        q = q.where(cond)
+    now = _now()
+    per_client: dict[int, list[str]] = {}
+    for d, _name in (await session.execute(q)).all():
+        if (d.reviewed_at is not None) == body.reviewed:
+            continue  # already in that state
+        d.reviewed_at = now if body.reviewed else None
+        d.reviewed_by = principal.user.id if body.reviewed else None
+        per_client.setdefault(d.client_id, []).append(d.filename)
+    for cid, names in per_client.items():
+        shown = ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+        add_activity(
+            session,
+            org_id=principal.org.id,
+            user_id=principal.user.id,
+            client_id=cid,
+            kind="document_reviewed",
+            summary=("Checked " if body.reviewed else "Marked as new again: ")
+            + f"{shown}, sent by the client",
+        )
+    await session.commit()
+    return ReviewOut(changed=sum(len(v) for v in per_client.values()))
 
 
 async def _document(session: AsyncSession, principal: Principal, doc_id: int) -> ClientDocument:

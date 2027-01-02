@@ -763,7 +763,7 @@
     document.getElementById('dash-my-tasks').innerHTML = taskRowsCompact(d.my_open_tasks);
     document.getElementById('dash-activity').innerHTML = feed(d.recent_activity);
     bindTaskLinks(document.getElementById('dash-my-tasks'));
-    if (window.gstcDocReq) window.gstcDocReq.renderWaiting();
+    if (window.gstcDocReq) { window.gstcDocReq.renderInbox(); window.gstcDocReq.renderWaiting(); }
     const teamCard = document.getElementById('dash-team-card');
     teamCard.classList.toggle('hidden', !d.team.length);
     if (d.team.length) {
