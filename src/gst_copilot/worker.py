@@ -53,8 +53,10 @@ async def document_reminders(ctx: dict[str, Any]) -> int:
     """Daily email to clients about documents the firm is still waiting for (ADR 0068)."""
     from gst_copilot.db.session import get_sessionmaker
     from gst_copilot.workspace.docreminders import send_document_reminders
+    from gst_copilot.workspace.docschedule import run_schedules
 
     async with get_sessionmaker()() as session:
+        await run_schedules(session)  # monthly requests first (ADR 0069)
         return await send_document_reminders(session)
 
 

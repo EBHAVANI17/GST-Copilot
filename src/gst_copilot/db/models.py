@@ -263,6 +263,30 @@ class DocumentRequest(Base):
     last_reminder_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class DocumentSchedule(Base):
+    """A monthly document request for a client (ADR 0069): on day_of_month, a request
+    for last month's papers is made and, where possible, emailed to the client."""
+
+    __tablename__ = "document_schedules"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    client_id: Mapped[int] = mapped_column(
+        ForeignKey("clients.id", ondelete="CASCADE"), unique=True
+    )
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    title: Mapped[str] = mapped_column(String(200))  # "{month}" becomes "Nov 2026"
+    note: Mapped[str] = mapped_column(String(1000), default="")
+    day_of_month: Mapped[int] = mapped_column(Integer, default=1)  # 1 to 28
+    days_open: Mapped[int] = mapped_column(Integer, default=14)
+    auto_remind: Mapped[bool] = mapped_column(Boolean, default=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_run_month: Mapped[str | None] = mapped_column(String(7))  # "2026-12"
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class ClientDocument(Base):
     """A file a client sent through a document request (ADR 0067). Kept in the database,
     like ticket attachments; only signed-in staff who can see the client can open it."""
@@ -750,4 +774,5 @@ WORKSPACE_TABLES = [
     CalendarFeed.__table__,
     DocumentRequest.__table__,
     ClientDocument.__table__,
+    DocumentSchedule.__table__,
 ]

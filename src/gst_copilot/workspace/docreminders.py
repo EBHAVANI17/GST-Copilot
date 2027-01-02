@@ -37,8 +37,15 @@ def upload_url(r: DocumentRequest) -> str | None:
 
 
 def reminder_email(
-    r: DocumentRequest, client: Client, firm: str, url: str, received: int = 0
+    r: DocumentRequest,
+    client: Client,
+    firm: str,
+    url: str,
+    received: int = 0,
+    *,
+    first: bool = False,
 ) -> tuple[str, str]:
+    """The email for a request: the first ask (monthly requests, ADR 0069) or a reminder."""
     expires = _aware(r.expires_at)
     assert expires is not None
     hello = client.contact_name or client.name
@@ -49,16 +56,17 @@ def reminder_email(
     )
     body = (
         f"Hello {hello},\n\n"
-        f"{firm} is waiting for: {r.title}\n"
+        + (f"{firm} needs: {r.title}\n" if first else f"{firm} is waiting for: {r.title}\n")
         + (f"\nTheir note: {r.note}\n" if r.note else "")
         + f"\n{sent}You can send the documents from your phone or computer with this secure "
         "link. No sign-in is needed:\n\n"
         f"{url}\n\n"
-        f"The link is open until {expires:%d %B %Y}. If you have already sent everything, "
-        f"you can ignore this email. For questions, contact {firm} directly.\n\n"
+        f"The link is open until {expires:%d %B %Y}. "
+        + ("" if first else "If you have already sent everything, you can ignore this email. ")
+        + f"For questions, contact {firm} directly.\n\n"
         "Sent by GST Copilot on behalf of your accountant.\n"
     )
-    return f"Reminder: {firm} needs {r.title}", body
+    return (f"{firm} needs {r.title}" if first else f"Reminder: {firm} needs {r.title}"), body
 
 
 async def send_reminder(
