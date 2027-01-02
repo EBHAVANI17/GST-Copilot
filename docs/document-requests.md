@@ -24,6 +24,13 @@ it at any time.
 **Send link** on an open request shows its link again, to copy or send on WhatsApp.
 **New link** replaces it if it went to the wrong person.
 
+## New from clients
+
+Files that no one has checked yet show on the dashboard under **New from clients**,
+oldest first. Click **Mark checked** when you have looked at a file, or **Mark all
+checked**. In the client's panel, unchecked files have a **New** tag, and checked files
+show who checked them and when. **Mark as new** undoes a mistaken check.
+
 ## Many clients at once
 
 On the **Clients** tab, tick the clients (or the box at the top to select all shown) and
