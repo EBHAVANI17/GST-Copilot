@@ -24,6 +24,14 @@ it at any time.
 **Send link** on an open request shows its link again, to copy or send on WhatsApp.
 **New link** replaces it if it went to the wrong person.
 
+## Many clients at once
+
+On the **Clients** tab, tick the clients (or the box at the top to select all shown) and
+click **Ask for documents**. Choose **Once, now** to send each client its own link now,
+or **Every month** to set the same monthly request for all of them. The result lists
+what happened for each client, such as emailed, not emailed (no address) or already
+asked. Up to 100 clients at a time.
+
 ## Reminders
 
 If the client has an email address, GST Copilot emails them a reminder with the same

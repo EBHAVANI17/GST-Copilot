@@ -409,3 +409,16 @@
 .dr-month-row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
 .dr-month-row .form-group { flex: 1 1 10rem; }
 .dr-hint { display: block; margin-top: 0.25rem; font-size: 0.8rem; color: var(--text-secondary, #5b5b5b); }
+
+/* Bulk document requests (ADR 0070) */
+.dr-selcol { width: 2.25rem; text-align: center; }
+.dr-selcol input { width: 1rem; height: 1rem; accent-color: var(--primary, #3F7A36); cursor: pointer; }
+.dr-bulkbar { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.6rem 0.85rem; margin: 0 0 0.75rem; border-radius: 12px; background: var(--primary-light, rgba(63, 122, 54, 0.08)); border: 1px solid var(--border, #e7dccb); }
+.dr-bulkbar strong { margin-right: auto; }
+.dr-bulk-who { margin: 0 0 0.75rem; color: var(--text-secondary, #5b5b5b); font-size: 0.9rem; }
+.dr-bulk-mode { display: flex; gap: 1.25rem; border: 0; padding: 0; margin: 0 0 0.75rem; }
+.dr-bulk-mode label { display: flex; gap: 0.4rem; align-items: center; cursor: pointer; font-weight: 600; }
+.dr-bulk-list { list-style: none; padding: 0; margin: 0.5rem 0 1rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.dr-bulk-list li { display: flex; flex-direction: column; padding: 0.5rem 0.7rem; border: 1px solid var(--border, #e7dccb); border-radius: 10px; }
+.dr-bulk-list li span { font-size: 0.85rem; color: var(--text-secondary, #5b5b5b); }
+.dr-bulk-skip { opacity: 0.75; border-style: dashed !important; }

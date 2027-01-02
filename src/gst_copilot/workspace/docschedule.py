@@ -47,6 +47,20 @@ def next_run(s: DocumentSchedule, today: date) -> date:
     return date(y, m, s.day_of_month)
 
 
+async def send_first_ask(
+    session: AsyncSession, r: DocumentRequest, client: Client, firm: str
+) -> bool:
+    """Email a new request's link to the client. False when it could not be sent (no
+    address, email off, or the link cannot be recovered)."""
+    url = upload_url(r)
+    if not (email_enabled() and client.contact_email and url):
+        return False
+    subject, body = reminder_email(r, client, firm, url, first=True)
+    return await send_email(
+        client.contact_email, subject, body, kind="client_request", org_id=r.org_id
+    )
+
+
 async def run_schedules(session: AsyncSession, now: datetime | None = None) -> dict[str, int]:
     """Make this month's requests that are due. Safe to run more than once a day."""
     from gst_copilot.api.document_requests import new_request
@@ -71,7 +85,6 @@ async def run_schedules(session: AsyncSession, now: datetime | None = None) -> d
         )
     ).all()
     out = {"created": 0, "emailed": 0, "skipped": 0}
-    mail_on = email_enabled()
     for sched, client, firm in rows:
         sched.last_run_month = key
         title = title_for(sched.title, today)
@@ -100,13 +113,7 @@ async def run_schedules(session: AsyncSession, now: datetime | None = None) -> d
         )
         await session.flush()
         out["created"] += 1
-        url = upload_url(r)
-        sent = False
-        if mail_on and client.contact_email and url:
-            subject, body = reminder_email(r, client, firm, url, first=True)
-            sent = await send_email(
-                client.contact_email, subject, body, kind="client_request", org_id=r.org_id
-            )
+        sent = await send_first_ask(session, r, client, firm)
         if sent:
             out["emailed"] += 1
         people = [u for u in {client.assigned_to, sched.created_by} if u]
