@@ -261,6 +261,9 @@ class DocumentRequest(Base):
     auto_remind: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     reminders_sent: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     last_reminder_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # ADR 0072: a checklist of what is needed, such as ["Sales invoices", "Bank
+    # statement"]. Empty means a single request with no checklist.
+    items: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
 
 
 class DocumentSchedule(Base):
@@ -282,6 +285,7 @@ class DocumentSchedule(Base):
     day_of_month: Mapped[int] = mapped_column(Integer, default=1)  # 1 to 28
     days_open: Mapped[int] = mapped_column(Integer, default=14)
     auto_remind: Mapped[bool] = mapped_column(Boolean, default=True)
+    items: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     last_run_month: Mapped[str | None] = mapped_column(String(7))  # "2026-12"
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -309,6 +313,8 @@ class ClientDocument(Base):
     data: Mapped[bytes] = mapped_column(LargeBinary)
     sender_name: Mapped[str] = mapped_column(String(100), default="")
     sender_note: Mapped[str] = mapped_column(String(500), default="")
+    # ADR 0072: which checklist item the client sent this for (None: not on the list).
+    item: Mapped[str | None] = mapped_column(String(120), default=None)
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # ADR 0071: a staff member looked at it. Unchecked files show in "New from clients".
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)

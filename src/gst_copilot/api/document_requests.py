@@ -103,15 +103,40 @@ def state(r: DocumentRequest, now: datetime | None = None) -> str:
 # ------------------------------------------------------------------ firm side
 
 
+MAX_ITEMS = 20
+
+
+def clean_items(items: list[str]) -> list[str]:
+    """A checklist as given, tidied: spaces squeezed, blanks and repeats dropped
+    (case-insensitive), each item cut to 120 characters (ADR 0072)."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in items:
+        item = " ".join(raw.split())[:120]
+        if item and item.casefold() not in seen:
+            seen.add(item.casefold())
+            out.append(item)
+    return out
+
+
 class RequestIn(BaseModel):
     title: str = Field(min_length=3, max_length=200)
     note: str = Field(default="", max_length=1000)
     days: int = Field(default=14, ge=1, le=60)
     auto_remind: bool = True  # ADR 0068: email the client while nothing arrives
+    # ADR 0072: what is needed, one entry each; empty for no checklist.
+    items: list[Annotated[str, Field(max_length=200)]] = Field(
+        default_factory=list, max_length=MAX_ITEMS
+    )
 
 
 class RequestPatch(BaseModel):
     auto_remind: bool
+
+
+class ItemOut(BaseModel):
+    name: str
+    files: int
 
 
 class RequestOut(BaseModel):
@@ -131,6 +156,9 @@ class RequestOut(BaseModel):
     # Can a reminder go now: open, link recoverable, client has an email address.
     can_remind: bool
     client_name: str | None = None
+    # ADR 0072: the checklist with files per item, and what is still missing.
+    items: list[ItemOut] = []
+    missing: list[str] = []
     # Only in the answer that makes the link: it is never shown again.
     url: str | None = None
 
@@ -145,6 +173,7 @@ class DocumentOut(BaseModel):
     sender_name: str
     sender_note: str
     uploaded_at: datetime
+    item: str | None = None
     reviewed_at: datetime | None = None
     reviewed_by: int | None = None
     client_id: int | None = None
@@ -160,23 +189,44 @@ class ReviewOut(BaseModel):
     changed: int
 
 
-async def _file_counts(session: AsyncSession, ids: list[int]) -> dict[int, int]:
+class FileCount:
+    """Files received for a request, in all and per checklist item (ADR 0072)."""
+
+    def __init__(self) -> None:
+        self.total = 0
+        self.by_item: dict[str, int] = {}
+
+    def missing(self, items: list[str]) -> list[str]:
+        return [i for i in items if not self.by_item.get(i)]
+
+
+async def _file_counts(session: AsyncSession, ids: list[int]) -> dict[int, FileCount]:
     if not ids:
         return {}
     rows = await session.execute(
-        select(ClientDocument.request_id, func.count())
+        select(ClientDocument.request_id, ClientDocument.item, func.count())
         .where(ClientDocument.request_id.in_(ids))
-        .group_by(ClientDocument.request_id)
+        .group_by(ClientDocument.request_id, ClientDocument.item)
     )
-    return {rid: n for rid, n in rows if rid is not None}
+    out: dict[int, FileCount] = {}
+    for rid, item, n in rows:
+        if rid is None:
+            continue
+        fc = out.setdefault(rid, FileCount())
+        fc.total += n
+        if item:
+            fc.by_item[item] = fc.by_item.get(item, 0) + n
+    return out
 
 
 def _out(
     r: DocumentRequest,
-    files: int,
+    count: FileCount | None,
     url: str | None = None,
     client: Client | None = None,
 ) -> RequestOut:
+    count = count or FileCount()
+    items = list(r.items or [])
     return RequestOut(
         id=r.id,
         client_id=r.client_id,
@@ -186,7 +236,7 @@ def _out(
         expires_at=r.expires_at,
         created_at=r.created_at,
         created_by=r.created_by,
-        files=files,
+        files=count.total,
         last_upload_at=r.last_upload_at,
         auto_remind=r.auto_remind,
         reminders_sent=r.reminders_sent,
@@ -195,6 +245,8 @@ def _out(
             state(r) == "open" and r.link_sealed and client is not None and client.contact_email
         ),
         client_name=client.name if client else None,
+        items=[ItemOut(name=i, files=count.by_item.get(i, 0)) for i in items],
+        missing=count.missing(items),
         url=url,
     )
 
@@ -213,6 +265,7 @@ def new_request(
     days: int,
     auto_remind: bool,
     now: datetime,
+    items: list[str] | None = None,
 ) -> tuple[DocumentRequest, str]:
     """Add a request for the client (not committed) and return it with its token."""
     token = _new_token()
@@ -226,6 +279,7 @@ def new_request(
         link_sealed=twofactor.seal(token),
         auto_remind=auto_remind,
         reminders_sent=0,
+        items=clean_items(items or []),
         expires_at=now + timedelta(days=days),
         created_at=now,
     )
@@ -276,9 +330,10 @@ async def make_request(
         days=body.days,
         auto_remind=body.auto_remind,
         now=_now(),
+        items=body.items,
     )
     await session.commit()
-    return _out(r, 0, url=_link(request, token), client=c)
+    return _out(r, None, url=_link(request, token), client=c)
 
 
 @router.get("/clients/{client_id}/document-requests", response_model=list[RequestOut])
@@ -302,7 +357,7 @@ async def list_requests(
         .all()
     )
     counts = await _file_counts(session, [r.id for r in reqs])
-    return [_out(r, counts.get(r.id, 0), client=c) for r in reqs]
+    return [_out(r, counts.get(r.id), client=c) for r in reqs]
 
 
 @router.post("/document-requests/{request_id}/new-link", response_model=RequestOut)
@@ -331,7 +386,7 @@ async def renew_link(
     counts = await _file_counts(session, [r.id])
     return _out(
         r,
-        counts.get(r.id, 0),
+        counts.get(r.id),
         url=_link(request, token),
         client=await session.get(Client, r.client_id),
     )
@@ -352,7 +407,7 @@ async def close_request(request_id: int, principal: CurrentUser, session: Sessio
         )
         await session.commit()
     counts = await _file_counts(session, [r.id])
-    return _out(r, counts.get(r.id, 0), client=await session.get(Client, r.client_id))
+    return _out(r, counts.get(r.id), client=await session.get(Client, r.client_id))
 
 
 @router.patch("/document-requests/{request_id}", response_model=RequestOut)
@@ -374,7 +429,7 @@ async def update_request(
         )
         await session.commit()
     counts = await _file_counts(session, [r.id])
-    return _out(r, counts.get(r.id, 0), client=await session.get(Client, r.client_id))
+    return _out(r, counts.get(r.id), client=await session.get(Client, r.client_id))
 
 
 @router.post("/document-requests/{request_id}/remind", response_model=RequestOut)
@@ -406,19 +461,21 @@ async def remind_now(request_id: int, principal: CurrentUser, session: Session) 
             "A reminder went out in the last 12 hours. Give the client a little time.",
         )
     counts = await _file_counts(session, [r.id])
+    count = counts.get(r.id) or FileCount()
     ok = await send_reminder(
         session,
         r,
         c,
         principal.org.name,
-        received=counts.get(r.id, 0),
+        received=count.total,
         actor_id=principal.user.id,
         now=now,
+        missing=count.missing(list(r.items or [])),
     )
     if not ok:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The email could not be sent. Try later.")
     await session.commit()
-    return _out(r, counts.get(r.id, 0), client=c)
+    return _out(r, counts.get(r.id), client=c)
 
 
 # ------------------------------------------------------- many clients at once
@@ -433,6 +490,9 @@ class BulkRequestIn(RequestIn):
 
 class BulkScheduleIn(BaseModel):
     client_ids: list[int] = Field(min_length=1, max_length=MAX_BULK)
+    items: list[Annotated[str, Field(max_length=200)]] = Field(
+        default_factory=list, max_length=MAX_ITEMS
+    )
     title: str = Field(min_length=3, max_length=200)
     note: str = Field(default="", max_length=1000)
     day_of_month: int = Field(default=1, ge=1, le=28)
@@ -509,6 +569,7 @@ async def bulk_request(
                 days=body.days,
                 auto_remind=body.auto_remind,
                 now=now,
+                items=body.items,
             )
             made.append((r, c, len(out)))
             out.append(BulkItem(client_id=cid, client_name=c.name, ok=True, detail=""))
@@ -576,6 +637,7 @@ async def bulk_schedule(
                 sc.last_run_month = now.strftime("%Y-%m")  # starts next month
         sc.title = body.title.strip()
         sc.note = body.note.strip()
+        sc.items = clean_items(body.items)
         sc.day_of_month = body.day_of_month
         sc.days_open = body.days_open
         sc.auto_remind = body.auto_remind
@@ -634,11 +696,15 @@ class ScheduleIn(BaseModel):
     days_open: int = Field(default=14, ge=1, le=60)
     auto_remind: bool = True
     active: bool = True
+    items: list[Annotated[str, Field(max_length=200)]] = Field(
+        default_factory=list, max_length=MAX_ITEMS
+    )
 
 
 class ScheduleOut(BaseModel):
     title: str
     note: str
+    items: list[str] = []
     day_of_month: int
     days_open: int
     auto_remind: bool
@@ -654,6 +720,7 @@ def _schedule_out(sc: DocumentSchedule) -> ScheduleOut:
     return ScheduleOut(
         title=sc.title,
         note=sc.note,
+        items=list(sc.items or []),
         day_of_month=sc.day_of_month,
         days_open=sc.days_open,
         auto_remind=sc.auto_remind,
@@ -699,6 +766,7 @@ async def set_schedule(
         session.add(sc)
     sc.title = body.title.strip()
     sc.note = body.note.strip()
+    sc.items = clean_items(body.items)
     sc.day_of_month = body.day_of_month
     sc.days_open = body.days_open
     sc.auto_remind = body.auto_remind
@@ -759,7 +827,7 @@ async def waiting_on_clients(principal: CurrentUser, session: Session) -> list[R
         q = q.where(cond)
     rows = (await session.execute(q)).all()
     counts = await _file_counts(session, [r.id for r, _ in rows])
-    return [_out(r, counts.get(r.id, 0), client=c) for r, c in rows]
+    return [_out(r, counts.get(r.id), client=c) for r, c in rows]
 
 
 @router.get("/clients/{client_id}/documents", response_model=list[DocumentOut])
@@ -780,6 +848,7 @@ async def list_documents(
             ClientDocument.uploaded_at,
             ClientDocument.reviewed_at,
             ClientDocument.reviewed_by,
+            ClientDocument.item,
         )
         .outerjoin(DocumentRequest, DocumentRequest.id == ClientDocument.request_id)
         .where(ClientDocument.client_id == client_id, ClientDocument.org_id == principal.org.id)
@@ -799,8 +868,9 @@ async def list_documents(
             uploaded_at=at,
             reviewed_at=rat,
             reviewed_by=rby,
+            item=item,
         )
-        for i, rid, title, fn, ct, size, sn, note, at, rat, rby in rows
+        for i, rid, title, fn, ct, size, sn, note, at, rat, rby, item in rows
     ]
 
 
@@ -826,6 +896,7 @@ async def new_from_clients(
             ClientDocument.reviewed_by,
             Client.id,
             Client.name,
+            ClientDocument.item,
         )
         .join(Client, Client.id == ClientDocument.client_id)
         .outerjoin(DocumentRequest, DocumentRequest.id == ClientDocument.request_id)
@@ -858,8 +929,9 @@ async def new_from_clients(
             reviewed_by=rby,
             client_id=cid,
             client_name=cname,
+            item=item,
         )
-        for i, rid, title, fn, ct, size, sn, note, at, rat, rby, cid, cname in rows
+        for i, rid, title, fn, ct, size, sn, note, at, rat, rby, cid, cname, item in rows
     ]
 
 
@@ -949,6 +1021,8 @@ class PublicRequestOut(BaseModel):
     note: str
     expires_at: datetime
     files_received: int
+    # ADR 0072: the checklist, with how many files each item has so far.
+    items: list[ItemOut] = []
     max_file_mb: int = MAX_FILE_BYTES // (1024 * 1024)
     max_files_per_upload: int = MAX_FILES_PER_UPLOAD
 
@@ -995,6 +1069,7 @@ async def _received(session: AsyncSession, request_id: int) -> tuple[int, int]:
 async def public_request(token: Token, session: Session) -> PublicRequestOut:
     r, c, org = await _open_request(session, token)
     n, _ = await _received(session, r.id)
+    count = (await _file_counts(session, [r.id])).get(r.id) or FileCount()
     return PublicRequestOut(
         firm=org.name,
         client=c.name,
@@ -1002,6 +1077,7 @@ async def public_request(token: Token, session: Session) -> PublicRequestOut:
         note=r.note,
         expires_at=r.expires_at,
         files_received=n,
+        items=[ItemOut(name=i, files=count.by_item.get(i, 0)) for i in r.items or []],
     )
 
 
@@ -1029,8 +1105,15 @@ async def public_upload(
     files: Annotated[list[UploadFile], File(description="PDF, image, Excel, CSV; 10 MB each")],
     sender_name: Annotated[str, Form(max_length=100)] = "",
     note: Annotated[str, Form(max_length=500)] = "",
+    item: Annotated[str, Form(max_length=200)] = "",
 ) -> UploadOut:
     r, c, org = await _open_request(session, token)
+    # ADR 0072: which checklist item these files are for; "" means something else.
+    chosen = " ".join(item.split())
+    if chosen and chosen not in (r.items or []):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "Choose what these files are for from the list."
+        )
     if not files:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Choose at least one file.")
     if len(files) > MAX_FILES_PER_UPLOAD:
@@ -1111,6 +1194,7 @@ async def public_upload(
                 data=data,
                 sender_name=sender,
                 sender_note=clean_note,
+                item=chosen or None,
                 uploaded_at=now,
             )
         )
@@ -1124,7 +1208,8 @@ async def public_upload(
             user_id=None,
             client_id=c.id,
             kind="documents_received",
-            summary=f'{who} sent {n} file{"" if n == 1 else "s"} for "{r.title}"',
+            summary=f'{who} sent {n} file{"" if n == 1 else "s"} for "{r.title}"'
+            + (f" ({chosen})" if chosen else ""),
         )
         await notify(
             session,

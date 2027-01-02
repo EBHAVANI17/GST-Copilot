@@ -36,3 +36,15 @@
 .up-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .up-safe { margin-top: 1rem; }
 @media (prefers-reduced-motion: reduce) { .up-card { animation: none; } }
+
+/* Checklist (ADR 0072) */
+.up-check { margin: 0 0 1rem; padding: 0.75rem 0.85rem; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-card); }
+.up-check-head { margin: 0 0 0.5rem; font-weight: 700; font-size: 0.9rem; }
+.up-check-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.up-check-list li { display: grid; grid-template-columns: 1.4rem 1fr auto; align-items: center; gap: 0.5rem; font-size: 0.92rem; }
+.up-check-mark { width: 1.2rem; height: 1.2rem; border-radius: 50%; border: 2px solid var(--border-hover); display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 800; }
+.up-check-list li.done .up-check-mark { background: var(--primary); border-color: var(--primary); color: #fff; }
+.up-check-list li.done .up-check-name { color: var(--text-muted); }
+.up-check-got { font-size: 0.78rem; color: var(--text-muted); }
+.up-check-list li:not(.done) .up-check-got { color: #b45309; font-weight: 600; }
+.up-item-row { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.75rem; }

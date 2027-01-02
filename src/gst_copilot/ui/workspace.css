@@ -433,3 +433,13 @@
 .dr-new-tag { justify-self: start; align-self: start; width: auto; font-size: 0.7rem; margin: 0.15rem 0; }
 .dr-new-count { color: #b45309; }
 .dr-doc-check { justify-self: start; align-self: start; width: auto; margin-top: 0.35rem; }
+
+/* Checklists (ADR 0072) */
+.dr-items { margin: 0.45rem 0 0.2rem; }
+.dr-items-sum { font-size: 0.78rem; font-weight: 700; color: var(--text-secondary, #5b5b5b); }
+.dr-items ul { list-style: none; margin: 0.3rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.dr-items li { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; padding: 0.2rem 0.55rem; border-radius: 999px; border: 1px solid var(--border, #e7dccb); }
+.dr-items li.got { background: var(--primary-light, rgba(63, 122, 54, 0.1)); color: var(--primary, #3F7A36); border-color: transparent; }
+.dr-items li.miss { color: #b45309; border-style: dashed; }
+.dr-items li small { opacity: 0.75; }
+.dr-doc-item { font-weight: 600; color: var(--text-main, #1f1f1f); }
