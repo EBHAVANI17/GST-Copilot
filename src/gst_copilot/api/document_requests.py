@@ -54,7 +54,7 @@ from gst_copilot.workspace.access import visible_clients
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CurrentUser, Principal
 from gst_copilot.workspace.docreminders import MANUAL_GAP, send_reminder
-from gst_copilot.workspace.docschedule import next_run, title_for
+from gst_copilot.workspace.docschedule import next_run, send_first_ask, title_for
 from gst_copilot.workspace.mailer import email_enabled
 from gst_copilot.workspace.notify import notify
 
@@ -406,6 +406,187 @@ async def remind_now(request_id: int, principal: CurrentUser, session: Session) 
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The email could not be sent. Try later.")
     await session.commit()
     return _out(r, counts.get(r.id, 0), client=c)
+
+
+# ------------------------------------------------------- many clients at once
+
+MAX_BULK = 100
+
+
+class BulkRequestIn(RequestIn):
+    client_ids: list[int] = Field(min_length=1, max_length=MAX_BULK)
+    send_email: bool = True  # email each client its own link, where it has an address
+
+
+class BulkScheduleIn(BaseModel):
+    client_ids: list[int] = Field(min_length=1, max_length=MAX_BULK)
+    title: str = Field(min_length=3, max_length=200)
+    note: str = Field(default="", max_length=1000)
+    day_of_month: int = Field(default=1, ge=1, le=28)
+    days_open: int = Field(default=14, ge=1, le=60)
+    auto_remind: bool = True
+
+
+class BulkItem(BaseModel):
+    client_id: int
+    client_name: str | None
+    ok: bool
+    request_id: int | None = None
+    emailed: bool = False
+    detail: str  # what happened, in words
+
+
+async def _bulk_clients(
+    session: AsyncSession, principal: Principal, ids: list[int]
+) -> dict[int, Client]:
+    """The requested clients that the caller may see in their firm."""
+    q = select(Client).where(Client.org_id == principal.org.id, Client.id.in_(set(ids)))
+    cond = visible_clients(principal)
+    if cond is not None:
+        q = q.where(cond)
+    return {c.id: c for c in (await session.execute(q)).scalars()}
+
+
+@router.post("/document-requests/bulk", response_model=list[BulkItem])
+async def bulk_request(
+    body: BulkRequestIn, principal: CurrentUser, session: Session
+) -> list[BulkItem]:
+    """Ask many clients for the same papers (ADR 0070). Each client gets its own link;
+    those with an email address are emailed it. A client already asked for the same
+    title (open request) is skipped."""
+    clients = await _bulk_clients(session, principal, body.client_ids)
+    now = _now()
+    title = body.title.strip()
+    open_titles = set(
+        (
+            await session.execute(
+                select(DocumentRequest.client_id).where(
+                    DocumentRequest.client_id.in_(list(clients)),
+                    DocumentRequest.title == title,
+                    DocumentRequest.closed_at.is_(None),
+                    DocumentRequest.expires_at > now,
+                )
+            )
+        ).scalars()
+    )
+    out: list[BulkItem] = []
+    made: list[tuple[DocumentRequest, Client, int]] = []
+    for cid in dict.fromkeys(body.client_ids):  # keep order, drop repeats
+        c = clients.get(cid)
+        if c is None:
+            out.append(BulkItem(client_id=cid, client_name=None, ok=False, detail="Not found."))
+        elif not c.is_active:
+            out.append(BulkItem(client_id=cid, client_name=c.name, ok=False, detail="Archived."))
+        elif cid in open_titles:
+            out.append(
+                BulkItem(
+                    client_id=cid,
+                    client_name=c.name,
+                    ok=False,
+                    detail="Already asked for this; the open request was kept.",
+                )
+            )
+        else:
+            r, _ = new_request(
+                session,
+                c,
+                user_id=principal.user.id,
+                title=title,
+                note=body.note,
+                days=body.days,
+                auto_remind=body.auto_remind,
+                now=now,
+            )
+            made.append((r, c, len(out)))
+            out.append(BulkItem(client_id=cid, client_name=c.name, ok=True, detail=""))
+    await session.flush()
+    emailed = 0
+    for r, c, i in made:
+        sent = body.send_email and await send_first_ask(session, r, c, principal.org.name)
+        emailed += int(sent)
+        out[i].request_id = r.id
+        out[i].emailed = sent
+        out[i].detail = (
+            f"Emailed to {c.contact_email}."
+            if sent
+            else "Made. Not emailed: send the link from the client."
+            if body.send_email
+            else "Made."
+        )
+    if made:
+        add_activity(
+            session,
+            org_id=principal.org.id,
+            user_id=principal.user.id,
+            kind="document_request",
+            summary=f'Asked {len(made)} client{"s" if len(made) != 1 else ""} for "{title}" '
+            f"({emailed} emailed)",
+        )
+    await session.commit()
+    return out
+
+
+@router.put("/document-schedules/bulk", response_model=list[BulkItem])
+async def bulk_schedule(
+    body: BulkScheduleIn, principal: CurrentUser, session: Session
+) -> list[BulkItem]:
+    """Set the same monthly request for many clients (ADR 0070): new schedules are made
+    and existing ones replaced."""
+    clients = await _bulk_clients(session, principal, body.client_ids)
+    existing = {
+        sc.client_id: sc
+        for sc in (
+            await session.execute(
+                select(DocumentSchedule).where(DocumentSchedule.client_id.in_(list(clients)))
+            )
+        ).scalars()
+    }
+    now = _now()
+    out: list[BulkItem] = []
+    done = 0
+    for cid in dict.fromkeys(body.client_ids):
+        c = clients.get(cid)
+        if c is None:
+            out.append(BulkItem(client_id=cid, client_name=None, ok=False, detail="Not found."))
+            continue
+        if not c.is_active:
+            out.append(BulkItem(client_id=cid, client_name=c.name, ok=False, detail="Archived."))
+            continue
+        sc = existing.get(cid)
+        fresh = sc is None
+        if sc is None:
+            sc = DocumentSchedule(
+                org_id=c.org_id, client_id=c.id, created_by=principal.user.id, created_at=now
+            )
+            session.add(sc)
+            if body.day_of_month < now.day:
+                sc.last_run_month = now.strftime("%Y-%m")  # starts next month
+        sc.title = body.title.strip()
+        sc.note = body.note.strip()
+        sc.day_of_month = body.day_of_month
+        sc.days_open = body.days_open
+        sc.auto_remind = body.auto_remind
+        sc.active = True
+        done += 1
+        out.append(
+            BulkItem(
+                client_id=cid,
+                client_name=c.name,
+                ok=True,
+                detail="Set up." if fresh else "Replaced the earlier monthly request.",
+            )
+        )
+    if done:
+        add_activity(
+            session,
+            org_id=principal.org.id,
+            user_id=principal.user.id,
+            kind="document_request",
+            summary=f'Set a monthly request "{body.title.strip()}" on day {body.day_of_month} '
+            f"for {done} client{'s' if done != 1 else ''}",
+        )
+    await session.commit()
+    return out
 
 
 class LinkOut(BaseModel):

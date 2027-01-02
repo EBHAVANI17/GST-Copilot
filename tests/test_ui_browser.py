@@ -1323,3 +1323,67 @@ def test_monthly_request_and_send_link_again(page: Any, server: str) -> None:
     page.once("dialog", lambda d: d.accept())
     page.click("#dr-month-stop")
     page.wait_for_selector("#dr-month-edit >> text=Ask every month")
+
+
+def test_bulk_document_requests(page: Any, server: str) -> None:
+    """ADR 0070: tick clients on the Clients tab, ask them all once, then set a monthly
+    request for them."""
+    from gst_copilot.recon.gstin import check_char
+
+    tag = uuid.uuid4().hex[:6]
+    email = f"ui-bulk-{tag}@example.in"
+    owner = _api(
+        server,
+        "/auth/signup",
+        {
+            "firm_name": f"Bulk Firm {tag}",
+            "full_name": "Kiran Rao",
+            "email": email,
+            "password": PASSWORD,
+        },
+    )["token"]
+    ids = []
+    for name, pan in [
+        ("Arora Foods", "AABCA1111A"),
+        ("Bansal Steel", "AABCB2222B"),
+        ("Chopra Mills", "AABCC3333C"),
+    ]:
+        g = "27" + pan + "1Z"
+        ids.append(
+            _api(server, "/clients", {"name": name, "gstin": g + check_char(g)}, owner)["id"]
+        )
+
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", email)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.click("[data-tab='tab-clients']")
+    page.wait_for_selector(f"[data-client-sel='{ids[0]}']")
+    assert page.is_hidden("#client-bulkbar")
+    page.check(f"[data-client-sel='{ids[0]}']")
+    page.check(f"[data-client-sel='{ids[1]}']")
+    assert page.inner_text("#client-bulk-count") == "2 clients selected"
+    assert page.is_hidden("#detail-drawer.open")  # ticking does not open a client
+    page.click("#client-bulk-ask")
+    page.wait_for_selector("#drb-form")
+    page.fill("#drb-title", "Annual return papers")
+    page.click("#drb-go")
+    page.wait_for_selector("#drb-result >> text=Asked 2 of 2")
+    assert page.locator(".dr-bulk-list li").count() == 2
+    page.click("#drb-done")
+
+    # Select all, then set them to monthly.
+    page.check("#client-sel-all")
+    assert page.inner_text("#client-bulk-count") == "3 clients selected"
+    page.click("#client-bulk-ask")
+    page.check("input[name='drb-mode'][value='monthly']")
+    assert page.input_value("#drb-title") == "Purchase and sales invoices, {month}"
+    page.select_option("#drb-day", "7")
+    page.click("#drb-go")
+    page.wait_for_selector("#drb-result >> text=Monthly request set for 3 of 3")
+    for cid in ids:
+        sc = _api(server, f"/clients/{cid}/document-schedule", None, owner)
+        assert sc["day_of_month"] == 7
+    reqs = _api(server, f"/clients/{ids[2]}/document-requests", None, owner)
+    assert reqs == []  # Chopra was not in the first, one-off request

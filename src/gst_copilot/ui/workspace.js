@@ -961,21 +961,63 @@
     if (q) params.set('q', q);
     if (assigned) params.set('assigned', assigned);
     const clients = await api(`/clients?${params}`);
+    ws.clientList = clients;
+    ws.clientSel = ws.clientSel || new Set();
+    const shown = new Set(clients.map((c) => c.id));
+    ws.clientSel.forEach((id) => { if (!shown.has(id)) ws.clientSel.delete(id); });
     const table = document.getElementById('clients-table');
     table.innerHTML = `
-      <thead><tr><th>Client</th><th>GSTIN / TRN</th><th>Filing</th><th>Assigned to</th><th>Open tasks</th><th>Overdue</th></tr></thead>
+      <thead><tr><th class="dr-selcol"><input type="checkbox" id="client-sel-all" aria-label="Select all clients shown"></th><th>Client</th><th>GSTIN / TRN</th><th>Filing</th><th>Assigned to</th><th>Open tasks</th><th>Overdue</th></tr></thead>
       <tbody>${clients.length ? clients.map((c) => `
         <tr data-client="${c.id}" class="ws-clickable">
+          <td class="dr-selcol"><input type="checkbox" data-client-sel="${c.id}" aria-label="Select ${h(c.name)}" ${ws.clientSel.has(c.id) ? 'checked' : ''}></td>
           <td><span class="font-bold">${h(c.name)}</span>${c.trade_name ? `<div class="ws-task-sub">${h(c.trade_name)}</div>` : ''}</td>
           <td><code>${h(c.gstin)}</code>${c.country === 'AE' ? ' <span class="badge badge-gray">UAE VAT</span>' : ''}</td>
           <td>${c.filing_frequency === 'quarterly' ? (c.country === 'AE' ? 'Quarterly' : 'Quarterly (QRMP)') : 'Monthly'}</td>
           <td>${h(userName(c.assigned_to) || '-')}</td>
           <td>${c.open_tasks}</td>
           <td>${c.overdue_tasks ? `<span class="badge badge-red">${c.overdue_tasks}</span>` : '0'}</td>
-        </tr>`).join('') : `<tr><td colspan="6" class="ws-empty">No clients yet.${can('manage_clients') ? ' Add one, or import a CSV.' : ''}</td></tr>`}
+        </tr>`).join('') : `<tr><td colspan="7" class="ws-empty">No clients yet.${can('manage_clients') ? ' Add one, or import a CSV.' : ''}</td></tr>`}
       </tbody>`;
-    table.querySelectorAll('[data-client]').forEach((row) => row.addEventListener('click', () => openClient(Number(row.dataset.client))));
+    table.querySelectorAll('[data-client]').forEach((row) => row.addEventListener('click', (e) => {
+      if (e.target.closest('.dr-selcol')) return; // ticking a box does not open the client
+      openClient(Number(row.dataset.client));
+    }));
+    table.querySelectorAll('[data-client-sel]').forEach((box) => box.addEventListener('change', () => {
+      const id = Number(box.dataset.clientSel);
+      if (box.checked) ws.clientSel.add(id); else ws.clientSel.delete(id);
+      syncClientSelection();
+    }));
+    const all = document.getElementById('client-sel-all');
+    all.addEventListener('change', () => {
+      clients.forEach((c) => { if (all.checked) ws.clientSel.add(c.id); else ws.clientSel.delete(c.id); });
+      table.querySelectorAll('[data-client-sel]').forEach((box) => { box.checked = all.checked; });
+      syncClientSelection();
+    });
+    syncClientSelection();
   }
+
+  // Bulk document requests (ADR 0070): tick clients, then ask them all at once.
+  function syncClientSelection() {
+    const n = ws.clientSel.size;
+    document.getElementById('client-bulkbar').classList.toggle('hidden', !n);
+    document.getElementById('client-bulk-count').textContent = `${n} client${n === 1 ? '' : 's'} selected`;
+    const all = document.getElementById('client-sel-all');
+    if (all) {
+      const total = (ws.clientList || []).length;
+      all.checked = n > 0 && n === total;
+      all.indeterminate = n > 0 && n < total;
+    }
+  }
+  document.getElementById('client-bulk-clear').addEventListener('click', () => {
+    ws.clientSel.clear();
+    document.querySelectorAll('[data-client-sel]').forEach((box) => { box.checked = false; });
+    syncClientSelection();
+  });
+  document.getElementById('client-bulk-ask').addEventListener('click', () => {
+    const chosen = (ws.clientList || []).filter((c) => ws.clientSel.has(c.id));
+    if (window.gstcDocReq && chosen.length) window.gstcDocReq.openBulk(chosen);
+  });
 
   function clientForm(c) {
     const mgr = can('manage_clients');

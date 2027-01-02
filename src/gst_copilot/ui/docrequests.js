@@ -272,5 +272,75 @@
     });
   }
 
-  window.gstcDocReq = { load, renderWaiting };
+  // Many clients at once (ADR 0070), from the Clients tab's selection.
+  function openBulk(chosen) {
+    const { h } = W();
+    const withEmail = chosen.filter((c) => c.contact_email).length;
+    const names = chosen.slice(0, 6).map((c) => h(c.name)).join(', ') + (chosen.length > 6 ? ` and ${chosen.length - 6} more` : '');
+    const days = Array.from({ length: 28 }, (_, i) => i + 1);
+    openDrawer(`Ask ${chosen.length} client${chosen.length === 1 ? '' : 's'} for documents`, 'DOCUMENTS', `
+      <form id="drb-form" class="ws-form">
+        <p class="dr-bulk-who">${names}</p>
+        <fieldset class="dr-bulk-mode"><legend class="visually-hidden">When</legend>
+          <label><input type="radio" name="drb-mode" value="once" checked> Once, now</label>
+          <label><input type="radio" name="drb-mode" value="monthly"> Every month</label>
+        </fieldset>
+        <div class="form-group"><label for="drb-title">What do you need?</label>
+          <input id="drb-title" class="select-input" list="drb-suggest" maxlength="200" required value="Purchase and sales invoices, ${h(lastMonth())}">
+          <datalist id="drb-suggest">${suggestions().map((s) => `<option value="${h(s)}">`).join('')}</datalist>
+          <small class="dr-hint hidden" id="drb-month-hint">{month} becomes last month, such as &ldquo;${h(lastMonth())}&rdquo;.</small></div>
+        <div class="form-group"><label for="drb-note">Note for the clients (optional)</label>
+          <textarea id="drb-note" class="ask-textarea" rows="2" maxlength="1000"></textarea></div>
+        <div class="dr-month-row">
+          <div class="form-group hidden" id="drb-day-group"><label for="drb-day">Ask on the</label>
+            <select id="drb-day" class="select-input">${days.map((d) => `<option value="${d}">${dayName(d)} of the month</option>`).join('')}</select></div>
+          <div class="form-group"><label for="drb-days">Link stays open for</label>
+            <select id="drb-days" class="select-input">${[7, 10, 14, 21, 30].map((d) => `<option value="${d}" ${d === 14 ? 'selected' : ''}>${d} days</option>`).join('')}</select></div>
+        </div>
+        <label class="dr-auto" id="drb-email-row"><input type="checkbox" id="drb-email" checked>
+          Email each client its own link now (${withEmail} of ${chosen.length} have an email address)</label>
+        <label class="dr-auto"><input type="checkbox" id="drb-remind" checked>
+          Email reminders every 3 days while nothing arrives (up to 3)</label>
+        <div class="ws-cal-actions"><button type="submit" class="btn btn-primary" id="drb-go">Ask ${chosen.length} client${chosen.length === 1 ? '' : 's'}</button></div>
+      </form>
+      <div id="drb-result"></div>`);
+    const monthly = () => document.querySelector('input[name="drb-mode"]:checked').value === 'monthly';
+    document.querySelectorAll('input[name="drb-mode"]').forEach((r) => r.addEventListener('change', () => {
+      const m = monthly();
+      const title = $('drb-title');
+      if (m && !title.value.includes('{month}')) title.value = 'Purchase and sales invoices, {month}';
+      if (!m && title.value.includes('{month}')) title.value = title.value.replace('{month}', lastMonth());
+      $('drb-day-group').classList.toggle('hidden', !m);
+      $('drb-month-hint').classList.toggle('hidden', !m);
+      $('drb-email-row').classList.toggle('hidden', m);
+      $('drb-go').textContent = m ? `Set monthly for ${chosen.length} client${chosen.length === 1 ? '' : 's'}` : `Ask ${chosen.length} client${chosen.length === 1 ? '' : 's'}`;
+    }));
+    $('drb-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { api, toast } = W();
+      const title = $('drb-title').value.trim();
+      if (title.length < 3) { toast('Say what you need.', 'error'); return; }
+      const ids = chosen.map((c) => c.id);
+      const common = { client_ids: ids, title, note: $('drb-note').value.trim(), auto_remind: $('drb-remind').checked };
+      $('drb-go').disabled = true;
+      try {
+        const rows = monthly()
+          ? await api('/document-schedules/bulk', { method: 'PUT', json: { ...common, day_of_month: Number($('drb-day').value), days_open: Number($('drb-days').value) } })
+          : await api('/document-requests/bulk', { method: 'POST', json: { ...common, days: Number($('drb-days').value), send_email: $('drb-email').checked } });
+        const ok = rows.filter((r) => r.ok).length;
+        const mailed = rows.filter((r) => r.emailed).length;
+        $('drb-form').classList.add('hidden');
+        $('drb-result').innerHTML = `
+          <p class="ws-cal-ok">${monthly() ? `Monthly request set for ${ok} of ${rows.length}.` : `Asked ${ok} of ${rows.length}${mailed ? `; ${mailed} emailed` : ''}.`}</p>
+          <ul class="dr-bulk-list">${rows.map((r) => `<li class="${r.ok ? '' : 'dr-bulk-skip'}">
+            <strong>${h(r.client_name || 'Unknown client')}</strong><span>${h(r.detail)}</span></li>`).join('')}</ul>
+          <button type="button" class="btn btn-outline" id="drb-done">Done</button>`;
+        $('drb-done').addEventListener('click', closeDrawer);
+        toast(monthly() ? 'Monthly requests set.' : `Asked ${ok} client${ok === 1 ? '' : 's'}.`);
+        if (window.gstcDocReq) renderWaiting();
+      } catch (err) { $('drb-go').disabled = false; toast(err.message, 'error'); }
+    });
+  }
+
+  window.gstcDocReq = { load, renderWaiting, openBulk };
 })();
