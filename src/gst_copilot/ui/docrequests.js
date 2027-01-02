@@ -15,6 +15,20 @@
     return d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
   }
 
+  // ADR 0072: a checklist typed one item per line.
+  const parseItems = (text) => text.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 20);
+  const ITEMS_HINT = 'One per line, such as Sales invoices, Purchase invoices, Bank statement. The client ticks each off as they upload.';
+
+  function checklistHtml(r) {
+    const h = W().h;
+    if (!r.items || !r.items.length) return '';
+    const have = r.items.filter((i) => i.files).length;
+    return `<div class="dr-items" aria-label="Checklist">
+      <span class="dr-items-sum">${have} of ${r.items.length} item${r.items.length === 1 ? '' : 's'} received</span>
+      <ul>${r.items.map((i) => `<li class="${i.files ? 'got' : 'miss'}"><span aria-hidden="true">${i.files ? '&#10003;' : '&#9675;'}</span>${h(i.name)}${i.files ? ` <small>(${i.files})</small>` : ''}</li>`).join('')}</ul>
+    </div>`;
+  }
+
   const size = (n) => (n >= 1024 * 1024 ? `${(n / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
   const when = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 
@@ -54,8 +68,9 @@
         <div class="dr-req-sub">${r.files} file${r.files === 1 ? '' : 's'} received &middot;
           ${r.state === 'open' ? `open until ${when(r.expires_at)}` : `asked ${when(r.created_at)}`}
           ${r.reminders_sent ? ` &middot; reminded ${r.reminders_sent} time${r.reminders_sent === 1 ? '' : 's'}, last ${when(r.last_reminder_at)}` : ''}</div>
+        ${checklistHtml(r)}
         ${r.state === 'open' ? `<label class="dr-auto"><input type="checkbox" data-dr-auto="${r.id}" ${r.auto_remind ? 'checked' : ''}>
-          Email the client a reminder every 3 days while nothing arrives (up to 3)</label>` : ''}
+          ${r.items && r.items.length ? 'Email the client a reminder every 3 days while items are missing (up to 3)' : 'Email the client a reminder every 3 days while nothing arrives (up to 3)'}</label>` : ''}
         <div class="dr-req-actions">
           ${r.state === 'open' ? `<button type="button" class="btn btn-secondary btn-sm" data-dr-share="${r.id}" title="Show the link again to copy it or send it on WhatsApp">Send link</button>` : ''}
           ${r.state === 'open' ? `<button type="button" class="btn btn-secondary btn-sm" data-dr-remind="${r.id}" ${r.can_remind ? '' : 'disabled'}
@@ -69,7 +84,7 @@
       <li class="dr-doc ${d.reviewed_at ? '' : 'dr-doc-new'}">
         <a class="dr-doc-name" href="/client-documents/${d.id}/download" download>${h(d.filename)}</a>
         ${d.reviewed_at ? '' : '<span class="badge badge-amber dr-new-tag">New</span>'}
-        <span class="dr-doc-sub">${size(d.size)} &middot; ${when(d.uploaded_at)}${d.sender_name ? ` &middot; from ${h(d.sender_name)}` : ''}${d.request_title ? ` &middot; ${h(d.request_title)}` : ''}${d.reviewed_at ? ` &middot; checked ${when(d.reviewed_at)}${W().userName && d.reviewed_by ? ` by ${h(W().userName(d.reviewed_by) || 'a former member')}` : ''}` : ''}</span>
+        <span class="dr-doc-sub">${size(d.size)} &middot; ${when(d.uploaded_at)}${d.sender_name ? ` &middot; from ${h(d.sender_name)}` : ''}${d.request_title ? ` &middot; ${h(d.request_title)}` : ''}${d.item ? ` &middot; <span class="dr-doc-item">for ${h(d.item)}</span>` : ''}${d.reviewed_at ? ` &middot; checked ${when(d.reviewed_at)}${W().userName && d.reviewed_by ? ` by ${h(W().userName(d.reviewed_by) || 'a former member')}` : ''}` : ''}</span>
         ${d.sender_note ? `<span class="dr-doc-note">&ldquo;${h(d.sender_note)}&rdquo;</span>` : ''}
         <button type="button" class="btn btn-outline btn-sm dr-doc-check" data-dr-check="${d.id}" data-dr-to="${d.reviewed_at ? '0' : '1'}">${d.reviewed_at ? 'Mark as new' : 'Mark checked'}</button>
         ${can('assign_tasks') ? `<button type="button" class="ws-chip-x dr-doc-del" data-dr-del="${d.id}" aria-label="Delete ${h(d.filename)}">&times;</button>` : ''}
@@ -104,6 +119,9 @@
           <datalist id="dr-suggest">${suggestions().map((s) => `<option value="${h(s)}">`).join('')}</datalist></div>
         <div class="form-group"><label for="dr-note">Note for the client (optional)</label>
           <textarea id="dr-note" class="ask-textarea" rows="2" maxlength="1000" placeholder="Please include the bills from both branches."></textarea></div>
+        <div class="form-group"><label for="dr-items">Checklist (optional)</label>
+          <textarea id="dr-items" class="ask-textarea" rows="3" maxlength="4000" placeholder="Sales invoices&#10;Purchase invoices&#10;Bank statement"></textarea>
+          <small class="dr-hint">${ITEMS_HINT}</small></div>
         <div class="form-group"><label for="dr-days">Link stays open for</label>
           <select id="dr-days" class="select-input"><option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option></select></div>
         <label class="dr-auto"><input type="checkbox" id="dr-remind" ${client.contact_email ? 'checked' : 'disabled'}>
@@ -123,14 +141,14 @@
 
   function monthlyHtml(sched, client) {
     const { h } = W();
-    const s = sched || { title: TEMPLATE, note: '', day_of_month: 1, days_open: 14, auto_remind: true, active: true };
+    const s = sched || { title: TEMPLATE, note: '', items: [], day_of_month: 1, days_open: 14, auto_remind: true, active: true };
     const days = Array.from({ length: 28 }, (_, i) => i + 1);
     const summary = sched ? `
       <div class="dr-month-sum">
         <span class="dr-month-icon" aria-hidden="true">&#8635;</span>
         <div><strong>Every month on the ${dayName(sched.day_of_month)}</strong>${sched.active ? '' : ' <span class="badge badge-gray">Paused</span>'}
           <div class="dr-req-sub">${sched.active && sched.next_run
-            ? `Next: &ldquo;${h(sched.next_title)}&rdquo; on ${when(sched.next_run)}, ${client.contact_email ? `emailed to ${h(client.contact_email)}` : 'you will be told to send the link (no client email)'}`
+            ? `Next: &ldquo;${h(sched.next_title)}&rdquo;${sched.items && sched.items.length ? ` (${sched.items.length} item${sched.items.length === 1 ? '' : 's'})` : ''} on ${when(sched.next_run)}, ${client.contact_email ? `emailed to ${h(client.contact_email)}` : 'you will be told to send the link (no client email)'}`
             : 'No requests are made while paused.'}</div></div>
         <div class="dr-req-actions">
           <button type="button" class="btn btn-outline btn-sm" id="dr-month-edit">Change</button>
@@ -145,6 +163,9 @@
           <small class="dr-hint">{month} becomes last month, such as &ldquo;${h(lastMonth())}&rdquo;.</small></div>
         <div class="form-group"><label for="dr-month-note">Note for the client (optional)</label>
           <textarea id="dr-month-note" class="ask-textarea" rows="2" maxlength="1000">${h(s.note)}</textarea></div>
+        <div class="form-group"><label for="dr-month-items">Checklist (optional)</label>
+          <textarea id="dr-month-items" class="ask-textarea" rows="3" maxlength="4000" placeholder="Sales register&#10;Purchase register&#10;Bank statement">${h((s.items || []).join('\n'))}</textarea>
+          <small class="dr-hint">${ITEMS_HINT}</small></div>
         <div class="dr-month-row">
           <div class="form-group"><label for="dr-month-day">Ask on the</label>
             <select id="dr-month-day" class="select-input">${days.map((d) => `<option value="${d}" ${d === s.day_of_month ? 'selected' : ''}>${dayName(d)} of the month</option>`).join('')}</select></div>
@@ -175,6 +196,7 @@
       saveMonthly({
         title: $('dr-month-title').value.trim(),
         note: $('dr-month-note').value.trim(),
+        items: parseItems($('dr-month-items').value),
         day_of_month: Number($('dr-month-day').value),
         days_open: Number($('dr-month-open').value),
         auto_remind: $('dr-month-remind').checked,
@@ -182,8 +204,8 @@
       }, sched ? 'Monthly request saved.' : 'Monthly requests started.');
     });
     on('dr-month-pause', 'click', () => {
-      const { title, note, day_of_month: day, days_open: open, auto_remind: remind, active } = sched;
-      saveMonthly({ title, note, day_of_month: day, days_open: open, auto_remind: remind, active: !active },
+      const { title, note, items, day_of_month: day, days_open: open, auto_remind: remind, active } = sched;
+      saveMonthly({ title, note, items, day_of_month: day, days_open: open, auto_remind: remind, active: !active },
         active ? 'Monthly requests paused.' : 'Monthly requests resumed.');
     });
     on('dr-month-stop', 'click', async () => {
@@ -208,7 +230,7 @@
       try {
         const made = await api(`/clients/${clientId}/document-requests`, {
           method: 'POST',
-          json: { title, note: $('dr-note').value.trim(), days: Number($('dr-days').value), auto_remind: $('dr-remind').checked },
+          json: { title, note: $('dr-note').value.trim(), days: Number($('dr-days').value), auto_remind: $('dr-remind').checked, items: parseItems($('dr-items').value) },
         });
         await load(clientId, client, made);
       } catch (err) { toast(err.message, 'error'); }
@@ -271,7 +293,7 @@
         <span class="dr-wait-main">
           <button type="button" class="dr-inbox-client" data-dr-client="${d.client_id}">${h(d.client_name || '')}</button>
           <a href="/client-documents/${d.id}/download" download class="dr-inbox-file">${h(d.filename)}</a>
-          <span>${d.request_title ? h(d.request_title) : 'No request'}${d.sender_note ? ` &middot; &ldquo;${h(d.sender_note)}&rdquo;` : ''}</span>
+          <span>${d.request_title ? h(d.request_title) : 'No request'}${d.item ? ` &middot; for ${h(d.item)}` : ''}${d.sender_note ? ` &middot; &ldquo;${h(d.sender_note)}&rdquo;` : ''}</span>
         </span>
         <span class="dr-wait-meta">
           <span>${size(d.size)}</span>
@@ -318,7 +340,9 @@
       return `<li class="dr-wait-row ws-clickable" data-dr-client="${r.client_id}" tabindex="0" role="button">
         <span class="dr-wait-main"><strong>${h(r.client_name || '')}</strong><span>${h(r.title)}</span></span>
         <span class="dr-wait-meta">
-          ${r.files ? `<span class="badge badge-green">${r.files} file${r.files === 1 ? '' : 's'}</span>` : '<span class="badge badge-amber">Nothing yet</span>'}
+          ${r.items && r.items.length
+            ? `<span class="badge ${r.missing.length ? 'badge-amber' : 'badge-green'}">${r.items.length - r.missing.length} of ${r.items.length} items</span>`
+            : (r.files ? `<span class="badge badge-green">${r.files} file${r.files === 1 ? '' : 's'}</span>` : '<span class="badge badge-amber">Nothing yet</span>')}
           <span>${waited ? `${waited} day${waited === 1 ? '' : 's'} waiting` : 'asked today'}</span>
           <span>${left <= 2 ? `<strong class="dr-wait-soon">link ends in ${left} day${left === 1 ? '' : 's'}</strong>` : `${left} days left`}</span>
           ${r.reminders_sent ? `<span>reminded ${r.reminders_sent}&times;</span>` : (r.auto_remind && r.can_remind ? '<span>auto reminders on</span>' : '')}
@@ -350,6 +374,9 @@
           <small class="dr-hint hidden" id="drb-month-hint">{month} becomes last month, such as &ldquo;${h(lastMonth())}&rdquo;.</small></div>
         <div class="form-group"><label for="drb-note">Note for the clients (optional)</label>
           <textarea id="drb-note" class="ask-textarea" rows="2" maxlength="1000"></textarea></div>
+        <div class="form-group"><label for="drb-items">Checklist (optional)</label>
+          <textarea id="drb-items" class="ask-textarea" rows="3" maxlength="4000" placeholder="Sales invoices&#10;Purchase invoices&#10;Bank statement"></textarea>
+          <small class="dr-hint">${ITEMS_HINT}</small></div>
         <div class="dr-month-row">
           <div class="form-group hidden" id="drb-day-group"><label for="drb-day">Ask on the</label>
             <select id="drb-day" class="select-input">${days.map((d) => `<option value="${d}">${dayName(d)} of the month</option>`).join('')}</select></div>
@@ -380,7 +407,7 @@
       const title = $('drb-title').value.trim();
       if (title.length < 3) { toast('Say what you need.', 'error'); return; }
       const ids = chosen.map((c) => c.id);
-      const common = { client_ids: ids, title, note: $('drb-note').value.trim(), auto_remind: $('drb-remind').checked };
+      const common = { client_ids: ids, title, note: $('drb-note').value.trim(), auto_remind: $('drb-remind').checked, items: parseItems($('drb-items').value) };
       $('drb-go').disabled = true;
       try {
         const rows = monthly()

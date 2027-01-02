@@ -24,6 +24,15 @@ it at any time.
 **Send link** on an open request shows its link again, to copy or send on WhatsApp.
 **New link** replaces it if it went to the wrong person.
 
+## Checklists
+
+Instead of one request per document, list everything you need in **Checklist**, one
+item per line, such as Sales invoices, Purchase invoices and Bank statement. The client
+sees the list, picks what each upload is for, and watches items get ticked off. You see
+"2 of 3 items received" on the request. Reminders name only what is still missing, and
+automatic reminders stop once everything has arrived. Checklists work for single,
+bulk and monthly requests.
+
 ## New from clients
 
 Files that no one has checked yet show on the dashboard under **New from clients**,

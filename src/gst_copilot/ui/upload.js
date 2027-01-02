@@ -40,6 +40,51 @@
     $('up-expires').textContent = `Link open until ${until}.`;
     $('up-limits').textContent = `PDF, photos, Excel or CSV. Up to ${i.max_files_per_upload} files at a time, ${i.max_file_mb} MB each.`;
     document.title = `Send documents to ${i.firm}`;
+    paintChecklist();
+  }
+
+  // ADR 0072: the checklist, ticked as files arrive, and the "These files are for" choice.
+  function paintChecklist() {
+    const items = state.info.items || [];
+    $('up-check').classList.toggle('hidden', !items.length);
+    $('up-item-row').classList.toggle('hidden', !items.length);
+    if (!items.length) return;
+    const left = items.filter((it) => !it.files).length;
+    $('up-check-head').textContent = left
+      ? `${plural(left, 'item', 'items')} still needed, of ${items.length}`
+      : 'Everything on the list has arrived. Thank you!';
+    $('up-check-list').innerHTML = '';
+    items.forEach((it) => {
+      const li = document.createElement('li');
+      li.className = it.files ? 'done' : '';
+      const mark = document.createElement('span');
+      mark.className = 'up-check-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = it.files ? '\u2713' : '';
+      const name = document.createElement('span');
+      name.className = 'up-check-name';
+      name.textContent = it.name;
+      const got = document.createElement('span');
+      got.className = 'up-check-got';
+      got.textContent = it.files ? `${plural(it.files, 'file', 'files')} received` : 'Needed';
+      li.append(mark, name, got);
+      $('up-check-list').appendChild(li);
+    });
+    const select = $('up-item');
+    const keep = select.value;
+    select.innerHTML = '';
+    items.forEach((it) => {
+      const o = document.createElement('option');
+      o.value = it.name;
+      o.textContent = it.files ? `${it.name} (received)` : it.name;
+      select.appendChild(o);
+    });
+    const other = document.createElement('option');
+    other.value = '';
+    other.textContent = 'Something else';
+    select.appendChild(other);
+    const firstMissing = items.find((it) => !it.files);
+    select.value = keep && items.some((it) => it.name === keep) ? keep : (firstMissing ? firstMissing.name : items[0].name);
   }
 
   function paintFiles() {
@@ -73,6 +118,8 @@
     state.files.forEach((f) => form.append('files', f, f.name));
     form.append('sender_name', $('up-name').value.trim());
     form.append('note', $('up-msg').value.trim());
+    const sentFor = (state.info.items || []).length ? $('up-item').value : '';
+    if (sentFor) form.append('item', sentFor);
     try { localStorage.setItem('gstc.uploadName', $('up-name').value.trim()); } catch (_) { /* private mode */ }
 
     const xhr = new XMLHttpRequest();
@@ -95,6 +142,11 @@
         if (body.already_had.length) parts.push(`${plural(body.already_had.length, 'file was', 'files were')} already received earlier.`);
         setStatus(parts.join(' '), 'ok');
         state.info.files_received = body.files_received;
+        if (sentFor && body.received.length) {
+          const it = state.info.items.find((x) => x.name === sentFor);
+          if (it) it.files += body.received.length;
+          $('up-item').value = ''; // pick the next missing item
+        }
         state.files = [];
         $('up-files').value = '';
         $('up-list').innerHTML = '';

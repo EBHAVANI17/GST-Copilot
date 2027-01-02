@@ -110,6 +110,7 @@ async def run_schedules(session: AsyncSession, now: datetime | None = None) -> d
             days=sched.days_open,
             auto_remind=sched.auto_remind,
             now=now,
+            items=list(sched.items or []),
         )
         await session.flush()
         out["created"] += 1

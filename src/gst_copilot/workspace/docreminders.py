@@ -44,6 +44,7 @@ def reminder_email(
     received: int = 0,
     *,
     first: bool = False,
+    missing: list[str] | None = None,
 ) -> tuple[str, str]:
     """The email for a request: the first ask (monthly requests, ADR 0069) or a reminder."""
     expires = _aware(r.expires_at)
@@ -54,9 +55,20 @@ def reminder_email(
         if received
         else ""
     )
+    items = list(r.items or [])
+    # ADR 0072: a first ask lists the whole checklist; a reminder only what is missing.
+    wanted = items if first else (missing if missing is not None else items)
+    listed = ""
+    if wanted:
+        head = "What is needed:" if first or len(wanted) == len(items) else "Still needed:"
+        listed = f"\n{head}\n" + "".join(f"  - {i}\n" for i in wanted)
+        done = [i for i in items if i not in wanted]
+        if done:
+            listed += "Already received, thank you:\n" + "".join(f"  - {i}\n" for i in done)
     body = (
         f"Hello {hello},\n\n"
         + (f"{firm} needs: {r.title}\n" if first else f"{firm} is waiting for: {r.title}\n")
+        + listed
         + (f"\nTheir note: {r.note}\n" if r.note else "")
         + f"\n{sent}You can send the documents from your phone or computer with this secure "
         "link. No sign-in is needed:\n\n"
@@ -78,12 +90,13 @@ async def send_reminder(
     received: int,
     actor_id: int | None,
     now: datetime,
+    missing: list[str] | None = None,
 ) -> bool:
     """Email one reminder and record it. False when it could not be sent."""
     url = upload_url(r)
     if not url or not client.contact_email:
         return False
-    subject, body = reminder_email(r, client, firm, url, received)
+    subject, body = reminder_email(r, client, firm, url, received, missing=missing)
     if not await send_email(
         client.contact_email, subject, body, kind="client_reminder", org_id=r.org_id
     ):
@@ -140,8 +153,19 @@ async def send_document_reminders(session: AsyncSession, now: datetime | None = 
     counts = await _file_counts(session, [r.id for r, _, _ in due])
     sent = 0
     for r, c, firm in due:
+        count = counts.get(r.id)
+        missing = count.missing(list(r.items or [])) if count else list(r.items or [])
+        if r.items and not missing:
+            continue  # ADR 0072: every checklist item has arrived
         if await send_reminder(
-            session, r, c, firm, received=counts.get(r.id, 0), actor_id=None, now=now
+            session,
+            r,
+            c,
+            firm,
+            received=count.total if count else 0,
+            actor_id=None,
+            now=now,
+            missing=missing,
         ):
             sent += 1
     await session.commit()

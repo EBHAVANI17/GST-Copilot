@@ -57,6 +57,7 @@ async def test_request_upload_and_download(client: AsyncClient, app: FastAPI) ->
         "note": "Both branches please",
         "expires_at": None,
         "files_received": 0,
+        "items": [],
         "max_file_mb": 10,
         "max_files_per_upload": 10,
     }

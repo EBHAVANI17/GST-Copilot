@@ -1447,3 +1447,69 @@ def test_new_from_clients_inbox(page: Any, server: str) -> None:
     page.wait_for_selector(".dr-doc-new", state="detached")
     assert page.locator("[data-dr-to='0']").count() == 2  # both can be marked new again
     assert _api(server, "/client-documents", None, owner) == []
+
+
+def test_checklist_request(page: Any, server: str, tmp_path: Any) -> None:
+    """ADR 0072: the firm asks for three things; the client ticks them off as they upload."""
+    from gst_copilot.recon.gstin import check_char
+
+    tag = uuid.uuid4().hex[:6]
+    email = f"ui-check-{tag}@example.in"
+    owner = _api(
+        server,
+        "/auth/signup",
+        {
+            "firm_name": f"Check Firm {tag}",
+            "full_name": "Kiran Rao",
+            "email": email,
+            "password": PASSWORD,
+        },
+    )["token"]
+    g = "27AABCJ5555J1Z"
+    cid = _api(server, "/clients", {"name": "Jain Electricals", "gstin": g + check_char(g)}, owner)[
+        "id"
+    ]
+
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", email)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.click("[data-tab='tab-clients']")
+    page.click(f"[data-client='{cid}']")
+    page.click("#dr-ask")
+    page.fill("#dr-title", "December papers")
+    page.fill("#dr-items", "Sales invoices\nPurchase invoices\n\nBank statement\n")
+    page.click("#dr-form button[type=submit]")
+    page.wait_for_selector("#dr-link")
+    link = page.input_value("#dr-link")
+    assert page.inner_text(".dr-items-sum") == "0 of 3 items received"
+
+    pdf = tmp_path / "sales-dec.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n%checklist\n")
+    other = page.context.browser.new_context(viewport={"width": 390, "height": 844})
+    up = other.new_page()
+    errors: list[str] = []
+    up.on("pageerror", lambda e: errors.append(str(e)))
+    up.on(
+        "console", lambda m: errors.append(m.text) if "Content Security Policy" in m.text else None
+    )
+    up.goto(link)
+    up.wait_for_selector("#up-check:not(.hidden)")
+    assert up.inner_text("#up-check-head") == "3 items still needed, of 3"
+    assert up.locator("#up-check-list li").count() == 3
+    assert up.input_value("#up-item") == "Sales invoices"  # the first missing item
+    up.set_input_files("#up-files", str(pdf))
+    up.click("#up-send")
+    up.wait_for_selector("#up-status.ok")
+    assert up.inner_text("#up-check-head") == "2 items still needed, of 3"
+    assert up.locator("#up-check-list li.done").count() == 1
+    assert up.input_value("#up-item") == "Purchase invoices"  # moves on to the next
+    other.close()
+    assert errors == [], errors
+
+    page.click("#drawer-close")
+    page.click(f"[data-client='{cid}']")
+    page.wait_for_selector(".dr-items-sum >> text=1 of 3 items received")
+    assert page.locator(".dr-items li.got").count() == 1
+    assert "for Sales invoices" in page.inner_text(".dr-docs")

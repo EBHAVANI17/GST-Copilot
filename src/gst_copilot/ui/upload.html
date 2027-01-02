@@ -32,8 +32,16 @@
       <h1 class="up-title" id="up-title"></h1>
       <p class="up-note hidden" id="up-note"></p>
       <p class="up-meta"><span id="up-received"></span> <span id="up-expires"></span></p>
+      <section class="up-check hidden" id="up-check" aria-label="What your accountant needs">
+        <p class="up-check-head" id="up-check-head"></p>
+        <ul class="up-check-list" id="up-check-list"></ul>
+      </section>
 
       <form id="up-form" novalidate>
+        <div class="up-item-row hidden" id="up-item-row">
+          <label class="up-label" for="up-item">These files are for</label>
+          <select class="up-input" id="up-item"></select>
+        </div>
         <label class="up-drop" id="up-drop" for="up-files">
           <input type="file" id="up-files" name="files" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.csv,application/pdf,image/*">
           <span class="up-drop-icon" aria-hidden="true">&#8682;</span>
