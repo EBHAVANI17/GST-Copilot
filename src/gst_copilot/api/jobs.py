@@ -2,6 +2,7 @@
 
 Google Cloud Scheduler (or any cron) calls, once a day:
     POST /internal/jobs/due-reminders     employees' overdue and due-soon email
+    POST /internal/jobs/document-reminders  clients asked for papers that have not come (ADR 0068)
     POST /internal/jobs/retention-purge   delete history past each firm's retention
     POST /internal/jobs/email-retry       resend failed email that is due (ADR 0053)
     POST /internal/jobs/quality-report    the last day's answer quality (ADR 0063)
@@ -55,6 +56,24 @@ async def due_reminders(
 
     out = await run("due-reminders", _today(), work, once=not force)
     log.info("job due-reminders", extra={"fields": out})
+    return out
+
+
+@router.post("/document-reminders")
+async def document_reminders(
+    session: Session,
+    authorization: Annotated[str | None, Header()] = None,
+    force: bool = False,
+) -> dict[str, Any]:
+    """Once a day: remind clients about documents the firm is still waiting for."""
+    _check(authorization)
+    from gst_copilot.workspace.docreminders import send_document_reminders
+
+    async def work() -> dict[str, Any]:
+        return {"sent": await send_document_reminders(session)}
+
+    out = await run("document-reminders", _today(), work, once=not force)
+    log.info("job document-reminders", extra={"fields": out})
     return out
 
 

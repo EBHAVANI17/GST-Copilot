@@ -700,12 +700,16 @@ def test_sidebar_collapses_and_slides_in(page: Any, server: str) -> None:
     page.wait_for_selector("#console:not(.mini)", state="attached")
 
 
-def _api(server: str, path: str, body: dict[str, Any], token: str | None = None) -> Any:
+def _api(server: str, path: str, body: dict[str, Any] | None, token: str | None = None) -> Any:
+    """POST the body, or GET when there is none."""
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(
-        f"{server}{path}", data=json.dumps(body).encode(), headers=headers, method="POST"
+        f"{server}{path}",
+        data=json.dumps(body).encode() if body is not None else None,
+        headers=headers,
+        method="POST" if body is not None else "GET",
     )
     with urllib.request.urlopen(req) as r:  # noqa: S310 (local test server)
         return json.loads(r.read() or b"null")
@@ -1198,3 +1202,62 @@ def test_landing_arc_cursor_trail(page: Any, server: str) -> None:
         other.wait_for_load_state("load")
         assert other.evaluate("document.querySelectorAll('canvas.arc-cursor').length") == 0
         ctx.close()
+
+
+def test_waiting_on_clients_and_reminders(page: Any, server: str) -> None:
+    """ADR 0068: the dashboard lists requests still open; staff remind a client by email
+    and turn automatic reminders off from the client panel."""
+    from gst_copilot.recon.gstin import check_char
+
+    tag = uuid.uuid4().hex[:6]
+    email = f"ui-chase-{tag}@example.in"
+    owner = _api(
+        server,
+        "/auth/signup",
+        {
+            "firm_name": f"Chase Firm {tag}",
+            "full_name": "Kiran Rao",
+            "email": email,
+            "password": PASSWORD,
+        },
+    )["token"]
+    g = "27AABCK1234K1Z"
+    client = _api(
+        server,
+        "/clients",
+        {
+            "name": "Kapoor Textiles",
+            "gstin": g + check_char(g),
+            "contact_email": "accounts@kapoor.example",
+        },
+        owner,
+    )
+    _api(
+        server,
+        f"/clients/{client['id']}/document-requests",
+        {"title": "Bank statement, Nov 2026"},
+        owner,
+    )
+
+    page.wait_for_selector("#login-form:not(.hidden)")
+    page.fill("#login-email", email)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector("body[data-ws-ready='1']", state="attached")
+    page.click("[data-tab='tab-dashboard']")
+    page.wait_for_selector("#dash-waiting-card:not(.hidden)")
+    row = page.locator("#dash-waiting [data-dr-client]")
+    assert "Kapoor Textiles" in row.inner_text() and "Nothing yet" in row.inner_text()
+    assert "1 open request, 1 with nothing received" in page.inner_text("#dash-waiting-sum")
+    row.click()  # opens the client
+    page.wait_for_selector("[data-dr-remind]:not([disabled])")
+    assert page.is_checked("[data-dr-auto]")
+    page.click("[data-dr-remind]")
+    page.wait_for_selector(".dr-req-sub >> text=reminded 1 time")
+    # A second reminder straight away is refused, with a reason.
+    page.click("[data-dr-remind]")
+    page.wait_for_selector("text=A reminder went out in the last 12 hours")
+    page.uncheck("[data-dr-auto]")
+    page.wait_for_selector("text=Automatic reminders off.")
+    reqs = _api(server, f"/clients/{client['id']}/document-requests", None, owner)
+    assert reqs[0]["auto_remind"] is False and reqs[0]["reminders_sent"] == 1

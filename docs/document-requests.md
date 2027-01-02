@@ -13,6 +13,20 @@
 
 Close a request when you have everything: the link then stops working.
 
+## Reminders
+
+If the client has an email address, GST Copilot emails them a reminder with the same
+link after 3 days with nothing new, up to 3 times. The tick box on each request turns
+this off. **Remind now** sends one at once, at most once in 12 hours. Every reminder is
+in the client's history.
+
+The dashboard's **Waiting on clients** card lists every open request, the longest
+waiting first, with what has arrived and how many days the link has left. Click one to
+open the client.
+
+Reminders need email set up on the server (SMTP settings) and the daily job running
+(`JOBS_TOKEN`, see the README).
+
 **Accepted files:** PDF, JPEG, PNG, WebP, Excel (.xlsx) and CSV. Up to 10 MB a file,
 10 files at a time and 50 files a request.
 

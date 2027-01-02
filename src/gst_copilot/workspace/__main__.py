@@ -100,6 +100,13 @@ async def send_reminders() -> None:
         print(f"{await send_due_reminders(session)} reminder emails sent")
 
 
+async def send_document_reminders() -> None:
+    from gst_copilot.workspace.docreminders import send_document_reminders as run
+
+    async with get_sessionmaker()() as session:
+        print(f"{await run(session)} document reminders sent")
+
+
 async def purge() -> None:
     from gst_copilot.workspace.retention import purge_expired
 
@@ -123,6 +130,7 @@ def main() -> None:
         sub.add_parser(name).add_argument("slug")
     sub.add_parser("list-firms")
     sub.add_parser("send-reminders")
+    sub.add_parser("send-document-reminders")
     sub.add_parser("purge")
     a = p.parse_args()
     if a.cmd == "create-firm":
@@ -135,6 +143,8 @@ def main() -> None:
         asyncio.run(purge())
     elif a.cmd == "send-reminders":
         asyncio.run(send_reminders())
+    elif a.cmd == "send-document-reminders":
+        asyncio.run(send_document_reminders())
     else:
         asyncio.run(list_firms())
 

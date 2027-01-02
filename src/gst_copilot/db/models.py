@@ -255,6 +255,12 @@ class DocumentRequest(Base):
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_upload_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # ADR 0068: reminders to the client. The link is kept sealed with SECRET_KEY (as the
+    # 2FA secrets are) so a reminder can carry it; the hash above stays the lookup key.
+    link_sealed: Mapped[str | None] = mapped_column(String(200))
+    auto_remind: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    reminders_sent: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_reminder_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ClientDocument(Base):

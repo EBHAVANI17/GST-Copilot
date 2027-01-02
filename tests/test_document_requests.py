@@ -279,6 +279,7 @@ async def test_export_and_retention(client: AsyncClient, app: FastAPI) -> None: 
     data = (await client.get("/org/export", headers=auth(owner))).json()
     assert len(data["document_requests"]) == 1
     assert "token_hash" not in data["document_requests"][0]
+    assert "link_sealed" not in data["document_requests"][0]
     assert data["client_documents"][0]["filename"] == "bill.pdf"
     assert "data" not in data["client_documents"][0]  # listed, not included
 

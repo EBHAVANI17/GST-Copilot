@@ -43,8 +43,12 @@ from gst_copilot.api.support import sniff as sniff_attachment
 from gst_copilot.config import get_settings
 from gst_copilot.db.models import Client, ClientDocument, DocumentRequest, Organization
 from gst_copilot.db.session import get_session
+from gst_copilot.workspace import twofactor
+from gst_copilot.workspace.access import visible_clients
 from gst_copilot.workspace.activity import add_activity
 from gst_copilot.workspace.deps import CurrentUser, Principal
+from gst_copilot.workspace.docreminders import MANUAL_GAP, send_reminder
+from gst_copilot.workspace.mailer import email_enabled
 from gst_copilot.workspace.notify import notify
 
 router = APIRouter(tags=["document requests"])
@@ -96,6 +100,11 @@ class RequestIn(BaseModel):
     title: str = Field(min_length=3, max_length=200)
     note: str = Field(default="", max_length=1000)
     days: int = Field(default=14, ge=1, le=60)
+    auto_remind: bool = True  # ADR 0068: email the client while nothing arrives
+
+
+class RequestPatch(BaseModel):
+    auto_remind: bool
 
 
 class RequestOut(BaseModel):
@@ -109,6 +118,12 @@ class RequestOut(BaseModel):
     created_by: int | None
     files: int
     last_upload_at: datetime | None
+    auto_remind: bool
+    reminders_sent: int
+    last_reminder_at: datetime | None
+    # Can a reminder go now: open, link recoverable, client has an email address.
+    can_remind: bool
+    client_name: str | None = None
     # Only in the answer that makes the link: it is never shown again.
     url: str | None = None
 
@@ -136,7 +151,12 @@ async def _file_counts(session: AsyncSession, ids: list[int]) -> dict[int, int]:
     return {rid: n for rid, n in rows if rid is not None}
 
 
-def _out(r: DocumentRequest, files: int, url: str | None = None) -> RequestOut:
+def _out(
+    r: DocumentRequest,
+    files: int,
+    url: str | None = None,
+    client: Client | None = None,
+) -> RequestOut:
     return RequestOut(
         id=r.id,
         client_id=r.client_id,
@@ -148,6 +168,13 @@ def _out(r: DocumentRequest, files: int, url: str | None = None) -> RequestOut:
         created_by=r.created_by,
         files=files,
         last_upload_at=r.last_upload_at,
+        auto_remind=r.auto_remind,
+        reminders_sent=r.reminders_sent,
+        last_reminder_at=r.last_reminder_at,
+        can_remind=bool(
+            state(r) == "open" and r.link_sealed and client is not None and client.contact_email
+        ),
+        client_name=client.name if client else None,
         url=url,
     )
 
@@ -190,6 +217,9 @@ async def make_request(
         title=body.title.strip(),
         note=body.note.strip(),
         token_hash=token_hash(token),
+        link_sealed=twofactor.seal(token),
+        auto_remind=body.auto_remind,
+        reminders_sent=0,
         expires_at=now + timedelta(days=body.days),
         created_at=now,
     )
@@ -203,14 +233,14 @@ async def make_request(
         summary=f'Asked {c.name} for documents: "{r.title}" (link valid {body.days} days)',
     )
     await session.commit()
-    return _out(r, 0, url=_link(request, token))
+    return _out(r, 0, url=_link(request, token), client=c)
 
 
 @router.get("/clients/{client_id}/document-requests", response_model=list[RequestOut])
 async def list_requests(
     client_id: int, principal: CurrentUser, session: Session
 ) -> list[RequestOut]:
-    await get_client(session, principal, client_id)
+    c = await get_client(session, principal, client_id)
     reqs = (
         (
             await session.execute(
@@ -227,7 +257,7 @@ async def list_requests(
         .all()
     )
     counts = await _file_counts(session, [r.id for r in reqs])
-    return [_out(r, counts.get(r.id, 0)) for r in reqs]
+    return [_out(r, counts.get(r.id, 0), client=c) for r in reqs]
 
 
 @router.post("/document-requests/{request_id}/new-link", response_model=RequestOut)
@@ -239,6 +269,9 @@ async def renew_link(
     r = await _request_for(session, principal, request_id)
     token = _new_token()
     r.token_hash = token_hash(token)
+    r.link_sealed = twofactor.seal(token)
+    r.reminders_sent = 0  # a fresh link starts a fresh round of reminders
+    r.last_reminder_at = None
     r.closed_at = None
     r.expires_at = max(_aware(r.expires_at) or _now(), _now() + timedelta(days=14))
     add_activity(
@@ -251,7 +284,12 @@ async def renew_link(
     )
     await session.commit()
     counts = await _file_counts(session, [r.id])
-    return _out(r, counts.get(r.id, 0), url=_link(request, token))
+    return _out(
+        r,
+        counts.get(r.id, 0),
+        url=_link(request, token),
+        client=await session.get(Client, r.client_id),
+    )
 
 
 @router.post("/document-requests/{request_id}/close", response_model=RequestOut)
@@ -269,7 +307,96 @@ async def close_request(request_id: int, principal: CurrentUser, session: Sessio
         )
         await session.commit()
     counts = await _file_counts(session, [r.id])
-    return _out(r, counts.get(r.id, 0))
+    return _out(r, counts.get(r.id, 0), client=await session.get(Client, r.client_id))
+
+
+@router.patch("/document-requests/{request_id}", response_model=RequestOut)
+async def update_request(
+    request_id: int, body: RequestPatch, principal: CurrentUser, session: Session
+) -> RequestOut:
+    """Turn automatic reminders for this request on or off."""
+    r = await _request_for(session, principal, request_id)
+    if r.auto_remind != body.auto_remind:
+        r.auto_remind = body.auto_remind
+        add_activity(
+            session,
+            org_id=principal.org.id,
+            user_id=principal.user.id,
+            client_id=r.client_id,
+            kind="document_request",
+            summary=f"Turned automatic reminders {'on' if body.auto_remind else 'off'} "
+            f'for "{r.title}"',
+        )
+        await session.commit()
+    counts = await _file_counts(session, [r.id])
+    return _out(r, counts.get(r.id, 0), client=await session.get(Client, r.client_id))
+
+
+@router.post("/document-requests/{request_id}/remind", response_model=RequestOut)
+async def remind_now(request_id: int, principal: CurrentUser, session: Session) -> RequestOut:
+    """Email the client a reminder with the upload link now (ADR 0068)."""
+    r = await _request_for(session, principal, request_id)
+    c = await session.get(Client, r.client_id)
+    assert c is not None
+    if state(r) != "open":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This request has ended. Make a new link.")
+    if not c.contact_email:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Add the client's email address first (Edit client)."
+        )
+    if not r.link_sealed or twofactor.unseal(r.link_sealed) is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This link was made before reminders existed. Make a new link, then remind.",
+        )
+    if not email_enabled():
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Email is not set up on this server yet. Ask your admin."
+        )
+    now = _now()
+    last = _aware(r.last_reminder_at)
+    if last is not None and now - last < MANUAL_GAP:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "A reminder went out in the last 12 hours. Give the client a little time.",
+        )
+    counts = await _file_counts(session, [r.id])
+    ok = await send_reminder(
+        session,
+        r,
+        c,
+        principal.org.name,
+        received=counts.get(r.id, 0),
+        actor_id=principal.user.id,
+        now=now,
+    )
+    if not ok:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The email could not be sent. Try later.")
+    await session.commit()
+    return _out(r, counts.get(r.id, 0), client=c)
+
+
+@router.get("/document-requests", response_model=list[RequestOut])
+async def waiting_on_clients(principal: CurrentUser, session: Session) -> list[RequestOut]:
+    """Open requests across the clients the caller can see, the longest waiting first."""
+    q = (
+        select(DocumentRequest, Client)
+        .join(Client, Client.id == DocumentRequest.client_id)
+        .where(
+            DocumentRequest.org_id == principal.org.id,
+            DocumentRequest.closed_at.is_(None),
+            DocumentRequest.expires_at > _now(),
+            Client.is_active.is_(True),
+        )
+        .order_by(DocumentRequest.created_at)
+        .limit(200)
+    )
+    cond = visible_clients(principal)
+    if cond is not None:
+        q = q.where(cond)
+    rows = (await session.execute(q)).all()
+    counts = await _file_counts(session, [r.id for r, _ in rows])
+    return [_out(r, counts.get(r.id, 0), client=c) for r, c in rows]
 
 
 @router.get("/clients/{client_id}/documents", response_model=list[DocumentOut])

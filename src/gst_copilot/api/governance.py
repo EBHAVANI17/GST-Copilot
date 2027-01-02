@@ -128,7 +128,7 @@ async def export_firm(principal: Owner, session: Session) -> Response:
         ],
         # ADR 0067: requests without their link hashes; files listed, not included.
         "document_requests": [
-            {k: v for k, v in r.items() if k != "token_hash"}
+            {k: v for k, v in r.items() if k not in ("token_hash", "link_sealed")}
             for r in await rows(DocumentRequest, DocumentRequest.org_id == oid)
         ],
         "client_documents": [
